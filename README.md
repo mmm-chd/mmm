@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<div align="center">
+
+<!--
+Logo: save the brand mark to docs/assets/logo/techcom-logo.png,
+then replace this comment with:
+<img src="docs/assets/logo/techcom-logo.png" alt="TechCom logo" width="110" />
+-->
+
+# TechCom
+
+**Your Productivity Companion, Right Where You Work.**
+
+A pnpm + Turborepo monorepo powered by a Next.js App Router application.
+
+<br />
+
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19.3-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Turborepo](https://img.shields.io/badge/Turborepo-2.5-EF4444?style=flat-square)](https://turborepo.dev)
+[![pnpm](https://img.shields.io/badge/pnpm-12.26-F69220?style=flat-square&logo=pnpm&logoColor=white)](https://pnpm.io)
+[![ESLint](https://img.shields.io/badge/ESLint-10-4B32C3?style=flat-square&logo=eslint&logoColor=white)](https://eslint.org)
+
+<!--
+Hero visual: save a product preview to docs/assets/banners/hero.png
+(recommended 1600x600), then replace this comment with:
+<img src="docs/assets/banners/hero.png" alt="TechCom product preview" width="100%" />
+-->
+
+</div>
+
+---
+
+## About
+
+## Core Features
+
+## System Architecture
+
+## Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | [![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org) [![React](https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![CSS Modules](https://img.shields.io/badge/CSS_Modules-scoped-000000?style=for-the-badge)](https://github.com/css-modules/css-modules) |
+| **Tooling** | [![pnpm](https://img.shields.io/badge/pnpm-12.26-F69220?style=for-the-badge&logo=pnpm&logoColor=white)](https://pnpm.io) [![Turborepo](https://img.shields.io/badge/Turborepo-2.5-EF4444?style=for-the-badge)](https://turborepo.dev) [![ESLint](https://img.shields.io/badge/ESLint-10-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)](https://eslint.org) |
+| **Runtime** | [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.9-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org) |
+
+## Project Structure
+
+```text
+techcom/
+├── apps/
+│   └── api/                  # Next.js application (App Router)
+│       ├── src/app/          # routes, layout, and global styles
+│       └── public/           # static files
+├── packages/                 # reserved for future shared packages
+├── docs/
+│   └── assets/               # README logos, banners, screenshots, diagrams
+├── turbo.json                # Turborepo task pipeline
+├── pnpm-workspace.yaml       # workspace and pnpm configuration
+├── tsconfig.base.json        # shared TypeScript configuration
+└── package.json              # root scripts and tooling
+```
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+| Requirement | Version |
+| :--- | :--- |
+| [Node.js](https://nodejs.org) | `>= 20.9.0` (required by Next.js 16) |
+| [pnpm](https://pnpm.io) | `12.26.0` (pinned in `package.json`) |
+
+Enable the pinned package manager through Corepack:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+corepack enable
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Installation
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+Install every workspace dependency from the repository root:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm install
+```
 
-## Learn More
+### Running Locally
 
-To learn more about Next.js, take a look at the following resources:
+Start the development server for all workspaces:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The application is served at [http://localhost:3000](http://localhost:3000).
 
-## Deploy on Vercel
+| Command | Description |
+| :--- | :--- |
+| `pnpm dev` | Run development servers |
+| `pnpm build` | Build all workspaces |
+| `pnpm lint` | Lint all workspaces |
+| `pnpm typecheck` | Type-check all workspaces |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Development Roadmap
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> Planned milestones will be added here once confirmed.
+
+<!--
+When plans are confirmed, replace the placeholder above with a table:
+
+| Phase | Scope | Status |
+| :--- | :--- | :--- |
+| 1 | ... | Planned |
+-->
