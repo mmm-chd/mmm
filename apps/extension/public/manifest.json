@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Terrarium",
+  "version": "0.1.0",
+  "description": "Your Productivity Companion, Right Where You Work.",
+  "permissions": ["sidePanel"],
+  "action": {
+    "default_title": "Open Terrarium"
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  }
+}
