@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 3, "column": 0}, "map": {"version":3,"sources":["file:///D:/Techcomfest%202026/mmm/apps/web/src/app/layout.js"],"sourcesContent":["import \"./globals.css\";\r\n\r\nexport const metadata = {\r\n  title: \"Terrarium\",\r\n  description: \"Your Productivity Companion, Right Where You Work.\"\r\n};\r\n\r\nexport default function RootLayout({ children }) {\r\n  return (\r\n    <html lang=\"en\">\r\n      <body>{children}</body>\r\n    </html>\r\n  );\r\n}\r\n"],"names":["metadata","title","description","RootLayout","children","lang"],"mappings":";;;;;;;;;AAEO,MAAMA,WAAW;IACtBC,OAAO;IACPC,aAAa;AACf;AAEe,SAASC,WAAW,EAAEC,QAAQ,EAAE;IAC7C,qBACE,6VAAC;QAAKC,MAAK;kBACT,cAAA,6VAAC;sBAAMD;;;;;;;;;;;AAGb"}},
+    {"offset": {"line": 35, "column": 0}, "map": {"version":3,"sources":["file:///D:/Techcomfest%202026/mmm/node_modules/.pnpm/next@16.5.0_@babel+core@7.2_968bcf03b1bb3f81bed4d4245a0e15ad/node_modules/next/src/server/route-modules/app-page/vendored/rsc/react-jsx-dev-runtime.ts"],"sourcesContent":["module.exports = (\n  require('../../module.compiled') as typeof import('../../module.compiled')\n).vendored['react-rsc']!.ReactJsxDevRuntime\n"],"names":["module","exports","require","vendored","ReactJsxDevRuntime"],"mappings":"AAAAA,OAAOC,OAAO,GACZC,QAAQ,4MACRC,QAAQ,CAAC,YAAY,CAAEC,kBAAkB","ignoreList":[0]}}]
+}
