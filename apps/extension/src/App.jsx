@@ -1,9 +1,156 @@
+
+import { useRef, useState } from "react";
+
+const snapPoints = [33, 50, 100];
+
+const tasks = [
+  { id: 1, title: "Review project requirements", done: true },
+  { id: 2, title: "Work on development", done: false },
+  { id: 3, title: "Check today's progress", done: false }
+];
+
 export default function App() {
+  const [height, setHeight] = useState(33);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef(null);
+
+  function handlePointerDown(event) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    dragRef.current = {
+      startY: event.clientY,
+      startHeight: height
+    };
+
+    setDragging(true);
+  }
+
+  function handlePointerMove(event) {
+    if (!dragRef.current) return;
+
+    const delta = dragRef.current.startY - event.clientY;
+    const nextHeight =
+      dragRef.current.startHeight +
+      (delta / window.innerHeight) * 100;
+
+    setHeight(Math.min(100, Math.max(20, nextHeight)));
+  }
+
+  function handlePointerUp() {
+    if (!dragRef.current) return;
+
+    setHeight((current) =>
+      snapPoints.reduce((nearest, point) =>
+        Math.abs(point - current) < Math.abs(nearest - current)
+          ? point
+          : nearest
+      )
+    );
+
+    dragRef.current = null;
+    setDragging(false);
+  }
+
   return (
-    <main className="extension">
-      <h1>Terrarium</h1>
-      <p>Your workspace starts here.</p>
-      <p>Extension is ready.</p>
+    <main className="pointer-events-none flex h-dvh w-full flex-col overflow-hidden bg-transparent font-sans text-[#354936]">
+      <div className="min-h-0 flex-1" />
+
+      <section
+        style={{ height: `${height}%` }}
+        className={`pointer-events-auto flex w-full shrink-0 flex-col overflow-hidden rounded-t-2xl border border-b-0 border-[#e6e8db] bg-[#f5f5ed] shadow-2xl ${
+          dragging ? "" : "transition-[height] duration-200 ease-out"
+        }`}
+      >
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          className="flex shrink-0 cursor-ns-resize touch-none select-none justify-center py-3"
+        >
+          <div className="h-1 w-10 rounded-full bg-[#b9c4b1]" />
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5">
+          <header className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-lg font-bold">
+              <span>🌱</span>
+              <span>terrarium</span>
+            </div>
+
+            <button aria-label="Settings" className="text-xl text-[#526c50]">
+              ⚙
+            </button>
+          </header>
+
+          <section className="mb-5 mt-7">
+            <p className="text-[10px] font-bold tracking-[1.4px] text-[#899681]">
+              YOUR LITTLE WORKSPACE
+            </p>
+            <h1 className="mt-2 font-serif text-2xl">Good morning!</h1>
+            <p className="mt-1 text-xs text-[#879080]">
+              Let's make today a little more meaningful.
+            </p>
+          </section>
+
+          <section className="mb-4 rounded-2xl border border-[#e6e8db] bg-[#fffef9] p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Work session</h2>
+              <span className="text-[10px] text-[#6e956b]">● Working</span>
+            </div>
+
+            <div className="mt-5 text-center">
+              <p className="font-serif text-5xl tracking-wider">25:00</p>
+              <p className="mt-2 text-xs text-[#879080]">
+                Focus on one thing at a time.
+              </p>
+            </div>
+
+            <button className="mt-4 w-full rounded-xl bg-[#607c5a] py-3 text-xs font-semibold text-white">
+              Start focusing
+            </button>
+          </section>
+
+          <section className="mb-4 rounded-2xl border border-[#e6e8db] bg-[#fffef9] p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Today's tasks</h2>
+              <span className="text-xs text-[#879080]">1 / 3</span>
+            </div>
+
+            <div className="mt-5 grid gap-4">
+              {tasks.map((task) => (
+                <label key={task.id} className="flex items-center gap-3 text-xs">
+                  <input
+                    type="checkbox"
+                    defaultChecked={task.done}
+                    className="accent-[#6c8964]"
+                  />
+                  <span className={task.done ? "text-[#a2a99b] line-through" : ""}>
+                    {task.title}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[#e6e8db] bg-[#fffef9] p-4">
+            <p className="text-[10px] font-bold tracking-wider text-[#899681]">
+              YOUR WORKDAY
+            </p>
+            <h2 className="mt-2 font-serif text-lg">
+              When are you calling it a day?
+            </h2>
+            <p className="mt-2 text-xs text-[#879080]">
+              Set a gentle boundary for your work.
+            </p>
+            <p className="mt-4 font-serif text-3xl">17:00</p>
+          </section>
+
+          <footer className="py-5 text-center text-[10px] text-[#99a08e]">
+            Made for a gentler workday 🌿
+          </footer>
+        </div>
+      </section>
     </main>
   );
 }

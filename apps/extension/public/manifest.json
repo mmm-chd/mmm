@@ -3,11 +3,14 @@
   "name": "Terrarium",
   "version": "0.1.0",
   "description": "Your Productivity Companion, Right Where You Work.",
-  "permissions": ["sidePanel"],
-  "action": {
-    "default_title": "Open Terrarium"
+  "permissions": [
+    "scripting",
+    "activeTab"
+  ],
+  "background": {
+    "service_worker": "service-worker.js"
   },
-  "side_panel": {
-    "default_path": "index.html"
+  "action": {
+    "default_title": "Toggle Terrarium"
   }
 }
