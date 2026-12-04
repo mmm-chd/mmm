@@ -1,7 +1,11 @@
 "use client";
 
 import { MESSAGE_SOURCE, MESSAGE_TYPE } from "@techcom/shared";
-import { setPlantPoints, shiftCompletionsBack } from "@/dev/dev-actions";
+import {
+  moveJarToPreviousMonth,
+  setPlantPoints,
+  shiftCompletionsBack,
+} from "@/dev/dev-actions";
 import { monthKey } from "@/domain/time";
 import { createInitialState } from "@/storage/schema";
 import { createLocalStorageAdapter } from "@/storage/storage";
@@ -73,6 +77,16 @@ export function DevPanel({ isDemo, workState, connected }) {
           >
             Tanaman pertama: 5 poin
           </button>
+
+          <button
+            type="button"
+            className={BUTTON}
+            disabled={isDemo}
+            onClick={() => mutateStored((state) => moveJarToPreviousMonth(state))}
+          >
+            Pindahkan jar ke bulan lalu
+          </button>
+
           <button
             type="button"
             className={BUTTON}

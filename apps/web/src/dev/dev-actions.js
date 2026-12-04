@@ -36,3 +36,23 @@ export function setPlantPoints(state, index, points) {
   const plants = state.jar.plants.map((p, i) => (i === index ? { ...p, points: safe } : p));
   return { ...state, jar: { ...state.jar, plants } };
 }
+
+/**
+ * "2026-12" -> "2026-11". Invalid input is returned unchanged.
+ * @param {string} month
+ */
+export function previousMonthKey(month) {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) return month;
+  const date = new Date(Number(match[1]), Number(match[2]) - 2, 1);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+}
+
+/**
+ * Relabel the current jar as last month's. On the next load it gets archived
+ * and a fresh jar starts, which exercises the real rollover path.
+ * @param {import("@/domain/types").PersistedState} state
+ */
+export function moveJarToPreviousMonth(state) {
+  return { ...state, jar: { ...state.jar, month: previousMonthKey(state.jar.month) } };
+}

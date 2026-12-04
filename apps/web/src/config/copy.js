@@ -38,4 +38,20 @@ export const COPY = Object.freeze({
     [ACTIVITY_KIND.CALM]: "Tenang",
     [ACTIVITY_KIND.CREATIVE]: "Kreatif",
   },
+
+  nav: {
+    label: "Tampilan",
+    jar: "Terrarium",
+    shelf: (count) => `Rak (${count})`,
+  },
+
+  shelf: {
+    title: "Rak terrarium",
+    body: "Jar tiap bulan disimpan di sini setelah bulannya selesai.",
+    empty: {
+      title: "Rak masih kosong",
+      body: "Jar bulan ini akan pindah ke rak saat bulan berganti.",
+    },
+    summary: (count, bloomed) => `${count} tanaman, ${bloomed} berbunga`,
+  },
 });
