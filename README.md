@@ -48,18 +48,35 @@ Hero visual: save a product preview to docs/assets/banners/hero.png
 ## Project Structure
 
 ```text
-techcom/
+mmm/
 ├── apps/
-│   └── api/                  # Next.js application (App Router)
-│       ├── src/app/          # routes, layout, and global styles
-│       └── public/           # static files
-├── packages/                 # reserved for future shared packages
+│   ├── api/                      # Next.js application (Backend API)
+│   │   ├── src/
+│   │   │   └── app/              # API routes and handlers
+│   │   ├── public/
+│   │   └── package.json
+│   │
+│   ├── web/                      # Next.js application (Frontend Website)
+│   │   ├── src/
+│   │   │   └── app/              # Pages, layouts, and global styles
+│   │   ├── public/
+│   │   └── package.json
+│   │
+│   └── extension/                # Browser Extension (React + Vite)
+│       ├── src/
+│       ├── public/
+│       └── package.json
+│
+├── packages/                     # Shared packages
+│
 ├── docs/
-│   └── assets/               # README logos, banners, screenshots, diagrams
-├── turbo.json                # Turborepo task pipeline
-├── pnpm-workspace.yaml       # workspace and pnpm configuration
-├── tsconfig.base.json        # shared TypeScript configuration
-└── package.json              # root scripts and tooling
+│   └── assets/                   # README visual assets
+│
+├── turbo.json                    # Turborepo task pipeline
+├── pnpm-workspace.yaml           # pnpm workspace configuration
+├── tsconfig.base.json            # Shared TypeScript configuration
+├── package.json                  # Root scripts and tooling
+└── pnpm-lock.yaml                # Workspace dependency lockfile
 ```
 
 ## Getting Started
