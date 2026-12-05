@@ -148,7 +148,7 @@ function mount() {
       position: fixed;
       right: 0;
       bottom: 0;
-      width: min(380px, 100vw);
+      width: min(100vw, clamp(360px, 32vw, 560px));
       height: 100dvh;
       z-index: 2147483647;
       pointer-events: none;

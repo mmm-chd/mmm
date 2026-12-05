@@ -17,7 +17,7 @@ const DEFAULT_TASKS = [
 
 const DEFAULT_STATE = {
   version: VERSION,
-  view: { mode: "hidden", height: 33 },
+  view: { mode: "hidden", height: 40 },
   work: {
     state: WORK_STATE.IDLE,
     sessionId: null,

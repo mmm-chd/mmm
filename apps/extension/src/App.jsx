@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-const snapPoints = [33, 50, 100];
+const snapPoints = [40, 60, 100];
 
 const workLabels = {
   idle: "● Idle",
@@ -82,7 +82,7 @@ export default function App({ state, now, actions }) {
           type="button"
           onClick={actions.expand}
           aria-label="Open Terrarium"
-          className="pointer-events-auto mr-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-lg shadow-xl"
+          className="pointer-events-auto mr-3 flex h-[clamp(44px,3vw,56px)] w-[clamp(44px,3vw,56px)] items-center justify-center rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-lg shadow-xl"
         >
           🌱
         </button>
@@ -110,7 +110,7 @@ export default function App({ state, now, actions }) {
           <div className="h-1 w-10 rounded-full bg-[#b9c4b1]" />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-[clamp(16px,1.5vw,24px)] pb-5">
           <header className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-lg font-bold">
               <span>🌱</span>
