@@ -1,18 +1,32 @@
-
 import { useRef, useState } from "react";
 
 const snapPoints = [33, 50, 100];
 
-const tasks = [
-  { id: 1, title: "Review project requirements", done: true },
-  { id: 2, title: "Work on development", done: false },
-  { id: 3, title: "Check today's progress", done: false }
-];
+const workLabels = {
+  idle: "● Idle",
+  working: "● Working",
+  ended: "● Ended"
+};
 
-export default function App() {
-  const [height, setHeight] = useState(33);
+function formatClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+export default function App({ state, now, actions }) {
   const [dragging, setDragging] = useState(false);
+  const [preview, setPreview] = useState(null);
   const dragRef = useRef(null);
+
+  const { work, view, pomodoro, todo, schedule } = state;
+  const height = preview ?? view.height;
+  const remaining = pomodoro.startedAt
+    ? pomodoro.durationMs - (now - pomodoro.startedAt)
+    : pomodoro.durationMs;
+  const doneCount = todo.filter((task) => task.done).length;
 
   function handlePointerDown(event) {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -22,6 +36,7 @@ export default function App() {
       startHeight: height
     };
 
+    setPreview(height);
     setDragging(true);
   }
 
@@ -33,22 +48,46 @@ export default function App() {
       dragRef.current.startHeight +
       (delta / window.innerHeight) * 100;
 
-    setHeight(Math.min(100, Math.max(20, nextHeight)));
+    setPreview(Math.min(100, Math.max(20, nextHeight)));
   }
 
   function handlePointerUp() {
     if (!dragRef.current) return;
 
-    setHeight((current) =>
-      snapPoints.reduce((nearest, point) =>
-        Math.abs(point - current) < Math.abs(nearest - current)
-          ? point
-          : nearest
-      )
-    );
+    if (height <= 20) {
+      actions.collapse();
+    } else {
+      actions.commitHeight(
+        snapPoints.reduce((nearest, point) =>
+          Math.abs(point - height) < Math.abs(nearest - height)
+            ? point
+            : nearest
+        )
+      );
+    }
 
     dragRef.current = null;
+    setPreview(null);
     setDragging(false);
+  }
+
+  if (view.mode === "hidden") {
+    return null;
+  }
+
+  if (view.mode === "rail") {
+    return (
+      <main className="pointer-events-none flex h-dvh w-full items-end justify-end pb-24">
+        <button
+          type="button"
+          onClick={actions.expand}
+          aria-label="Open Terrarium"
+          className="pointer-events-auto mr-3 flex h-12 w-12 items-center justify-center rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-lg shadow-xl"
+        >
+          🌱
+        </button>
+      </main>
+    );
   }
 
   return (
@@ -96,33 +135,59 @@ export default function App() {
           <section className="mb-4 rounded-2xl border border-[#e6e8db] bg-[#fffef9] p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Work session</h2>
-              <span className="text-[10px] text-[#6e956b]">● Working</span>
+              <span className="text-[10px] text-[#6e956b]">
+                {workLabels[work.state]}
+              </span>
             </div>
 
             <div className="mt-5 text-center">
-              <p className="font-serif text-5xl tracking-wider">25:00</p>
+              <p className="font-serif text-5xl tracking-wider">
+                {formatClock(remaining)}
+              </p>
               <p className="mt-2 text-xs text-[#879080]">
                 Focus on one thing at a time.
               </p>
             </div>
 
-            <button className="mt-4 w-full rounded-xl bg-[#607c5a] py-3 text-xs font-semibold text-white">
-              Start focusing
-            </button>
+            {work.state === "working" ? (
+              <button
+                onClick={actions.end}
+                className="mt-4 w-full rounded-xl bg-[#607c5a] py-3 text-xs font-semibold text-white"
+              >
+                End session
+              </button>
+            ) : work.state === "ended" ? (
+              <button
+                onClick={actions.more}
+                className="mt-4 w-full rounded-xl bg-[#607c5a] py-3 text-xs font-semibold text-white"
+              >
+                10 minutes more
+              </button>
+            ) : (
+              <button
+                onClick={actions.start}
+                className="mt-4 w-full rounded-xl bg-[#607c5a] py-3 text-xs font-semibold text-white"
+              >
+                Start focusing
+              </button>
+            )}
           </section>
 
           <section className="mb-4 rounded-2xl border border-[#e6e8db] bg-[#fffef9] p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Today's tasks</h2>
-              <span className="text-xs text-[#879080]">1 / 3</span>
+              <span className="text-xs text-[#879080]">
+                {doneCount} / {todo.length}
+              </span>
             </div>
 
             <div className="mt-5 grid gap-4">
-              {tasks.map((task) => (
+              {todo.map((task) => (
                 <label key={task.id} className="flex items-center gap-3 text-xs">
                   <input
                     type="checkbox"
-                    defaultChecked={task.done}
+                    checked={task.done}
+                    onChange={() => actions.toggleTask(task.id)}
                     className="accent-[#6c8964]"
                   />
                   <span className={task.done ? "text-[#a2a99b] line-through" : ""}>
@@ -143,7 +208,7 @@ export default function App() {
             <p className="mt-2 text-xs text-[#879080]">
               Set a gentle boundary for your work.
             </p>
-            <p className="mt-4 font-serif text-3xl">17:00</p>
+            <p className="mt-4 font-serif text-3xl">{schedule.endTime}</p>
           </section>
 
           <footer className="py-5 text-center text-[10px] text-[#99a08e]">

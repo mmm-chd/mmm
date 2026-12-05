@@ -33,7 +33,7 @@ export function isWorkStateMessage(message) {
 
   if (
     message.endedAt !== undefined &&
-    typeof message.endedAt !== "string"
+    typeof message.endedAt !== "number"
   ) {
     return false;
   }
