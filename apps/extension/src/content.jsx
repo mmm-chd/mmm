@@ -2,12 +2,22 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import cssText from "./styles.css?inline";
 
-if (!window.__TERRARIUM_CONTENT_LOADED__) {
-  window.__TERRARIUM_CONTENT_LOADED__ = true;
+const HOST_ID = "terrarium-extension-root";
+
+function mount() {
+  const existing = document.getElementById(HOST_ID);
+
+  if (existing && existing.shadowRoot?.childElementCount) {
+    return existing;
+  }
+
+  if (existing) {
+    existing.remove();
+  }
 
   const host = document.createElement("div");
 
-  host.id = "terrarium-extension-root";
+  host.id = HOST_ID;
 
   host.style.cssText = `
     position: fixed;
@@ -31,14 +41,22 @@ if (!window.__TERRARIUM_CONTENT_LOADED__) {
   shadow.append(style, appRoot);
   document.documentElement.appendChild(host);
 
-  const root = createRoot(appRoot);
+  createRoot(appRoot).render(<App />);
 
-  root.render(<App />);
+  return host;
+}
+
+mount();
+
+if (!window.__TERRARIUM_LISTENER__) {
+  window.__TERRARIUM_LISTENER__ = true;
 
   chrome.runtime.onMessage.addListener((message) => {
-    if (message.type === "TOGGLE_TERRARIUM") {
-      host.style.display =
-        host.style.display === "none" ? "block" : "none";
-    }
+    if (message.type !== "TOGGLE_TERRARIUM") return;
+
+    const host = mount();
+
+    host.style.display =
+      host.style.display === "none" ? "block" : "none";
   });
 }
