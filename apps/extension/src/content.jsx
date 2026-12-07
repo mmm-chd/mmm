@@ -4,13 +4,16 @@ import { WORK_STATE } from "@techcom/shared";
 import App from "./App";
 import { onWebReady, publishWorkState } from "./bridge";
 import {
+  addTask,
+  deleteTask,
   endSession,
   loadState,
   onStateChange,
   setView,
   startSession,
   syncPomodoro,
-  toggleTask
+  toggleTask,
+  updateTask
 } from "./state";
 import { workdayEnd } from "./pomodoro.js";
 import cssText from "./styles.css?inline";
@@ -105,6 +108,9 @@ function Overlay() {
         collapse: () => setView({ mode: "arrow" }),
         start: () => startSession(),
         end: () => endSession(),
+        addTask,
+        updateTask,
+        deleteTask,
         toggleTask
       }}
     />

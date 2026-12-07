@@ -27,38 +27,219 @@ function effectiveEndTime(state, now) {
     : state.config.endTime;
 }
 
+function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave();
+      }}
+      className="rounded-xl border border-[#e6e8db] bg-[#fffef9] p-2"
+    >
+      <input
+        autoFocus
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="w-full rounded-lg border border-[#e6e8db] bg-white px-2 py-1.5 text-xs outline-none focus:border-[#9db094]"
+      />
+      <div className="mt-2 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg px-2 py-1 text-[10px] text-[#879080]"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={!value.trim()}
+          className="rounded-lg bg-[#607c5a] px-2.5 py-1 text-[10px] font-semibold text-white disabled:opacity-40"
+        >
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function TodoSlide({ todo, actions }) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [confirmId, setConfirmId] = useState(null);
   const doneCount = todo.filter((task) => task.done).length;
 
+  function startAdd() {
+    setAdding(true);
+    setDraft("");
+    setEditingId(null);
+    setConfirmId(null);
+  }
+
+  function saveAdd() {
+    const title = draft.trim();
+
+    if (!title) return;
+
+    actions.addTask(title);
+    setAdding(false);
+    setDraft("");
+  }
+
+  function startEdit(task) {
+    setEditingId(task.id);
+    setEditDraft(task.title);
+    setConfirmId(null);
+    setAdding(false);
+  }
+
+  function saveEdit() {
+    const title = editDraft.trim();
+
+    if (!title) return;
+
+    actions.updateTask(editingId, title);
+    setEditingId(null);
+    setEditDraft("");
+  }
+
+  function askDelete(id) {
+    setConfirmId(id);
+    setEditingId(null);
+  }
+
+  function removeTask(id) {
+    actions.deleteTask(id);
+    setConfirmId(null);
+  }
+
   return (
-    <div className="h-full overflow-y-auto px-[clamp(16px,1.5vw,24px)] pb-4">
-      <div className="flex items-baseline justify-between">
+    <div className="flex h-full flex-col px-[clamp(16px,1.5vw,24px)] pb-4">
+      <div className="flex shrink-0 items-baseline justify-between">
         <h2 className="text-sm font-semibold">Today's tasks</h2>
         <span className="text-xs text-[#879080]">
           {doneCount} / {todo.length}
         </span>
       </div>
 
-      {todo.length === 0 ? (
-        <p className="mt-10 text-center text-xs text-[#879080]">
-          No tasks today
-        </p>
-      ) : (
-        <div className="mt-4 grid gap-3">
-          {todo.map((task) => (
-            <label key={task.id} className="flex items-center gap-3 text-xs">
-              <input
-                type="checkbox"
-                checked={task.done}
-                onChange={() => actions.toggleTask(task.id)}
-                className="accent-[#6c8964]"
-              />
-              <span className={task.done ? "text-[#a2a99b] line-through" : ""}>
-                {task.title}
-              </span>
-            </label>
-          ))}
+      {adding && (
+        <div className="mt-3 shrink-0">
+          <TodoEditor
+            value={draft}
+            onChange={setDraft}
+            onSave={saveAdd}
+            onCancel={() => {
+              setAdding(false);
+              setDraft("");
+            }}
+            placeholder="New task title"
+          />
         </div>
+      )}
+
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+        {todo.length === 0 ? (
+          !adding && (
+            <p className="mt-10 text-center text-xs text-[#879080]">
+              No tasks today
+            </p>
+          )
+        ) : (
+          <div className="grid gap-2">
+            {todo.map((task) => {
+              if (editingId === task.id) {
+                return (
+                  <TodoEditor
+                    key={task.id}
+                    value={editDraft}
+                    onChange={setEditDraft}
+                    onSave={saveEdit}
+                    onCancel={() => {
+                      setEditingId(null);
+                      setEditDraft("");
+                    }}
+                    placeholder="Task title"
+                  />
+                );
+              }
+
+              const confirming = confirmId === task.id;
+
+              return (
+                <div
+                  key={task.id}
+                  className="rounded-xl border border-[#e6e8db] bg-[#fffef9] px-3 py-2"
+                >
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={task.done}
+                      onChange={() => actions.toggleTask(task.id)}
+                      aria-label={`Toggle ${task.title}`}
+                      className="accent-[#6c8964]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => startEdit(task)}
+                      className={`min-w-0 flex-1 truncate text-left text-xs ${
+                        task.done ? "text-[#a2a99b] line-through" : ""
+                      }`}
+                    >
+                      {task.title}
+                    </button>
+                    {!confirming && (
+                      <div className="flex shrink-0 gap-2 text-[10px] text-[#879080]">
+                        <button type="button" onClick={() => startEdit(task)}>
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => askDelete(task.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {confirming && (
+                    <div className="mt-2 flex items-center justify-end gap-2 text-[10px]">
+                      <span className="text-[#879080]">
+                        Delete this task?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmId(null)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeTask(task.id)}
+                        className="font-semibold text-[#a45b4f]"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {!adding && (
+        <button
+          type="button"
+          onClick={startAdd}
+          className="mt-3 shrink-0 rounded-xl border border-[#d8dfd2] px-3 py-2 text-xs font-semibold text-[#526c50]"
+        >
+          + Add task
+        </button>
       )}
     </div>
   );
