@@ -23,7 +23,8 @@ export default [
       },
       globals: {
         ...globals.browser,
-        ...globals.node
+        ...globals.node,
+        chrome: "readonly"
       }
     },
     rules: {
