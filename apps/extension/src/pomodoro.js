@@ -1,0 +1,155 @@
+export const DEFAULT_CONFIG = {
+  workMinutes: 25,
+  breakMinutes: 5,
+  workSets: 4,
+  breakSets: 4,
+  startTime: "09:00",
+  endTime: "17:00"
+};
+
+const MINUTES = 60 * 1000;
+const LAST_MINUTE = 23 * 60 + 59;
+
+function toInt(value, fallback) {
+  const number = Number(value);
+
+  return Number.isFinite(number) ? Math.trunc(number) : fallback;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function formatTime(totalMinutes) {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+export function parseTime(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value ?? "").trim());
+
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+
+  if (hours > 23 || minutes > 59) return null;
+
+  return hours * 60 + minutes;
+}
+
+function atMinutes(now, totalMinutes) {
+  const date = new Date(now);
+
+  date.setHours(Math.floor(totalMinutes / 60), totalMinutes % 60, 0, 0);
+
+  return date.getTime();
+}
+
+export function sanitizeConfig(raw) {
+  const source = raw && typeof raw === "object" ? raw : {};
+
+  const workSets = clamp(toInt(source.workSets, DEFAULT_CONFIG.workSets), 1, 24);
+
+  const startMinutes =
+    parseTime(source.startTime) ?? parseTime(DEFAULT_CONFIG.startTime) ?? 0;
+
+  let endMinutes =
+    parseTime(source.endTime) ?? parseTime(DEFAULT_CONFIG.endTime) ?? 0;
+
+  if (endMinutes <= startMinutes) {
+    const fallbackEnd = parseTime(DEFAULT_CONFIG.endTime) ?? 0;
+
+    endMinutes = fallbackEnd > startMinutes ? fallbackEnd : LAST_MINUTE;
+  }
+
+  return {
+    workMinutes: clamp(
+      toInt(source.workMinutes, DEFAULT_CONFIG.workMinutes),
+      1,
+      180
+    ),
+    breakMinutes: clamp(
+      toInt(source.breakMinutes, DEFAULT_CONFIG.breakMinutes),
+      1,
+      60
+    ),
+    workSets,
+    // one set = work + break, so the counts always match
+    breakSets: workSets,
+    startTime: formatTime(startMinutes),
+    endTime: formatTime(endMinutes)
+  };
+}
+
+export function extendEndTime(endTime, minutes = 30) {
+  const parsed = parseTime(endTime) ?? parseTime(DEFAULT_CONFIG.endTime) ?? 0;
+
+  return formatTime(clamp(parsed + minutes, 0, LAST_MINUTE));
+}
+
+export function phaseDurationMs(phase, session) {
+  if (phase === "work") return session.workMinutes * MINUTES;
+  if (phase === "break") return session.breakMinutes * MINUTES;
+
+  return 0;
+}
+
+export function workdayEnd(now, endTime) {
+  const endMinutes = parseTime(endTime);
+
+  if (endMinutes === null) return null;
+
+  return atMinutes(now, endMinutes);
+}
+
+export function nextStep(session) {
+  const phase = session?.phase;
+  const setIndex = session?.setIndex;
+  const totalSets = session?.totalSets ?? 0;
+
+  if (phase === "work") {
+    return { phase: "break", setIndex };
+  }
+
+  if (phase === "break") {
+    return setIndex < totalSets
+      ? { phase: "work", setIndex: setIndex + 1 }
+      : null;
+  }
+
+  return null;
+}
+
+export function remainingMs(session, now) {
+  if (!session?.endsAt) return 0;
+
+  return Math.max(0, session.endsAt - now);
+}
+
+export function clampPhaseEnd(startedAt, durationMs, endTime) {
+  const planned = startedAt + durationMs;
+
+  // shortcut: phases are same-day, so the end time is resolved on the start date
+  const end = workdayEnd(startedAt, endTime);
+
+  return end === null ? planned : Math.min(planned, end);
+}
+
+export function isCycleDone(session) {
+  return !session?.phase || nextStep(session) === null;
+}
+
+export function localDateKey(now = Date.now()) {
+  const date = new Date(now);
+
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate()
+  ).padStart(2, "0")}`;
+}
+
+export function completionKey(sessionId, totalSets) {
+  return `${sessionId ?? "none"}:${totalSets}`;
+}

@@ -4,38 +4,33 @@ import { WORK_STATE } from "@techcom/shared";
 import App from "./App";
 import { onWebReady, publishWorkState } from "./bridge";
 import {
-  completePomodoro,
-  dueAt,
-  endWorkIfDue,
+  endSession,
   loadState,
   onStateChange,
   setView,
-  toggleTask,
-  transitionWork
+  startSession,
+  syncPomodoro,
+  toggleTask
 } from "./state";
+import { workdayEnd } from "./pomodoro.js";
 import cssText from "./styles.css?inline";
 
 const HOST_ID = "terrarium-extension-root";
 
 function nextMode(current) {
-  if (current === "hidden") return "sheet";
-  if (current === "sheet") return "rail";
-  return "hidden";
+  return current === "sheet" ? "arrow" : "sheet";
 }
 
 function Overlay() {
   const [state, setState] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const handledDue = useRef(null);
   const stateRef = useRef(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
-  const running =
-    Boolean(state?.pomodoro.startedAt) ||
-    state?.work.state === WORK_STATE.WORKING;
+  const running = state?.work.state === WORK_STATE.WORKING;
 
   useEffect(() => {
     loadState().then(setState);
@@ -46,11 +41,11 @@ function Overlay() {
       if (document.visibilityState !== "visible") return;
 
       setNow(Date.now());
-      endWorkIfDue();
+      syncPomodoro();
     }
 
     document.addEventListener("visibilitychange", handleVisible);
-    endWorkIfDue();
+    syncPomodoro();
 
     return () => {
       stop();
@@ -85,20 +80,11 @@ function Overlay() {
   useEffect(() => {
     if (!state || state.work.state !== WORK_STATE.WORKING) return;
 
-    const due = dueAt(state.schedule.endTime, state.work.startedAt);
+    const endAt = workdayEnd(now, state.pomodoro.endTime);
+    const phaseDue = state.pomodoro.endsAt !== null && now >= state.pomodoro.endsAt;
+    const dayDue = endAt !== null && now >= endAt;
 
-    if (!due || now < due || handledDue.current === due) return;
-
-    handledDue.current = due;
-    endWorkIfDue();
-  }, [state, now]);
-
-  useEffect(() => {
-    const { startedAt, durationMs } = state?.pomodoro ?? {};
-
-    if (!startedAt || now - startedAt < durationMs) return;
-
-    completePomodoro(startedAt);
+    if (phaseDue || dayDue) syncPomodoro();
   }, [state, now]);
 
   useEffect(() => {
@@ -116,10 +102,9 @@ function Overlay() {
       actions={{
         commitHeight: (height) => setView({ height }),
         expand: () => setView({ mode: "sheet" }),
-        collapse: () => setView({ mode: "rail" }),
-        start: () => transitionWork(WORK_STATE.WORKING),
-        end: () => transitionWork(WORK_STATE.ENDED),
-        more: () => transitionWork(WORK_STATE.WORKING),
+        collapse: () => setView({ mode: "arrow" }),
+        start: () => startSession(),
+        end: () => endSession(),
         toggleTask
       }}
     />
