@@ -3,7 +3,8 @@ import {
   extendEndTime,
   localDateKey,
   phaseDurationMs,
-  remainingMs
+  remainingMs,
+  workdayEnd
 } from "./pomodoro.js";
 
 const snapPoints = [40, 60, 100];
@@ -117,7 +118,7 @@ function TodoSlide({ todo, actions }) {
   }
 
   return (
-    <div className="flex h-full flex-col px-[clamp(16px,1.5vw,24px)] pb-4">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e8db] bg-[#fffef9] px-[clamp(16px,1.5vw,24px)] py-4">
       <div className="flex shrink-0 items-baseline justify-between">
         <h2 className="text-sm font-semibold">Today's tasks</h2>
         <span className="text-xs text-[#879080]">
@@ -252,47 +253,91 @@ function PomodoroSlide({ state, now, actions }) {
     : work.state === "working"
       ? 0
       : phaseDurationMs("work", config);
-  const phaseLabel = pomodoro.phase === "break" ? "Break" : "Focus";
+  const phaseLabel =
+    pomodoro.phase === "break" ||
+    (work.state === "working" && !pomodoro.phase)
+      ? "Break"
+      : "Focus";
   const endTime =
     work.state === "working" || pomodoro.phase
       ? pomodoro.endTime
       : effectiveEndTime(state, now);
+  const endAt = workdayEnd(now, endTime);
+  const workdayOver =
+    work.state !== "working" && endAt !== null && now >= endAt;
 
   return (
-    <div className="flex h-full flex-col items-center justify-center px-[clamp(16px,1.5vw,24px)] pb-4 text-center">
-      <p className="text-[10px] font-bold tracking-[1.4px] text-[#899681]">
-        {phaseLabel.toUpperCase()}
-      </p>
-      <p className="mt-1 font-serif text-[clamp(2.5rem,8vw,4rem)] tracking-wider">
-        {formatClock(remaining)}
-      </p>
-      <p className="mt-1 text-xs text-[#879080]">
-        Set {pomodoro.setIndex} / {pomodoro.totalSets}
-      </p>
-      <p className="text-xs text-[#879080]">Ends at {endTime}</p>
+    <div
+      className="flex h-full w-full items-center justify-center overflow-hidden p-1"
+      style={{ containerType: "size" }}
+    >
+      <div
+        className="flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-center shadow-sm"
+        style={{ width: "min(100%, 100cqh)", padding: "7cqmin" }}
+      >
+        <p
+          className="font-semibold text-[#899681]"
+          style={{
+            fontSize: "clamp(0.55rem, 3cqmin, 0.8rem)",
+            letterSpacing: "0.16em"
+          }}
+        >
+          {phaseLabel}
+        </p>
+        <p
+          className="font-serif tracking-wider"
+          style={{
+            fontSize: "clamp(1.9rem, 16cqmin, 4.5rem)",
+            lineHeight: 1
+          }}
+        >
+          {formatClock(remaining)}
+        </p>
+        <p
+          className="mt-1 text-[#879080]"
+          style={{ fontSize: "clamp(0.6rem, 3.4cqmin, 0.85rem)" }}
+        >
+          Set {pomodoro.setIndex} / {pomodoro.totalSets}
+        </p>
+        <p
+          className="text-[#879080]"
+          style={{ fontSize: "clamp(0.6rem, 3.4cqmin, 0.85rem)" }}
+        >
+          {workdayOver ? "Workday has ended" : `Ends at ${endTime}`}
+        </p>
 
-      {work.state === "working" ? (
-        <button
-          onClick={actions.end}
-          className="mt-4 w-full max-w-[220px] rounded-xl bg-[#607c5a] py-2.5 text-xs font-semibold text-white"
-        >
-          End session
-        </button>
-      ) : (
-        <button
-          onClick={actions.start}
-          className="mt-4 w-full max-w-[220px] rounded-xl bg-[#607c5a] py-2.5 text-xs font-semibold text-white"
-        >
-          Start
-        </button>
-      )}
+        {work.state === "working" ? (
+          <button
+            onClick={actions.end}
+            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white"
+            style={{
+              padding: "2.2cqmin 5cqmin",
+              fontSize: "clamp(0.6rem, 3.2cqmin, 0.8rem)"
+            }}
+          >
+            End session
+          </button>
+        ) : (
+          <button
+            onClick={actions.start}
+            disabled={workdayOver}
+            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+            style={{
+              padding: "2.2cqmin 5cqmin",
+              fontSize: "clamp(0.6rem, 3.2cqmin, 0.8rem)"
+            }}
+          >
+            Start
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
 function CarouselNav({ slide, onChange }) {
   return (
-    <nav className="flex shrink-0 items-center justify-center gap-3 border-t border-[#e6e8db] px-4 py-3">
+    <nav className="flex shrink-0 items-center justify-center gap-3 px-4 pb-4 pt-2">
       <button
         type="button"
         onClick={() => onChange(SLIDES.indexOf("todo"))}
@@ -344,7 +389,7 @@ export default function App({ state, now, actions }) {
   const height = preview ?? view.height;
 
   useEffect(() => {
-    if (view.mode === "sheet") setSlide(1);
+    if (view.mode !== "sheet") setSlide(1);
   }, [view.mode]);
 
   function handlePointerDown(event) {
@@ -415,14 +460,14 @@ export default function App({ state, now, actions }) {
 
   if (view.mode !== "sheet") {
     return (
-      <main className="pointer-events-none flex h-dvh w-full items-end justify-end pb-24">
+      <main className="pointer-events-none flex h-dvh w-full items-center justify-end">
         <button
           type="button"
           onClick={actions.expand}
           aria-label="Open Terrarium"
-          className="pointer-events-auto mr-3 flex h-[clamp(44px,3vw,56px)] w-[clamp(44px,3vw,56px)] items-center justify-center rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-lg shadow-xl"
+          className="pointer-events-auto flex h-[88px] w-11 items-center justify-center rounded-l-xl border border-r-0 border-[#e6e8db] bg-[#f5f5ed] text-2xl text-[#607c5a] shadow-md"
         >
-          🌱
+          ‹
         </button>
       </main>
     );
@@ -434,7 +479,7 @@ export default function App({ state, now, actions }) {
 
       <section
         style={{ height: `${height}%` }}
-        className={`pointer-events-auto flex w-full shrink-0 flex-col overflow-hidden rounded-t-2xl border border-b-0 border-[#e6e8db] bg-[#f5f5ed] shadow-2xl ${
+        className={`pointer-events-auto flex w-full shrink-0 flex-col overflow-hidden ${
           dragging ? "" : "transition-[height] duration-200 ease-out"
         }`}
       >
@@ -447,13 +492,6 @@ export default function App({ state, now, actions }) {
         >
           <div className="h-1 w-10 rounded-full bg-[#b9c4b1]" />
         </div>
-
-        <header className="flex shrink-0 items-center px-[clamp(16px,1.5vw,24px)] pb-3">
-          <div className="flex items-center gap-2 text-lg font-bold">
-            <span>🌱</span>
-            <span>terrarium</span>
-          </div>
-        </header>
 
         <div
           onPointerDown={handleSwipeStart}

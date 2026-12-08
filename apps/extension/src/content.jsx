@@ -34,6 +34,7 @@ function Overlay() {
   }, [state]);
 
   const running = state?.work.state === WORK_STATE.WORKING;
+  const sheetOpen = state?.view.mode === "sheet";
 
   useEffect(() => {
     loadState().then(setState);
@@ -57,14 +58,14 @@ function Overlay() {
   }, []);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running && !sheetOpen) return;
 
     setNow(Date.now());
 
     const tick = setInterval(() => setNow(Date.now()), 1000);
 
     return () => clearInterval(tick);
-  }, [running]);
+  }, [running, sheetOpen]);
 
   useEffect(() => {
     function handleMessage(message) {
