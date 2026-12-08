@@ -4,17 +4,24 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "node -e \"console.log('JavaScript app: no TypeScript check configured')\""
+    "test": "node --test",
+    "typecheck": "node -e \"console.log('JavaScript app: no TypeScript check configured')\"",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev"
   },
   "dependencies": {
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "3.0.3",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "eslint": "^10.0.0"
+    "eslint": "^10.0.0",
+    "prisma": "6.19.3"
   }
 }
