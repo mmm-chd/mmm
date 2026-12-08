@@ -13,9 +13,9 @@
   "dependencies": {
     "@techcom/shared": "workspace:*",
     "next": "16.5.0",
+    "pixi.js": "^8.23.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "@techcom/shared": "workspace:*"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",

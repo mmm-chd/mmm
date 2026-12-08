@@ -6,7 +6,7 @@ export const STORAGE_KEY = "techcom:v1";
  * Anything that can load and save the app state.
  * Today: localStorage. Later: a client for apps/api with the same two functions.
  * @typedef {Object} StorageAdapter
- * @property {(currentMonth: string) => Promise<import("@/domain/types").PersistedState>} load
+ * @property {(currentMonth: string, seed?: number) => Promise<import("@/domain/types").PersistedState>} load
  * @property {(state: import("@/domain/types").PersistedState) => Promise<boolean>} save
  */
 
@@ -24,14 +24,14 @@ function getBrowserStorage() {
  */
 export function createLocalStorageAdapter(backend = getBrowserStorage()) {
   return {
-    async load(currentMonth) {
+    async load(currentMonth, seed = 0) {
       let raw = null;
       try {
         raw = backend ? backend.getItem(STORAGE_KEY) : null;
       } catch {
         raw = null;
       }
-      return parsePersisted(raw, currentMonth);
+      return parsePersisted(raw, currentMonth, seed);
     },
 
     async save(state) {
