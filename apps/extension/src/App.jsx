@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   extendEndTime,
+  isWorkdayOver,
   localDateKey,
   phaseDurationMs,
-  remainingMs,
-  workdayEnd
+  remainingMs
 } from "./pomodoro.js";
 
 const snapPoints = [40, 60, 100];
@@ -262,9 +262,8 @@ function PomodoroSlide({ state, now, actions }) {
     work.state === "working" || pomodoro.phase
       ? pomodoro.endTime
       : effectiveEndTime(state, now);
-  const endAt = workdayEnd(now, endTime);
   const workdayOver =
-    work.state !== "working" && endAt !== null && now >= endAt;
+    work.state !== "working" && isWorkdayOver(now, endTime);
 
   return (
     <div

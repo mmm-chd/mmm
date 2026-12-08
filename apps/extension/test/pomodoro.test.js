@@ -6,6 +6,7 @@ import {
   extendEndTime,
   isCycleDone,
   isValidConfig,
+  isWorkdayOver,
   nextStep,
   parseTime,
   phaseDurationMs,
@@ -126,6 +127,15 @@ test("phaseDurationMs separates work and break", () => {
   assert.equal(phaseDurationMs("work", session), 30 * 60 * 1000);
   assert.equal(phaseDurationMs("break", session), 8 * 60 * 1000);
   assert.equal(phaseDurationMs(null, session), 0);
+});
+
+test("isWorkdayOver re-enables Start on the next local date", () => {
+  assert.equal(isWorkdayOver(at(16, 59), "17:00"), false);
+  assert.equal(isWorkdayOver(at(17, 0), "17:00"), true);
+  assert.equal(
+    isWorkdayOver(new Date(2026, 0, 6, 8, 0).getTime(), "17:00"),
+    false
+  );
 });
 
 test("remainingMs never goes negative", () => {

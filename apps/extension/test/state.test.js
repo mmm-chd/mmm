@@ -172,6 +172,137 @@ test("addSets starts a new pair after the cycle is done", async () => {
   assert.equal(store.terrarium.config.workSets, 1);
 });
 
+test("addSets continues 4/4 to 5/5 and completes the added pair", async () => {
+  const store = installStorage(null);
+
+  await setConfig(
+    { workMinutes: 25, breakMinutes: 5, workSets: 4 },
+    at(9, 0)
+  );
+  await startSession(at(9, 0));
+  await syncPomodoro(at(11, 0));
+
+  assert.equal(store.terrarium.pomodoro.phase, null);
+  assert.equal(store.terrarium.pomodoro.setIndex, 4);
+  assert.equal(store.terrarium.pomodoro.totalSets, 4);
+
+  await addSets(1, at(11, 0));
+
+  assert.equal(store.terrarium.pomodoro.phase, "work");
+  assert.equal(store.terrarium.pomodoro.setIndex, 5);
+  assert.equal(store.terrarium.pomodoro.totalSets, 5);
+  assert.equal(store.terrarium.pomodoro.endsAt, at(11, 25));
+
+  await syncPomodoro(at(11, 25));
+  assert.equal(store.terrarium.pomodoro.phase, "break");
+  assert.equal(store.terrarium.pomodoro.setIndex, 5);
+
+  await syncPomodoro(at(11, 30));
+  assert.equal(store.terrarium.pomodoro.phase, null);
+  assert.equal(store.terrarium.pomodoro.setIndex, 5);
+  assert.equal(store.terrarium.pomodoro.totalSets, 5);
+});
+
+test("addSets continues 4/4 to 5/7 through 7/7", async () => {
+  const store = installStorage(null);
+
+  await setConfig(
+    { workMinutes: 25, breakMinutes: 5, workSets: 4 },
+    at(9, 0)
+  );
+  await startSession(at(9, 0));
+  await syncPomodoro(at(11, 0));
+  await addSets(3, at(11, 0));
+
+  assert.equal(store.terrarium.pomodoro.phase, "work");
+  assert.equal(store.terrarium.pomodoro.setIndex, 5);
+  assert.equal(store.terrarium.pomodoro.totalSets, 7);
+
+  await syncPomodoro(at(11, 25));
+  assert.equal(store.terrarium.pomodoro.phase, "break");
+  assert.equal(store.terrarium.pomodoro.setIndex, 5);
+  assert.equal(store.terrarium.pomodoro.totalSets, 7);
+
+  await syncPomodoro(at(12, 30));
+  assert.equal(store.terrarium.pomodoro.phase, null);
+  assert.equal(store.terrarium.pomodoro.setIndex, 7);
+  assert.equal(store.terrarium.pomodoro.totalSets, 7);
+});
+
+test("syncPomodoro ends the session when the workday ends during Break", async () => {
+  const store = installStorage(null);
+
+  await setConfig(
+    { workMinutes: 25, breakMinutes: 30, workSets: 1 },
+    at(16, 30)
+  );
+  await startSession(at(16, 30));
+  await syncPomodoro(at(16, 55));
+
+  assert.equal(store.terrarium.pomodoro.phase, "break");
+  assert.equal(store.terrarium.pomodoro.endsAt, at(17, 0));
+
+  await syncPomodoro(at(17, 0));
+
+  assert.equal(store.terrarium.work.state, WORK_STATE.ENDED);
+  assert.equal(store.terrarium.work.endedAt, at(17, 0));
+});
+
+test("syncPomodoro clamps a Focus phase to the workday end", async () => {
+  const store = installStorage(null);
+
+  await setConfig({ workMinutes: 25, breakMinutes: 5 }, at(16, 50));
+  await startSession(at(16, 50));
+
+  assert.equal(store.terrarium.pomodoro.endsAt, at(17, 0));
+
+  await syncPomodoro(at(17, 0));
+
+  assert.equal(store.terrarium.work.state, WORK_STATE.ENDED);
+  assert.equal(store.terrarium.work.endedAt, at(17, 0));
+});
+
+test("startSession starts a fresh first set after End session", async () => {
+  const store = installStorage(null);
+
+  await setConfig(
+    { workMinutes: 25, breakMinutes: 5, workSets: 4 },
+    at(9, 0)
+  );
+  await startSession(at(9, 0));
+  await endSession(at(10, 0));
+  await startSession(at(10, 5));
+
+  assert.equal(store.terrarium.work.state, WORK_STATE.WORKING);
+  assert.equal(store.terrarium.pomodoro.phase, "work");
+  assert.equal(store.terrarium.pomodoro.setIndex, 1);
+  assert.equal(store.terrarium.pomodoro.totalSets, 4);
+  assert.equal(store.terrarium.pomodoro.startedAt, at(10, 5));
+});
+
+test("addSets is rejected after the workday end", async () => {
+  const store = installStorage(null);
+
+  await setConfig(
+    {
+      workMinutes: 25,
+      breakMinutes: 5,
+      workSets: 1,
+      endTime: "10:00"
+    },
+    at(9, 0)
+  );
+  await startSession(at(9, 0));
+  await syncPomodoro(at(9, 30));
+
+  assert.equal(store.terrarium.pomodoro.phase, null);
+
+  await addSets(1, at(10, 0));
+
+  assert.equal(store.terrarium.pomodoro.totalSets, 1);
+  assert.equal(store.terrarium.pomodoro.phase, null);
+});
+
 test("migrateState keeps the session set count at cycle complete", () => {
   const state = migrateState(
     {

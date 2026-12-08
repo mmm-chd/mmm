@@ -130,6 +130,12 @@ export function workdayEnd(now, endTime) {
   return atMinutes(now, endMinutes);
 }
 
+export function isWorkdayOver(now, endTime) {
+  const endAt = workdayEnd(now, endTime);
+
+  return endAt !== null && now >= endAt;
+}
+
 export function nextStep(session) {
   const phase = session?.phase;
   const setIndex = session?.setIndex;
