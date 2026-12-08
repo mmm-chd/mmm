@@ -9,6 +9,7 @@ import {
   markCompletion,
   markWorkdayWarning,
   migrateState,
+  onStateChange,
   setConfig,
   startSession,
   syncPomodoro,
@@ -287,6 +288,50 @@ test("todo CRUD keeps the newest task first and rejects empty titles", async () 
 
   await deleteTask(id);
   assert.equal(store.terrarium.todo.length, 1);
+});
+
+test("onStateChange forwards local To-do edits to every overlay", () => {
+  let listener;
+
+  globalThis.chrome = {
+    storage: {
+      local: { get: async () => ({}), set: async () => {} },
+      onChanged: {
+        addListener(fn) {
+          listener = fn;
+        },
+        removeListener(fn) {
+          if (listener === fn) listener = null;
+        }
+      }
+    }
+  };
+
+  let received = null;
+  const stop = onStateChange((next) => {
+    received = next;
+  });
+
+  listener(
+    {
+      terrarium: {
+        newValue: {
+          version: 3,
+          todo: [{ id: "shared", title: "Cross tab", done: true }]
+        }
+      }
+    },
+    "local"
+  );
+
+  assert.equal(received.todo[0].title, "Cross tab");
+  assert.equal(received.todo[0].done, true);
+
+  listener({ terrarium: { newValue: { version: 3, todo: [] } } }, "sync");
+  assert.equal(received.todo.length, 1);
+
+  stop();
+  assert.equal(listener, null);
 });
 
 test("notification markers are stored per day and per completion", async () => {
