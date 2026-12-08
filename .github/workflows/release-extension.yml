@@ -1,0 +1,119 @@
+name: Release extension
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extension-dev-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish dev extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint extension
+        run: pnpm --filter @techcom/extension lint
+
+      - name: Test extension
+        run: pnpm --filter @techcom/extension test
+
+      - name: Build extension
+        run: pnpm --filter @techcom/extension build
+
+      - name: Resolve build version
+        run: |
+          BASE_VERSION="$(node -p "require('./apps/extension/package.json').version.split('-')[0]")"
+          export EXT_VERSION="${BASE_VERSION}.${GITHUB_RUN_NUMBER}"
+
+          node -e '
+            const parts = process.env.EXT_VERSION.split(".");
+            const valid = parts.length >= 1 &&
+              parts.length <= 4 &&
+              parts.every((part) => /^\d+$/.test(part) && Number(part) <= 65535);
+
+            if (!valid) {
+              console.error(`Invalid Chrome extension version: ${process.env.EXT_VERSION}`);
+              process.exit(1);
+            }
+          '
+
+          echo "EXT_VERSION=${EXT_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Patch manifest version
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+
+          const path = "apps/extension/dist/manifest.json";
+          const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
+          manifest.version = process.env.EXT_VERSION;
+          fs.writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
+          NODE
+
+          node -e '
+            const manifest = require("./apps/extension/dist/manifest.json");
+            if (manifest.version !== process.env.EXT_VERSION) {
+              console.error("Manifest version mismatch");
+              process.exit(1);
+            }
+          '
+
+      - name: Package extension
+        run: |
+          cd apps/extension/dist
+
+          zip -r "$GITHUB_WORKSPACE/terrarium-extension-${EXT_VERSION}.zip" .
+
+          cd "$GITHUB_WORKSPACE"
+
+          for file in manifest.json content.js service-worker.js; do
+            unzip -Z1 "terrarium-extension-${EXT_VERSION}.zip" | grep -qx "$file"
+          done
+
+          sha256sum "terrarium-extension-${EXT_VERSION}.zip" > "terrarium-extension-${EXT_VERSION}.zip.sha256"
+
+      - name: Publish rolling prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view extension-dev >/dev/null 2>&1; then
+            gh release delete extension-dev --yes --cleanup-tag
+          fi
+
+          if git ls-remote --exit-code --tags origin refs/tags/extension-dev >/dev/null 2>&1; then
+            git push origin :refs/tags/extension-dev
+          fi
+
+          gh release create extension-dev \
+            --target "$GITHUB_SHA" \
+            --title "Terrarium extension dev ${EXT_VERSION}" \
+            --notes "Automated dev build ${EXT_VERSION} from commit ${GITHUB_SHA}. Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --prerelease \
+            "terrarium-extension-${EXT_VERSION}.zip" \
+            "terrarium-extension-${EXT_VERSION}.zip.sha256"
