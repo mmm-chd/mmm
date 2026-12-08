@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { WORK_STATE } from "@techcom/shared";
 import App from "./App";
 import { onWebReady, publishWorkState } from "./bridge";
+import { onAuthChange } from "./auth.js";
+import { syncConfig } from "./config-sync.js";
 import {
   addTask,
   deleteTask,
@@ -37,22 +39,28 @@ function Overlay() {
   const sheetOpen = state?.view.mode === "sheet";
 
   useEffect(() => {
-    loadState().then(setState);
-
-    const stop = onStateChange(setState);
+    const stopState = onStateChange(setState);
+    const stopAuth = onAuthChange(() => syncConfig());
 
     function handleVisible() {
       if (document.visibilityState !== "visible") return;
 
       setNow(Date.now());
       syncPomodoro();
+      // shortcut: refresh on visibility until realtime config sync lands
+      syncConfig();
     }
 
     document.addEventListener("visibilitychange", handleVisible);
-    syncPomodoro();
+    loadState().then((current) => {
+      setState((previous) => previous ?? current);
+      syncPomodoro();
+      syncConfig();
+    });
 
     return () => {
-      stop();
+      stopState();
+      stopAuth();
       document.removeEventListener("visibilitychange", handleVisible);
     };
   }, []);

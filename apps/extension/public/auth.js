@@ -56,7 +56,7 @@ export async function clearAuth() {
   }
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}) {  
   let response;
 
   try {

@@ -6,7 +6,7 @@ import {
   login,
   logout,
   restoreSession
-} from "../public/auth.js";
+} from "../src/auth.js";
 
 function installStorage(initial = {}) {
   const store = { ...initial };
