@@ -4,6 +4,15 @@ on:
   push:
     branches:
       - dev
+    paths:
+      - "apps/extension/**"
+      - "packages/shared/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - "eslint.config.js"
+      - ".github/workflows/release-extension.yml"
   workflow_dispatch:
 
 permissions:
