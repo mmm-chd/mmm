@@ -10,6 +10,7 @@ allowBuilds:
   esbuild: false
   prisma: true
   sharp: false
+  supabase: true
   unrs-resolver: false
 
 minimumReleaseAgeExclude:
