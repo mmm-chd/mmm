@@ -1,82 +1,61 @@
 import { useEffect, useRef } from "react";
 import { Application, Container, Graphics } from "pixi.js";
+import { ringLayout } from "./decoration-pixels.js";
 
 const DESIGN_SIZE = 100;
 const LEAF_COLORS = [0x6e956b, 0x9db094, 0x607c5a];
 const FLOWER_COLORS = [0xd8c9a8, 0xc9a7a0];
-const LEAF = [
-  ".111.",
-  "11111",
-  "11111",
-  ".111.",
-  "..1.."
-];
-const FLOWER = [
-  ".1.1.",
-  "11111",
-  ".121.",
-  "11111",
-  ".1.1."
-];
-const BUTTERFLY = [
-  "1...1",
-  ".1.1.",
-  "..2..",
-  ".1.1.",
-  "1...1"
-];
 
-function drawPattern(rows, palette, offsetY) {
-  const graphic = new Graphics();
-  const width = rows[0].length;
-  const left = -Math.floor(width / 2);
-  const cells = new Map();
+function drawCells(graphic, cells, palette) {
+  const groups = new Map();
 
-  rows.forEach((row, y) => {
-    [...row].forEach((cell, x) => {
-      const color = palette[cell];
+  for (const cell of cells) {
+    const color = palette[cell.tone];
 
-      if (color === undefined) return;
-      if (!cells.has(color)) cells.set(color, []);
-      cells.get(color).push([left + x, offsetY + y]);
-    });
-  });
+    if (color === undefined) continue;
+    if (!groups.has(color)) groups.set(color, []);
+    groups.get(color).push(cell);
+  }
 
-  for (const [color, points] of cells) {
-    for (const [x, y] of points) graphic.rect(x, y, 1, 1);
+  for (const [color, points] of groups) {
+    for (const { x, y } of points) graphic.rect(x, y, 1, 1);
     graphic.fill(color);
   }
+}
+
+function createPattern(cells, palette) {
+  const graphic = new Graphics();
+
+  drawCells(graphic, cells, palette);
 
   return graphic;
 }
 
 function createRing() {
   const ring = new Container();
+  const layout = ringLayout();
 
-  for (let index = 0; index < 20; index += 1) {
-    const leaf = drawPattern(
-      LEAF,
-      { 1: LEAF_COLORS[index % LEAF_COLORS.length] },
-      -49
-    );
+  for (const leaf of layout.leaves) {
+    const graphic = createPattern(leaf.cells, {
+      1: LEAF_COLORS[leaf.colorIndex]
+    });
 
-    leaf.rotation = (index * Math.PI * 2) / 20;
-    leaf.alpha = index % 3 === 0 ? 0.85 : 0.55;
-    ring.addChild(leaf);
+    graphic.rotation = leaf.angle;
+    graphic.alpha = leaf.alpha;
+    ring.addChild(graphic);
   }
 
-  [45, 135, 225, 315].forEach((angle, index) => {
-    const flower = drawPattern(
-      FLOWER,
-      { 1: FLOWER_COLORS[index % FLOWER_COLORS.length], 2: 0xf5f5ed },
-      -48
-    );
+  for (const flower of layout.flowers) {
+    const graphic = createPattern(flower.cells, {
+      1: FLOWER_COLORS[flower.colorIndex],
+      2: 0xf5f5ed
+    });
 
-    flower.rotation = (angle * Math.PI) / 180;
-    ring.addChild(flower);
-  });
+    graphic.rotation = flower.angle;
+    ring.addChild(graphic);
+  }
 
-  return ring;
+  return { ring, butterflyCells: layout.butterfly.cells };
 }
 
 export default function PomodoroDecoration({ active = true }) {
@@ -175,14 +154,14 @@ export default function PomodoroDecoration({ active = true }) {
       app.ticker.maxFPS = 30;
       host.appendChild(app.canvas);
 
-      ring = createRing();
+      const decoration = createRing();
+      ring = decoration.ring;
       ring.position.set(50, 50);
 
-      butterfly = drawPattern(
-        BUTTERFLY,
-        { 1: 0x6e956b, 2: 0xd8c9a8 },
-        -48
-      );
+      butterfly = createPattern(decoration.butterflyCells, {
+        1: 0x6e956b,
+        2: 0xd8c9a8
+      });
       butterfly.rotation = butterflyBaseRotation;
       ring.addChild(butterfly);
 
