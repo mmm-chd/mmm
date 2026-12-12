@@ -65,6 +65,28 @@ export function normalizeConfig(raw) {
   };
 }
 
+export function normalizeTimezone(value, fallback = "Asia/Jakarta") {
+  if (value === undefined) return fallback;
+  if (typeof value !== "string" || value.trim() === "") return null;
+
+  const timezone = value.trim();
+
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
+    return timezone;
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeExpectedRevision(value) {
+  if (value === undefined) return undefined;
+
+  const revision = Number(value);
+
+  return Number.isInteger(revision) && revision >= 1 ? revision : null;
+}
+
 export function createDefaultConfig() {
   return { ...DEFAULT_CONFIG };
 }

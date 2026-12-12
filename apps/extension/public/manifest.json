@@ -4,13 +4,19 @@
   "version": "0.1.0",
   "description": "Your Productivity Companion, Right Where You Work.",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms",
+    "notifications"
   ],
+  "icons": {
+    "128": "icon-128.png"
+  },
   "host_permissions": [
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "service-worker.js"
+    "service_worker": "service-worker.js",
+    "type": "module"
   },
   "content_scripts": [
     {

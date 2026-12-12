@@ -1,4 +1,4 @@
-import { WORK_STATE } from "@techcom/shared";
+import { WORK_STATE, workdayEndAt } from "@techcom/shared";
 import {
   DEFAULT_CONFIG,
   clampPhaseEnd,
@@ -38,6 +38,14 @@ function numberOrNull(value) {
   if (value === null || value === undefined || value === "") return null;
 
   const number = Number(value);
+
+  return Number.isFinite(number) ? number : null;
+}
+
+function timestampOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+
+  const number = typeof value === "number" ? value : Date.parse(value);
 
   return Number.isFinite(number) ? number : null;
 }
@@ -154,6 +162,57 @@ function normalizeVersion3(source, now = Date.now()) {
     workday: normalizeWorkday(source.workday, now),
     notices: normalizeNotices(source.notices),
     todo: normalizeTodo(source.todo)
+  };
+}
+
+export function snapshotToState(snapshot, state, now = Date.now()) {
+  const runtime = snapshot?.runtime;
+
+  if (!runtime || typeof runtime !== "object") return null;
+
+  const config = sanitizeConfig(snapshot?.config);
+  const workdayEndsAt = timestampOrNull(runtime.workdayEndsAt);
+  const endAt = workdayEndAt(now, config.endTime, snapshot?.config?.timezone);
+  const extraMinutes =
+    workdayEndsAt !== null && endAt !== null
+      ? Math.max(0, Math.min(720, Math.round((workdayEndsAt - endAt) / 60000)))
+      : 0;
+  const endTime =
+    extraMinutes > 0
+      ? extendEndTime(config.endTime, extraMinutes)
+      : config.endTime;
+  const phase =
+    runtime.phase === "focus"
+      ? "work"
+      : runtime.phase === "break"
+        ? "break"
+        : null;
+
+  return {
+    ...state,
+    config,
+    work: normalizeWork({
+      state: runtime.state,
+      sessionId: runtime.sessionId,
+      startedAt: timestampOrNull(runtime.startedAt),
+      endedAt: timestampOrNull(runtime.endedAt),
+      focusSessions: runtime.focusSessions
+    }),
+    pomodoro: normalizePomodoro(
+      {
+        phase,
+        setIndex: runtime.setIndex,
+        totalSets: runtime.totalSets,
+        workMinutes: config.workMinutes,
+        breakMinutes: config.breakMinutes,
+        endTime,
+        startedAt: timestampOrNull(runtime.phaseStartedAt),
+        endsAt: timestampOrNull(runtime.phaseEndsAt)
+      },
+      config
+    ),
+    workday: { date: localDateKey(now), extraMinutes },
+    notices: state.notices
   };
 }
 
@@ -276,6 +335,13 @@ export function setConfig(raw, now = Date.now()) {
       pomodoro: emptyPomodoro(config)
     };
   }, now);
+}
+
+export function applyRemoteSnapshot(snapshot, now = Date.now()) {
+  return updateState(
+    (state) => snapshotToState(snapshot, state, now),
+    now
+  );
 }
 
 function startCycle(state, now) {

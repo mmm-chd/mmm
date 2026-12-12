@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_CONFIG,
   createDefaultConfig,
-  normalizeConfig
+  normalizeConfig,
+  normalizeExpectedRevision,
+  normalizeTimezone
 } from "../src/lib/config.js";
 
 test("createDefaultConfig returns the documented defaults", () => {
@@ -68,4 +70,21 @@ test("normalizeConfig rejects out-of-range and malformed values", () => {
     null
   );
   assert.equal(normalizeConfig(null), null);
+});
+
+test("normalizeTimezone accepts IANA names and rejects invalid ones", () => {
+  assert.equal(normalizeTimezone(undefined, "Asia/Jakarta"), "Asia/Jakarta");
+  assert.equal(normalizeTimezone(" UTC "), "UTC");
+  assert.equal(normalizeTimezone("Not/AZone"), null);
+  assert.equal(normalizeTimezone(""), null);
+  assert.equal(normalizeTimezone(null), null);
+});
+
+test("normalizeExpectedRevision distinguishes omitted and invalid values", () => {
+  assert.equal(normalizeExpectedRevision(undefined), undefined);
+  assert.equal(normalizeExpectedRevision(3), 3);
+  assert.equal(normalizeExpectedRevision("2"), 2);
+  assert.equal(normalizeExpectedRevision(0), null);
+  assert.equal(normalizeExpectedRevision(1.5), null);
+  assert.equal(normalizeExpectedRevision("nope"), null);
 });
