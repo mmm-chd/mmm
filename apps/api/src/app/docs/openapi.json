@@ -52,7 +52,9 @@
           "breakMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
           "workSets": { "type": "integer", "minimum": 1, "maximum": 24 },
           "startTime": { "type": "string", "example": "09:00" },
-          "endTime": { "type": "string", "example": "17:00" }
+          "endTime": { "type": "string", "example": "17:00" },
+          "timezone": { "type": "string", "example": "Asia/Jakarta" },
+          "expectedRevision": { "type": "integer", "minimum": 1 }
         }
       },
       "TerrariumConfig": {
@@ -67,8 +69,7 @@
           "endTime": { "type": "string" },
           "timezone": { "type": "string" },
           "revision": { "type": "integer" },
-          "updatedAt": { "type": "string", "format": "date-time" },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "updatedAt": { "type": "string", "format": "date-time" }
         }
       },
       "TerrariumRuntime": {
@@ -76,14 +77,36 @@
         "properties": {
           "state": { "type": "string", "enum": ["idle", "working", "ended"] },
           "sessionId": { "type": ["string", "null"] },
-          "phase": { "type": ["string", "null"] },
-          "setIndex": { "type": "integer" },
+          "phase": { "type": ["string", "null"], "enum": ["focus", "break", null] },
+          "setIndex": { "type": "integer", "minimum": 1 },
+          "totalSets": { "type": "integer", "minimum": 1 },
           "startedAt": { "type": ["string", "null"], "format": "date-time" },
+          "phaseStartedAt": { "type": ["string", "null"], "format": "date-time" },
           "phaseEndsAt": { "type": ["string", "null"], "format": "date-time" },
           "workdayEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "focusSessions": { "type": "integer", "minimum": 0 },
+          "cycleCompletedAt": { "type": ["string", "null"], "format": "date-time" },
+          "endedAt": { "type": ["string", "null"], "format": "date-time" },
+          "endedReason": { "type": ["string", "null"], "enum": ["manual", "workday", null] },
           "revision": { "type": "integer" },
-          "updatedAt": { "type": "string", "format": "date-time" },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TerrariumSnapshot": {
+        "type": "object",
+        "required": ["config", "runtime", "serverTime"],
+        "properties": {
+          "config": { "$ref": "#/components/schemas/TerrariumConfig" },
+          "runtime": { "$ref": "#/components/schemas/TerrariumRuntime" },
+          "serverTime": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SnapshotError": {
+        "type": "object",
+        "required": ["error", "snapshot"],
+        "properties": {
+          "error": { "type": "string" },
+          "snapshot": { "$ref": "#/components/schemas/TerrariumSnapshot" }
         }
       },
       "Error": {
@@ -151,8 +174,8 @@
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": {
-            "description": "Current configuration and runtime.",
-            "content": { "application/json": { "schema": { "type": "object", "required": ["config", "runtime"], "properties": { "config": { "$ref": "#/components/schemas/TerrariumConfig" }, "runtime": { "$ref": "#/components/schemas/TerrariumRuntime" } } } } }
+            "description": "Current configuration, derived runtime, and server time.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } }
           },
           "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
@@ -169,7 +192,7 @@
           "200": { "description": "Updated configuration.", "content": { "application/json": { "schema": { "type": "object", "required": ["config"], "properties": { "config": { "$ref": "#/components/schemas/TerrariumConfig" } } } } } },
           "400": { "description": "Invalid configuration.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
           "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "409": { "description": "Configuration cannot change while a session is running.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "409": { "description": "Session is running or revision does not match.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SnapshotError" } } } }
         }
       }
     }

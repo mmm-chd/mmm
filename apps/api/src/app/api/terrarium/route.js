@@ -1,6 +1,6 @@
 import { bearerToken, findSession } from "../../../lib/auth.js";
 import { jsonError } from "../../../lib/http.js";
-import { ensureTerrarium } from "../../../lib/terrarium.js";
+import { createSnapshot, ensureTerrarium } from "../../../lib/terrarium.js";
 
 export const runtime = "nodejs";
 
@@ -14,7 +14,7 @@ export async function GET(request) {
 
     const terrarium = await ensureTerrarium(session.user.id);
 
-    return Response.json(terrarium);
+    return Response.json(createSnapshot(terrarium));
   } catch (error) {
     console.error("Unable to load terrarium.", error);
     return jsonError("Unable to load terrarium.", 500);
