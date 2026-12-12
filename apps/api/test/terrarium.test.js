@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSnapshot, toApiRuntime } from "../src/lib/terrarium.js";
+import {
+  createSnapshot,
+  toApiRuntime,
+  toStoredRuntime
+} from "../src/lib/terrarium.js";
 
 const START = Date.parse("2026-01-15T09:00:00.000Z");
 const CONFIG = {
@@ -44,6 +48,18 @@ test("toApiRuntime converts runtime timestamps to ISO strings", () => {
   );
   assert.equal(runtime.id, "runtime-1");
   assert.equal(runtime.updatedAt, STORED.updatedAt);
+});
+
+test("toStoredRuntime converts timestamps to Date values", () => {
+  const stored = toStoredRuntime({
+    ...STORED,
+    startedAt: START,
+    phaseEndsAt: null
+  });
+
+  assert.ok(stored.startedAt instanceof Date);
+  assert.equal(stored.startedAt.getTime(), START);
+  assert.equal(stored.phaseEndsAt, null);
 });
 
 test("createSnapshot includes serverTime and derived runtime", () => {

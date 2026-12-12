@@ -44,6 +44,19 @@
           "user": { "$ref": "#/components/schemas/User" }
         }
       },
+      "CommandInput": {
+        "type": "object",
+        "required": ["actionId", "expectedRevision", "type"],
+        "properties": {
+          "actionId": { "type": "string", "example": "3f1c2a7e-6d4b-4a1f-9c2e-8b7a5d3f1e20" },
+          "expectedRevision": { "type": "integer", "minimum": 1 },
+          "type": { "type": "string", "enum": ["start", "end", "addSets", "extendWorkday"] },
+          "payload": {
+            "type": "object",
+            "description": "start/end: {}; addSets: { sets: 1 | 3 }; extendWorkday: { minutes: 1..720 }"
+          }
+        }
+      },
       "TerrariumConfigInput": {
         "type": "object",
         "required": ["workMinutes", "breakMinutes", "workSets", "startTime", "endTime"],
@@ -178,6 +191,22 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } }
           },
           "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/terrarium/commands": {
+      "post": {
+        "tags": ["Terrarium"],
+        "summary": "Apply a terrarium command",
+        "operationId": "applyTerrariumCommand",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandInput" } } } },
+        "responses": {
+          "200": { "description": "Latest snapshot. A duplicate actionId also returns 200.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } } },
+          "400": { "description": "Invalid command.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Revision mismatch or command is invalid for the current state.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SnapshotError" } } } },
+          "500": { "description": "Command failed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },

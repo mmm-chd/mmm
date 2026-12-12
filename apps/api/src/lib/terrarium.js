@@ -28,30 +28,62 @@ export function toApiRuntime(stored, derived) {
   return runtime;
 }
 
-export function createSnapshot({ config, runtime, now = Date.now() }) {
+function toDate(value) {
+  if (value === null || value === undefined) return null;
+
+  const date = value instanceof Date ? value : new Date(value);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function toStoredRuntime(runtime) {
+  const data = { ...runtime };
+
+  for (const field of RUNTIME_TIMESTAMPS) {
+    data[field] = toDate(data[field]);
+  }
+
+  return data;
+}
+
+export function deriveTerrarium({ config, runtime, now = Date.now() }) {
   const derived = deriveRuntime({ config, runtime, now });
 
   return {
-    config,
-    runtime: toApiRuntime(runtime, derived),
-    serverTime: serverTime(now)
+    derived,
+    snapshot: {
+      config,
+      runtime: toApiRuntime(runtime, derived),
+      serverTime: serverTime(now)
+    }
   };
 }
 
-export async function ensureTerrarium(userId) {
-  const prisma = getPrisma();
-  const [config, runtime] = await Promise.all([
-    prisma.terrariumConfig.upsert({
-      where: { userId },
-      update: {},
-      create: { userId }
-    }),
-    prisma.terrariumRuntime.upsert({
-      where: { userId },
-      update: {},
-      create: { userId }
-    })
-  ]);
+export function createSnapshot({ config, runtime, now = Date.now() }) {
+  return deriveTerrarium({ config, runtime, now }).snapshot;
+}
+
+export async function ensureTerrarium(userId, prisma = getPrisma()) {
+  const config = await prisma.terrariumConfig.upsert({
+    where: { userId },
+    update: {},
+    create: { userId }
+  });
+  const runtime = await prisma.terrariumRuntime.upsert({
+    where: { userId },
+    update: {},
+    create: { userId }
+  });
 
   return { config, runtime };
+}
+
+export async function loadSnapshot(userId, now = Date.now()) {
+  const prisma = getPrisma();
+  const [config, runtime] = await Promise.all([
+    prisma.terrariumConfig.findUnique({ where: { userId } }),
+    prisma.terrariumRuntime.findUnique({ where: { userId } })
+  ]);
+
+  return createSnapshot({ config, runtime, now });
 }
