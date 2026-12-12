@@ -1,4 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
+import {
+  PENDING_KEY,
+  enqueuePending,
+  normalizePending,
+  pendingForAccount,
+  removePending
+} from "./pending-actions.js";
 
 const AUTH_KEY = "terrarium.auth";
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:3001";
@@ -19,6 +26,7 @@ let snapshotTimer = null;
 let reconnectAttempt = 0;
 let syncGeneration = 0;
 let lastSnapshot = null;
+let flushing = null;
 
 async function loadAuth() {
   const stored = await chrome.storage.local.get(AUTH_KEY);
@@ -87,6 +95,144 @@ async function fetchRealtimeToken(auth) {
     return data.token;
   } catch {
     return null;
+  }
+}
+
+async function loadPending() {
+  const stored = await chrome.storage.local.get(PENDING_KEY);
+
+  return normalizePending(stored[PENDING_KEY]);
+}
+
+async function savePending(queue) {
+  await chrome.storage.local.set({
+    [PENDING_KEY]: normalizePending(queue)
+  });
+}
+
+async function sendCommandRequest(auth, command) {
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE}/api/terrarium/commands`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${auth.token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        actionId: command.actionId,
+        expectedRevision: command.expectedRevision,
+        type: command.type,
+        payload: command.payload ?? {}
+      })
+    });
+  } catch {
+    return { ok: false, offline: true, error: "Cannot reach the server." };
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (response.ok) {
+    return { ok: true, snapshot: data };
+  }
+
+  if (response.status === 401) {
+    await chrome.storage.local.remove(AUTH_KEY);
+    return { ok: false, auth: false, error: "Authentication required." };
+  }
+
+  if (response.status === 409) {
+    return {
+      ok: false,
+      conflict: true,
+      error: data?.error,
+      snapshot: data?.snapshot
+    };
+  }
+
+  return {
+    ok: false,
+    error: data?.error ?? `Command failed: ${response.status}`
+  };
+}
+
+async function enqueueCommand(auth, command) {
+  const queue = await loadPending();
+  const entry = {
+    actionId: crypto.randomUUID(),
+    accountId: auth.user?.id ?? "",
+    type: command.type,
+    payload: command.payload ?? {},
+    createdAt: Date.now(),
+    expectedRevision: lastSnapshot?.runtime.revision ?? null
+  };
+
+  await savePending(enqueuePending(queue, entry));
+
+  return entry;
+}
+
+async function flushPending(auth, generation) {
+  if (flushing) {
+    if (flushing.generation === generation) return flushing.promise;
+
+    await flushing.promise.catch(() => {});
+  }
+
+  const promise = (async () => {
+    let queue = await loadPending();
+    let entries = pendingForAccount(queue, auth.user?.id ?? "");
+
+    while (entries.length > 0 && generation === syncGeneration) {
+      const entry = entries[0];
+
+      if (!lastSnapshot) {
+        const { snapshot } = await fetchSnapshot(auth);
+
+        if (!snapshot || generation !== syncGeneration) break;
+
+        lastSnapshot = snapshot;
+        await publishSnapshot(snapshot, true);
+      }
+
+      const result = await sendCommandRequest(auth, {
+        ...entry,
+        expectedRevision: lastSnapshot.runtime.revision
+      });
+
+      if (result.ok || result.conflict || result.auth === false) {
+        queue = removePending(queue, entry.actionId);
+        await savePending(queue);
+        entries = pendingForAccount(queue, auth.user?.id ?? "");
+      }
+
+      if (result.ok && result.snapshot) {
+        lastSnapshot = result.snapshot;
+        await publishSnapshot(result.snapshot, true);
+        continue;
+      }
+
+      if (result.conflict && result.snapshot) {
+        lastSnapshot = result.snapshot;
+        await publishSnapshot(result.snapshot, true);
+        continue;
+      }
+
+      if (result.offline || result.auth === false) break;
+
+      queue = removePending(queue, entry.actionId);
+      await savePending(queue);
+      entries = pendingForAccount(queue, auth.user?.id ?? "");
+    }
+  })();
+
+  flushing = { generation, promise };
+
+  try {
+    return await promise;
+  } finally {
+    if (flushing?.promise === promise) flushing = null;
   }
 }
 
@@ -167,7 +313,10 @@ function scheduleSnapshot(auth, generation) {
       return;
     }
 
-    if (snapshot) await publishSnapshot(snapshot, true);
+    if (snapshot) {
+      await publishSnapshot(snapshot, true);
+      await flushPending(auth, generation);
+    }
   }, 300);
 }
 
@@ -278,6 +427,7 @@ async function startSync() {
 
   await publishSnapshot(snapshot, true);
   await connectRealtime(auth, generation);
+  await flushPending(auth, generation);
 }
 
 async function fetchConfig() {
@@ -314,52 +464,30 @@ async function handleCommand(command) {
     lastSnapshot = snapshot;
   }
 
-  let response;
+  const result = await sendCommandRequest(auth, {
+    actionId: crypto.randomUUID(),
+    expectedRevision: lastSnapshot.runtime.revision,
+    type: command.type,
+    payload: command.payload ?? {}
+  });
 
-  try {
-    response = await fetch(`${API_BASE}/api/terrarium/commands`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${auth.token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        actionId: crypto.randomUUID(),
-        expectedRevision: lastSnapshot.runtime.revision,
-        type: command.type,
-        payload: command.payload ?? {}
-      })
-    });
-  } catch {
-    return { ok: false, offline: true, error: "Cannot reach the server." };
+  if (result.offline) {
+    const entry = await enqueueCommand(auth, command);
+
+    return { ...result, queued: true, actionId: entry.actionId };
   }
 
-  const data = await response.json().catch(() => null);
-
-  if (response.ok) {
-    await publishSnapshot(data, true);
-    return { ok: true, snapshot: data };
+  if (result.ok && result.snapshot) {
+    lastSnapshot = result.snapshot;
+    await publishSnapshot(result.snapshot, true);
   }
 
-  if (response.status === 401) {
-    await chrome.storage.local.remove(AUTH_KEY);
-    return { ok: false, auth: false, error: "Authentication required." };
+  if (result.conflict && result.snapshot) {
+    lastSnapshot = result.snapshot;
+    await publishSnapshot(result.snapshot, true);
   }
 
-  if (response.status === 409 && data?.snapshot) {
-    await publishSnapshot(data.snapshot, true);
-    return {
-      ok: false,
-      conflict: true,
-      error: data.error,
-      snapshot: data.snapshot
-    };
-  }
-
-  return {
-    ok: false,
-    error: data?.error ?? `Command failed: ${response.status}`
-  };
+  return result;
 }
 
 chrome.action.onClicked.addListener(async (tab) => {
