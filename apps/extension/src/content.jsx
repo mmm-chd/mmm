@@ -7,7 +7,6 @@ import { loadAuth, onAuthChange } from "./auth.js";
 import { syncConfig } from "./config-sync.js";
 import {
   addTask,
-  applyRemoteSnapshot,
   deleteTask,
   endSession,
   loadState,
@@ -97,10 +96,7 @@ function Overlay() {
 
       if (message.type === "TERRARIUM_SNAPSHOT") {
         if (message.auth === false) setAuth(null);
-
-        if (message.snapshot) {
-          applyRemoteSnapshot(message.snapshot).then(() => setNow(Date.now()));
-        }
+        if (message.snapshot) setNow(Date.now());
       }
     }
 
@@ -129,10 +125,6 @@ function Overlay() {
     if (!auth) return local();
 
     const result = await sendTerrariumCommand(type);
-
-    if (result?.snapshot) {
-      await applyRemoteSnapshot(result.snapshot);
-    }
 
     if (result?.offline) return local();
 

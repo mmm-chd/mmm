@@ -1,4 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
+import { WORK_STATE } from "@techcom/shared";
+import { completionKey, isCycleDone, localDateKey } from "./pomodoro.js";
+import { alarmSchedule, workdayEndForState } from "./alarms.js";
+import {
+  addSets,
+  applyRemoteSnapshot,
+  extendWorkday,
+  loadState,
+  markCompletion,
+  markWorkdayWarning,
+  syncPomodoro
+} from "./state.js";
 import {
   PENDING_KEY,
   enqueuePending,
@@ -16,6 +28,12 @@ const FETCH_CONFIG = "TERRARIUM_FETCH_CONFIG";
 const COMMAND = "TERRARIUM_COMMAND";
 const SYNC = "TERRARIUM_SYNC";
 const SNAPSHOT = "TERRARIUM_SNAPSHOT";
+const STATE_KEY = "terrarium";
+const ALARM_WARNING = "terrarium:workday-warning";
+const ALARM_PHASE = "terrarium:phase-end";
+const ALARM_WORKDAY = "terrarium:workday-end";
+const NOTIFICATION_WARNING = "terrarium-workday-warning";
+const NOTIFICATION_COMPLETE = "terrarium-cycle-complete";
 
 let supabase = null;
 let channel = null;
@@ -54,6 +72,9 @@ async function broadcast(message) {
 
 async function publishSnapshot(snapshot, auth = true) {
   lastSnapshot = snapshot;
+
+  if (snapshot) await applyRemoteSnapshot(snapshot);
+
   await broadcast({ type: SNAPSHOT, snapshot, auth });
 }
 
@@ -490,6 +511,158 @@ async function handleCommand(command) {
   return result;
 }
 
+async function workdayOpen() {
+  const state = await loadState();
+  const now = Date.now();
+  const endAt = workdayEndForState(state, now);
+
+  return { state, now, endAt, open: endAt !== null && now < endAt };
+}
+
+async function scheduleAlarms() {
+  const now = Date.now();
+  const state = await loadState();
+  const { endAt, warningAt, phaseAt } = alarmSchedule(state, now);
+
+  await chrome.alarms.clear(ALARM_WARNING);
+  await chrome.alarms.clear(ALARM_PHASE);
+  await chrome.alarms.clear(ALARM_WORKDAY);
+
+  if (endAt !== null && endAt > now) {
+    if (warningAt !== null) {
+      chrome.alarms.create(ALARM_WARNING, { when: warningAt });
+    }
+
+    chrome.alarms.create(ALARM_WORKDAY, { when: endAt });
+  }
+
+  if (phaseAt !== null) {
+    chrome.alarms.create(ALARM_PHASE, { when: phaseAt });
+  }
+}
+
+async function showWorkdayWarning() {
+  const { state, now, open } = await workdayOpen();
+
+  if (!open) return;
+  if (state.notices.workdayWarningDate === localDateKey(now)) return;
+
+  try {
+    await chrome.notifications.create(NOTIFICATION_WARNING, {
+      type: "basic",
+      iconUrl: "icon-128.png",
+      title: "Terrarium",
+      message: "15 minutes left in the workday.",
+      buttons: [{ title: "+30 min" }, { title: "Keep schedule" }],
+      priority: 2
+    });
+  } catch {
+    return;
+  }
+
+  await markWorkdayWarning(localDateKey(now));
+  await scheduleAlarms();
+}
+
+async function showCompletionNotification() {
+  try {
+    await chrome.notifications.create(NOTIFICATION_COMPLETE, {
+      type: "basic",
+      iconUrl: "icon-128.png",
+      title: "Terrarium",
+      message: "All sets complete. Add sets or end the session.",
+      buttons: [{ title: "+1 set" }, { title: "+3 sets" }],
+      priority: 2,
+      requireInteraction: true
+    });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function handlePhaseAlarm() {
+  await syncPomodoro();
+
+  const state = await loadState();
+  const now = Date.now();
+  const endAt = workdayEndForState(state, now);
+
+  if (
+    state.work.state === WORK_STATE.WORKING &&
+    isCycleDone(state.pomodoro) &&
+    endAt !== null &&
+    now < endAt
+  ) {
+    const key = completionKey(state.work.sessionId, state.pomodoro.totalSets);
+
+    if (state.notices.completionKey !== key) {
+      const shown = await showCompletionNotification();
+
+      if (shown) {
+        await markCompletion(state.work.sessionId, state.pomodoro.totalSets);
+      }
+    }
+  }
+
+  await scheduleAlarms();
+}
+
+async function handleWorkdayAlarm() {
+  await syncPomodoro();
+  await scheduleAlarms();
+}
+
+async function applyNotificationCommand(type, payload) {
+  const auth = await loadAuth();
+
+  if (auth) {
+    const result = await handleCommand({ type, payload });
+
+    if (!result.offline) {
+      await scheduleAlarms();
+      return;
+    }
+  }
+
+  if (type === "extendWorkday") {
+    await extendWorkday(Date.now(), payload.minutes);
+  } else if (type === "addSets") {
+    await addSets(payload.sets);
+  }
+
+  await scheduleAlarms();
+}
+
+async function handleNotificationButton(notificationId, buttonIndex) {
+  const { open } = await workdayOpen();
+
+  if (!open) {
+    await chrome.notifications.clear(notificationId);
+    return;
+  }
+
+  if (notificationId === NOTIFICATION_WARNING) {
+    if (buttonIndex === 0) {
+      await applyNotificationCommand("extendWorkday", { minutes: 30 });
+    }
+
+    await chrome.notifications.clear(notificationId);
+    return;
+  }
+
+  if (notificationId === NOTIFICATION_COMPLETE) {
+    if (buttonIndex === 0) {
+      await applyNotificationCommand("addSets", { sets: 1 });
+    } else if (buttonIndex === 1) {
+      await applyNotificationCommand("addSets", { sets: 3 });
+    }
+
+    await chrome.notifications.clear(notificationId);
+  }
+}
+
 chrome.action.onClicked.addListener(async (tab) => {
   if (typeof tab.id !== "number") return;
 
@@ -529,10 +702,45 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes[AUTH_KEY]) return;
-  startSync();
+  if (area !== "local") return;
+
+  if (changes[AUTH_KEY]) startSync();
+
+  if (changes[STATE_KEY]) {
+    scheduleAlarms().catch((error) => {
+      console.warn("Terrarium: alarm scheduling failed.", error);
+    });
+  }
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  let task = null;
+
+  if (alarm.name === ALARM_WARNING) task = showWorkdayWarning;
+  else if (alarm.name === ALARM_PHASE) task = handlePhaseAlarm;
+  else if (alarm.name === ALARM_WORKDAY) task = handleWorkdayAlarm;
+
+  task?.().catch((error) => {
+    console.warn("Terrarium: alarm handling failed.", error);
+  });
+});
+
+chrome.notifications.onButtonClicked.addListener((notificationId, buttonIndex) => {
+  handleNotificationButton(notificationId, buttonIndex).catch((error) => {
+    console.warn("Terrarium: notification action failed.", error);
+  });
+});
+
+chrome.notifications.onClicked.addListener((notificationId) => {
+  chrome.notifications.clear(notificationId);
 });
 
 startSync().catch((error) => {
   console.warn("Terrarium: sync start failed.", error);
 });
+
+syncPomodoro()
+  .then(() => scheduleAlarms())
+  .catch((error) => {
+    console.warn("Terrarium: alarm initialization failed.", error);
+  });

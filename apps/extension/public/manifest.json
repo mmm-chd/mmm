@@ -4,8 +4,13 @@
   "version": "0.1.0",
   "description": "Your Productivity Companion, Right Where You Work.",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms",
+    "notifications"
   ],
+  "icons": {
+    "128": "icon-128.png"
+  },
   "host_permissions": [
     "<all_urls>"
   ],
