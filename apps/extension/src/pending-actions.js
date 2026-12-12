@@ -1,4 +1,5 @@
 export const PENDING_KEY = "terrarium.pending";
+export const PENDING_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 function normalizeEntry(entry) {
   if (!entry || typeof entry !== "object") return null;
@@ -44,4 +45,10 @@ export function pendingForAccount(queue, accountId) {
 
 export function removePending(queue, actionId) {
   return normalizePending(queue).filter((entry) => entry.actionId !== actionId);
+}
+
+export function prunePending(queue, now = Date.now()) {
+  return normalizePending(queue).filter(
+    (entry) => now - entry.createdAt < PENDING_RETENTION_MS
+  );
 }

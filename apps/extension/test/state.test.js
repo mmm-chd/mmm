@@ -474,3 +474,23 @@ test("notification markers are stored per day and per completion", async () => {
   assert.equal(store.terrarium.notices.workdayWarningDate, "2026-01-05");
   assert.equal(store.terrarium.notices.completionKey, "session-1:4");
 });
+
+test("migrateState falls back safely from a corrupt stored shape", () => {
+  const state = migrateState(
+    {
+      version: 3,
+      config: "bad",
+      work: "bad",
+      pomodoro: [],
+      workday: null,
+      notices: 1,
+      todo: "no"
+    },
+    at(9)
+  );
+
+  assert.equal(state.version, 3);
+  assert.equal(state.work.state, WORK_STATE.IDLE);
+  assert.equal(state.pomodoro.phase, null);
+  assert.ok(Array.isArray(state.todo));
+});

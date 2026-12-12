@@ -16,6 +16,7 @@ import {
   enqueuePending,
   normalizePending,
   pendingForAccount,
+  prunePending,
   removePending
 } from "./pending-actions.js";
 
@@ -122,7 +123,7 @@ async function fetchRealtimeToken(auth) {
 async function loadPending() {
   const stored = await chrome.storage.local.get(PENDING_KEY);
 
-  return normalizePending(stored[PENDING_KEY]);
+  return prunePending(stored[PENDING_KEY]);
 }
 
 async function savePending(queue) {
@@ -519,11 +520,41 @@ async function workdayOpen() {
   return { state, now, endAt, open: endAt !== null && now < endAt };
 }
 
+async function clearStaleNotifications(state, now) {
+  let active = {};
+
+  try {
+    active = await chrome.notifications.getAll();
+  } catch {
+    return;
+  }
+
+  const endAt = workdayEndForState(state, now);
+
+  if (
+    active[NOTIFICATION_WARNING] &&
+    (endAt === null ||
+      now >= endAt ||
+      state.notices.workdayWarningDate !== localDateKey(now))
+  ) {
+    await chrome.notifications.clear(NOTIFICATION_WARNING);
+  }
+
+  if (
+    active[NOTIFICATION_COMPLETE] &&
+    (state.work.state !== WORK_STATE.WORKING ||
+      !isCycleDone(state.pomodoro))
+  ) {
+    await chrome.notifications.clear(NOTIFICATION_COMPLETE);
+  }
+}
+
 async function scheduleAlarms() {
   const now = Date.now();
   const state = await loadState();
   const { endAt, warningAt, phaseAt } = alarmSchedule(state, now);
 
+  await clearStaleNotifications(state, now);
   await chrome.alarms.clear(ALARM_WARNING);
   await chrome.alarms.clear(ALARM_PHASE);
   await chrome.alarms.clear(ALARM_WORKDAY);

@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  PENDING_RETENTION_MS,
   enqueuePending,
   normalizePending,
   pendingForAccount,
+  prunePending,
   removePending
 } from "../src/pending-actions.js";
 
@@ -36,6 +38,19 @@ test("enqueuePending keeps one entry per actionId", () => {
 
   assert.equal(second.length, 1);
   assert.equal(second[0].type, "start");
+});
+
+test("prunePending drops entries older than the retention window", () => {
+  const now = 1000 + PENDING_RETENTION_MS;
+  const queue = [
+    { ...ENTRY, actionId: "old", createdAt: 1 },
+    { ...ENTRY, actionId: "fresh", createdAt: now - 1000 }
+  ];
+
+  assert.deepEqual(
+    prunePending(queue, now).map((entry) => entry.actionId),
+    ["fresh"]
+  );
 });
 
 test("pendingForAccount and removePending scope the queue", () => {
