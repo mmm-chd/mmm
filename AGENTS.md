@@ -46,7 +46,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - `pnpm --filter @techcom/api build`
   - `pnpm --filter @techcom/extension build`
 - Report failed checks with the exact error. Do not hide failures.
-- `pnpm dev` runs all apps, but web and API both default to port 3000. Use per-app commands or pass a different port.
+- `pnpm dev` runs all apps. Web uses port 3000 and the API uses port 3001.
 
 ## Logging
 
