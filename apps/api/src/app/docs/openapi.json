@@ -4,7 +4,8 @@
   "servers": [{ "url": "/" }],
   "tags": [
     { "name": "Auth" },
-    { "name": "Terrarium" }
+    { "name": "Terrarium" },
+    { "name": "Realtime" }
   ],
   "components": {
     "securitySchemes": {
@@ -42,6 +43,14 @@
         "properties": {
           "expiresAt": { "type": "string", "format": "date-time" },
           "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "RealtimeToken": {
+        "type": "object",
+        "required": ["token", "expiresAt"],
+        "properties": {
+          "token": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" }
         }
       },
       "CommandInput": {
@@ -176,6 +185,23 @@
         "responses": {
           "200": { "description": "Current session.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionInfo" } } } },
           "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/realtime/token": {
+      "get": {
+        "tags": ["Realtime"],
+        "summary": "Create a short-lived Realtime JWT",
+        "operationId": "createRealtimeToken",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Short-lived Realtime token.",
+            "headers": { "Cache-Control": { "description": "Always no-store.", "schema": { "type": "string", "enum": ["no-store"] } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RealtimeToken" } } }
+          },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "500": { "description": "Token signing failed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },
