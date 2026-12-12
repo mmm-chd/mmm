@@ -9,6 +9,7 @@ import {
   completeActivity,
   createInitialReducerState,
   hydrate,
+  selectJarShape,
   syncTime,
   terrariumReducer,
 } from "@/store/terrarium-reducer";
@@ -71,8 +72,18 @@ export function TerrariumProvider({ children, adapter }) {
   const complete = useCallback(({ activityId, sessionId, note }) => {
     dispatch(completeActivity({ id: makeId(), activityId, sessionId, note, now: new Date() }));
   }, []);
+  const chooseJarShape = useCallback((shapeId) => {
+    dispatch(selectJarShape(shapeId));
+  }, []);
 
-  const value = useMemo(() => ({ state, completeActivity: complete }), [state, complete]);
+  const value = useMemo(
+    () => ({
+      state,
+      completeActivity: complete,
+      selectJarShape: chooseJarShape,
+    }),
+    [state, complete, chooseJarShape]
+  );
 
   return <TerrariumContext.Provider value={value}>{children}</TerrariumContext.Provider>;
 }

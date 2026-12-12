@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { BUILD_SEQUENCE } from "@/config/build";
+import { DAILY_CAP } from "@/config/growth";
+import { createInitialState } from "@/storage/schema";
 import {
   NOTE_MAX_LENGTH,
   completeActivity,
@@ -7,21 +10,42 @@ import {
   syncTime,
   terrariumReducer,
 } from "@/store/terrarium-reducer";
-import { createInitialState } from "@/storage/schema";
-import { DAILY_CAP } from "@/config/growth";
 
 const NOW = new Date(2026, 11, 4, 19, 0); // 4 Dec 2026, 19:00
 const MONTH = "2026-12";
 const DAY = "2026-12-04";
+const LEN = BUILD_SEQUENCE.length;
+const SEED = 7;
 
-const ready = (data = createInitialState(MONTH), isDemo = false) =>
-  terrariumReducer(createInitialReducerState(), hydrate({ data, isDemo, now: NOW }));
+const jarOf = ({ month = MONTH, biome = "forest", buildStep = 0, plants = [] } = {}) => ({
+  month,
+  biome: { id: biome, seed: 1 },
+  buildStep,
+  plants,
+});
+
+const dataOf = (jar = jarOf()) => ({ ...createInitialState(MONTH), jar });
+
+const ready = (data = dataOf(), isDemo = false) =>
+  terrariumReducer(
+    createInitialReducerState(),
+    hydrate({ data, isDemo, now: NOW, seed: SEED })
+  );
+
+const readyBuilt = () => ready(dataOf(jarOf({ buildStep: LEN })));
 
 let counter = 0;
 const complete = (state, activityId, extra = {}) =>
   terrariumReducer(
     state,
-    completeActivity({ id: `id-${++counter}`, activityId, sessionId: "s1", now: NOW, ...extra }),
+    completeActivity({
+      id: `id-${++counter}`,
+      activityId,
+      sessionId: "s1",
+      now: NOW,
+      seed: SEED,
+      ...extra,
+    })
   );
 
 describe("HYDRATE", () => {
@@ -30,26 +54,28 @@ describe("HYDRATE", () => {
   });
 
   it("marks the state as hydrated and sets the logical day and demo flag", () => {
-    const state = ready(createInitialState(MONTH), true);
-    expect(state).toMatchObject({ hydrated: true, isDemo: true, day: DAY });
+    expect(ready(dataOf(), true)).toMatchObject({ hydrated: true, isDemo: true, day: DAY });
   });
 
-  it("archives a jar from an earlier month", () => {
+  it("archives a jar from an earlier month and starts a new one with another biome", () => {
     const plant = { id: "2026-11-0", species: "fern", points: 2, slot: 0 };
-    const data = { ...createInitialState("2026-11"), jar: { month: "2026-11", plants: [plant] } };
-    const state = ready(data);
+    const state = ready(
+      dataOf(jarOf({ month: "2026-11", biome: "forest", buildStep: LEN, plants: [plant] }))
+    );
     expect(state.data.jar.month).toBe(MONTH);
+    expect(state.data.jar.buildStep).toBe(0);
+    expect(state.data.jar.biome.id).not.toBe("forest");
     expect(state.data.archive).toHaveLength(1);
   });
 });
 
-describe("COMPLETE_ACTIVITY", () => {
+describe("COMPLETE_ACTIVITY: build phase", () => {
   it("is ignored before hydration", () => {
     const initial = createInitialReducerState();
     expect(complete(initial, "walk")).toBe(initial);
   });
 
-  it("records the completion and plants a seed", () => {
+  it("records the completion and advances the build, without planting", () => {
     const state = complete(ready(), "walk");
     expect(state.data.completions).toHaveLength(1);
     expect(state.data.completions[0]).toMatchObject({
@@ -58,15 +84,42 @@ describe("COMPLETE_ACTIVITY", () => {
       activityId: "walk",
       kind: "body",
     });
-    expect(state.data.jar.plants[0]).toMatchObject({ species: "fern", points: 0 });
+    expect(state.data.jar.buildStep).toBe(1);
+    expect(state.data.jar.plants).toEqual([]);
+  });
+
+  it("builds from different kinds the same way", () => {
+    const state = complete(complete(ready(), "walk"), "read");
+    expect(state.data.jar.buildStep).toBe(2);
+  });
+});
+
+describe("COMPLETE_ACTIVITY: growth phase", () => {
+  it("plants a seed of the biome's species on the first completion", () => {
+    const state = complete(readyBuilt(), "walk");
+    expect(state.data.jar.plants[0]).toMatchObject({ species: "fern", points: 0, slot: 0 });
+  });
+
+  it("uses the species of another biome", () => {
+    const state = complete(ready(dataOf(jarOf({ biome: "desert", buildStep: LEN }))), "walk");
+    expect(state.data.jar.plants[0].species).toBe("cactus");
   });
 
   it("grows the same plant for another activity of the same kind", () => {
-    const state = complete(complete(ready(), "walk"), "stretch");
+    const state = complete(complete(readyBuilt(), "walk"), "stretch");
     expect(state.data.jar.plants).toHaveLength(1);
     expect(state.data.jar.plants[0].points).toBe(1);
   });
 
+  it("finishes the build on the last step without planting yet", () => {
+    const almost = ready(dataOf(jarOf({ buildStep: LEN - 1 })));
+    const state = complete(almost, "walk");
+    expect(state.data.jar.buildStep).toBe(LEN);
+    expect(state.data.jar.plants).toEqual([]);
+  });
+});
+
+describe("COMPLETE_ACTIVITY: rules", () => {
   it("blocks the same activity twice on the same day", () => {
     const once = complete(ready(), "walk");
     expect(complete(once, "walk")).toBe(once);
@@ -102,11 +155,18 @@ describe("COMPLETE_ACTIVITY", () => {
 
   it("rolls the jar over first when the month has changed", () => {
     const plant = { id: "2026-11-0", species: "fern", points: 2, slot: 0 };
-    const data = { ...createInitialState("2026-11"), jar: { month: "2026-11", plants: [plant] } };
     const november = new Date(2026, 10, 30, 19, 0);
     const start = terrariumReducer(
       createInitialReducerState(),
-      hydrate({ data, isDemo: false, now: november }),
+      hydrate({
+        data: {
+          ...createInitialState("2026-11"),
+          jar: jarOf({ month: "2026-11", buildStep: LEN, plants: [plant] }),
+        },
+        isDemo: false,
+        now: november,
+        seed: SEED,
+      })
     );
 
     const next = terrariumReducer(
@@ -116,12 +176,14 @@ describe("COMPLETE_ACTIVITY", () => {
         activityId: "walk",
         sessionId: "s1",
         now: new Date(2026, 11, 1, 12, 0),
-      }),
+        seed: SEED,
+      })
     );
 
     expect(next.data.archive.map((jar) => jar.month)).toEqual(["2026-11"]);
     expect(next.data.jar.month).toBe("2026-12");
-    expect(next.data.jar.plants).toHaveLength(1);
+    expect(next.data.jar.buildStep).toBe(1);
+    expect(next.data.jar.plants).toEqual([]);
   });
 
   it("does not mutate the previous state", () => {
@@ -135,24 +197,25 @@ describe("COMPLETE_ACTIVITY", () => {
 describe("SYNC_TIME", () => {
   it("is ignored before hydration", () => {
     const initial = createInitialReducerState();
-    expect(terrariumReducer(initial, syncTime(NOW))).toBe(initial);
+    expect(terrariumReducer(initial, syncTime(NOW, SEED))).toBe(initial);
   });
 
   it("returns the same state when nothing changed", () => {
     const state = ready();
-    expect(terrariumReducer(state, syncTime(NOW))).toBe(state);
+    expect(terrariumReducer(state, syncTime(NOW, SEED))).toBe(state);
   });
 
   it("updates the logical day when it changes", () => {
-    const next = terrariumReducer(ready(), syncTime(new Date(2026, 11, 5, 12, 0)));
+    const next = terrariumReducer(ready(), syncTime(new Date(2026, 11, 5, 12, 0), SEED));
     expect(next.day).toBe("2026-12-05");
   });
 
   it("rolls over when a new month starts", () => {
     const plant = { id: "2026-12-0", species: "moss", points: 1, slot: 0 };
-    const data = { ...createInitialState(MONTH), jar: { month: MONTH, plants: [plant] } };
-    const next = terrariumReducer(ready(data), syncTime(new Date(2027, 0, 2, 12, 0)));
+    const state = ready(dataOf(jarOf({ buildStep: LEN, plants: [plant] })));
+    const next = terrariumReducer(state, syncTime(new Date(2027, 0, 2, 12, 0), SEED));
     expect(next.data.jar.month).toBe("2027-01");
+    expect(next.data.jar.buildStep).toBe(0);
     expect(next.data.archive.map((jar) => jar.month)).toEqual([MONTH]);
   });
 });

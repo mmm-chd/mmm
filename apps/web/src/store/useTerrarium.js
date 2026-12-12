@@ -11,8 +11,7 @@ function useTerrariumContext() {
 }
 
 export function useTerrarium() {
-  const { state, completeActivity } = useTerrariumContext();
-
+  const { state, completeActivity, selectJarShape } = useTerrariumContext();
   const today = useMemo(() => selectToday(state), [state]);
   const plants = useMemo(() => selectPlantsWithStage(state.data.jar), [state.data.jar]);
 
@@ -30,5 +29,6 @@ export function useTerrarium() {
     today,
     canDo,
     completeActivity,
+    selectJarShape,
   };
 }
