@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.options.config.js",
     "lint": "eslint .",
     "test": "node --test",
     "typecheck": "node -e \"console.log('JavaScript app: no TypeScript check configured')\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@techcom/shared": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"

@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  DEFAULT_CONFIG,
+  createDefaultConfig,
+  normalizeConfig
+} from "../src/lib/config.js";
+
+test("createDefaultConfig returns the documented defaults", () => {
+  assert.deepEqual(createDefaultConfig(), DEFAULT_CONFIG);
+});
+
+test("normalizeConfig returns a complete config and derives breakSets", () => {
+  const config = normalizeConfig({
+    workMinutes: 30,
+    breakMinutes: 7,
+    workSets: 3,
+    breakSets: 99,
+    startTime: "8:15",
+    endTime: "16:45"
+  });
+
+  assert.deepEqual(config, {
+    workMinutes: 30,
+    breakMinutes: 7,
+    workSets: 3,
+    breakSets: 3,
+    startTime: "08:15",
+    endTime: "16:45"
+  });
+});
+
+test("normalizeConfig rejects out-of-range and malformed values", () => {
+  assert.equal(
+    normalizeConfig({
+      ...DEFAULT_CONFIG,
+      workMinutes: 0
+    }),
+    null
+  );
+  assert.equal(
+    normalizeConfig({
+      ...DEFAULT_CONFIG,
+      breakMinutes: 61
+    }),
+    null
+  );
+  assert.equal(
+    normalizeConfig({
+      ...DEFAULT_CONFIG,
+      workSets: 25
+    }),
+    null
+  );
+  assert.equal(
+    normalizeConfig({
+      ...DEFAULT_CONFIG,
+      startTime: "25:00"
+    }),
+    null
+  );
+  assert.equal(
+    normalizeConfig({
+      ...DEFAULT_CONFIG,
+      startTime: "17:00",
+      endTime: "09:00"
+    }),
+    null
+  );
+  assert.equal(normalizeConfig(null), null);
+});

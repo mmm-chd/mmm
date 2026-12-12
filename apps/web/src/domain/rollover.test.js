@@ -20,6 +20,7 @@ describe("createEmptyJar", () => {
     expect(createEmptyJar("2026-12", { id: "desert", seed: 3 })).toEqual({
       month: "2026-12",
       biome: { id: "desert", seed: 3 },
+      shapeId: null,
       buildStep: 0,
       plants: [],
     });

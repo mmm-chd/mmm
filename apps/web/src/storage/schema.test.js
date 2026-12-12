@@ -13,6 +13,7 @@ const validState = () => ({
   jar: {
     month: MONTH,
     biome: { id: "forest", seed: 11 },
+    shapeId: "round",
     buildStep: LEN,
     plants: [{ id: "2026-12-0", species: "fern", points: 2, slot: 0 }],
   },
@@ -20,6 +21,7 @@ const validState = () => ({
     {
       month: "2026-11",
       biome: { id: "desert", seed: 22 },
+      shapeId: "round",
       buildStep: LEN,
       plants: [{ id: "2026-11-0", species: "cactus", points: 6, slot: 0 }],
     },

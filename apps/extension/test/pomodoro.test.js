@@ -5,6 +5,8 @@ import {
   completionKey,
   extendEndTime,
   isCycleDone,
+  isValidConfig,
+  isWorkdayOver,
   nextStep,
   parseTime,
   phaseDurationMs,
@@ -36,6 +38,44 @@ function sequence(totalSets, session = {}) {
 
   return steps;
 }
+
+test("isValidConfig accepts a complete backend config", () => {
+  assert.equal(
+    isValidConfig({
+      workMinutes: 25,
+      breakMinutes: 5,
+      workSets: 4,
+      breakSets: 4,
+      startTime: "09:00",
+      endTime: "17:00"
+    }),
+    true
+  );
+});
+
+test("isValidConfig rejects malformed or out-of-range backend config", () => {
+  assert.equal(isValidConfig(null), false);
+  assert.equal(
+    isValidConfig({
+      workMinutes: 0,
+      breakMinutes: 5,
+      workSets: 4,
+      startTime: "09:00",
+      endTime: "17:00"
+    }),
+    false
+  );
+  assert.equal(
+    isValidConfig({
+      workMinutes: 25,
+      breakMinutes: 5,
+      workSets: 4,
+      startTime: "17:00",
+      endTime: "09:00"
+    }),
+    false
+  );
+});
 
 test("sanitizeConfig returns usable defaults", () => {
   const config = sanitizeConfig({});
@@ -87,6 +127,15 @@ test("phaseDurationMs separates work and break", () => {
   assert.equal(phaseDurationMs("work", session), 30 * 60 * 1000);
   assert.equal(phaseDurationMs("break", session), 8 * 60 * 1000);
   assert.equal(phaseDurationMs(null, session), 0);
+});
+
+test("isWorkdayOver re-enables Start on the next local date", () => {
+  assert.equal(isWorkdayOver(at(16, 59), "17:00"), false);
+  assert.equal(isWorkdayOver(at(17, 0), "17:00"), true);
+  assert.equal(
+    isWorkdayOver(new Date(2026, 0, 6, 8, 0).getTime(), "17:00"),
+    false
+  );
 });
 
 test("remainingMs never goes negative", () => {

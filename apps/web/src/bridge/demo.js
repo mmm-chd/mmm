@@ -57,6 +57,7 @@ function builtJar(month, biomeId, seed, plantSpecs) {
   return {
     month,
     biome: { id: biomeId, seed },
+    shapeId: "round",
     buildStep: BUILT,
     plants: plantSpecs.map(([kind, points], slot) => ({
       id: `${month}-${slot}`,
@@ -87,7 +88,13 @@ export function createDemoState(now = new Date(), options = {}) {
 
   const currentJar =
     buildStep < BUILT
-      ? { month, biome: { id: biomeId, seed: 101 }, buildStep, plants: [] }
+      ? {
+          month,
+          biome: { id: biomeId, seed: 101 },
+          shapeId: "round",
+          buildStep,
+          plants: [],
+        }
       : builtJar(month, biomeId, 101, [
           [BODY, 6],
           [SOCIAL, 3],
