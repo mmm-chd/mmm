@@ -43,7 +43,7 @@ function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full rounded-lg border border-[#e6e8db] bg-white px-2 py-1.5 text-xs outline-none focus:border-[#9db094]"
+        className="w-full rounded-lg border border-[#e6e8db] bg-[#fffef9] px-2 py-1.5 text-xs outline-none focus:border-[#607c5a]"
       />
       <div className="mt-2 flex justify-end gap-2">
         <button
@@ -56,7 +56,7 @@ function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
         <button
           type="submit"
           disabled={!value.trim()}
-          className="rounded-lg bg-[#607c5a] px-2.5 py-1 text-[10px] font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-[#607c5a] px-2.5 py-1 text-[10px] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:opacity-40"
         >
           Save
         </button>
@@ -220,7 +220,7 @@ function TodoSlide({ todo, actions }) {
                       <button
                         type="button"
                         onClick={() => removeTask(task.id)}
-                        className="font-semibold text-[#a45b4f]"
+                        className="font-semibold text-[#b4675e]"
                       >
                         Delete
                       </button>
@@ -275,7 +275,7 @@ function PomodoroSlide({ state, now, actions }) {
         style={{ width: "min(100%, 100cqh)", padding: "7cqmin" }}
       >
         <p
-          className="font-semibold text-[#899681]"
+          className="font-semibold text-[#607c5a]"
           style={{
             fontSize: "clamp(0.55rem, 3cqmin, 0.8rem)",
             letterSpacing: "0.16em"
@@ -308,7 +308,7 @@ function PomodoroSlide({ state, now, actions }) {
         {work.state === "working" ? (
           <button
             onClick={actions.end}
-            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white"
+            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
             style={{
               padding: "2.2cqmin 5cqmin",
               fontSize: "clamp(0.6rem, 3.2cqmin, 0.8rem)"
@@ -320,7 +320,7 @@ function PomodoroSlide({ state, now, actions }) {
           <button
             onClick={actions.start}
             disabled={workdayOver}
-            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
             style={{
               padding: "2.2cqmin 5cqmin",
               fontSize: "clamp(0.6rem, 3.2cqmin, 0.8rem)"
@@ -340,7 +340,6 @@ function CarouselNav({ slide, onChange }) {
       <button
         type="button"
         onClick={() => onChange(SLIDES.indexOf("todo"))}
-        disabled={slide === 0}
         aria-label="Go to To-do"
         className={`flex h-8 w-8 items-center justify-center text-lg text-[#526c50] ${
           slide === 0 ? "invisible" : ""
@@ -365,7 +364,6 @@ function CarouselNav({ slide, onChange }) {
       <button
         type="button"
         onClick={() => onChange(SLIDES.indexOf("pomodoro"))}
-        disabled={slide === SLIDES.indexOf("pomodoro")}
         aria-label="Go to Pomodoro"
         className={`flex h-8 w-8 items-center justify-center text-lg text-[#526c50] ${
           slide === SLIDES.indexOf("pomodoro") ? "invisible" : ""
