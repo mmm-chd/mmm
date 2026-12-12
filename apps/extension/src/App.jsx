@@ -6,6 +6,7 @@ import {
   phaseDurationMs,
   remainingMs
 } from "./pomodoro.js";
+import PomodoroDecoration from "./PomodoroDecoration.jsx";
 
 const snapPoints = [40, 60, 100];
 
@@ -246,7 +247,7 @@ function TodoSlide({ todo, actions }) {
   );
 }
 
-function PomodoroSlide({ state, now, actions }) {
+function PomodoroSlide({ state, now, actions, active }) {
   const { work, pomodoro, config } = state;
   const remaining = pomodoro.phase
     ? remainingMs(pomodoro, now)
@@ -271,9 +272,10 @@ function PomodoroSlide({ state, now, actions }) {
       style={{ containerType: "size" }}
     >
       <div
-        className="flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-center shadow-sm"
+        className="relative isolate flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-center shadow-sm"
         style={{ width: "min(100%, 100cqh)", padding: "7cqmin" }}
       >
+        <PomodoroDecoration active={active} />
         <p
           className="font-semibold text-[#607c5a]"
           style={{
@@ -506,7 +508,12 @@ export default function App({ state, now, actions }) {
               <TodoSlide todo={state.todo} actions={actions} />
             </div>
             <div className="h-full w-1/2">
-              <PomodoroSlide state={state} now={now} actions={actions} />
+              <PomodoroSlide
+                state={state}
+                now={now}
+                actions={actions}
+                active={slide === SLIDES.indexOf("pomodoro")}
+              />
             </div>
           </div>
         </div>
