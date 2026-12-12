@@ -2,10 +2,16 @@
 
 import { useEffect, useRef } from "react";
 import { Application, Container, Graphics } from "pixi.js";
+
+import { createTreeLayer } from "./layers/TreeLayer";
+import { createHouseLayer } from "./layers/HouseLayer";
 import { createGrassLayer } from "./layers/GrassLayer";
 import { createFirefliesLayer } from "./layers/FirefliesLayer";
 import { createParticlesLayer } from "./layers/ParticlesLayer";
 import { createJarLayer } from "./layers/JarLayer";
+import { createLanternLayer } from "./layers/LanternLayer";
+import { createLeafLayer } from "./layers/LeafLayer";
+import { createLogLayer } from "./layers/LogLayer";
 
 import {
   createFoundationLayer,
@@ -55,93 +61,130 @@ function createRoomLayer() {
   return room;
 }
 
-function positionFoliage(foliage, config) {
-  const slots = config.plantSlots;
 
-  if (!slots || slots.length < 2) {
-    return;
-  }
+// Membuat seluruh scene terrarium.
 
-  const firstSlot = slots[0];
-  const lastSlot = slots[slots.length - 1];
 
-  // Original foliage coordinate system
-  const originalFirstX = 365;
-  const originalLastX = 590;
-  const originalSoilY = 365;
-
-  const scaleX =
-    (lastSlot.x - firstSlot.x) /
-    (originalLastX - originalFirstX);
-
-  const scaleY = scaleX;
-
-  foliage.scale.set(scaleX, scaleY);
-
-  foliage.position.set(
-    firstSlot.x - originalFirstX * scaleX,
-    config.interior.soilY - originalSoilY * scaleY
-  );
-}
-
-function createScene(config, plants, foundationStep) {
+function createScene(
+  config,
+  plants,
+  foundationStep,
+  foliageStep,
+  grassStep,
+  fireflyStep
+) {
   const scene = new Container();
 
   scene.addChild(createRoomLayer());
 
-  const foundation = createFoundationLayer(
-    foundationStep,
-    config
-  );
-
-  const foliage = createFoliageLayer(plants);
-  positionFoliage(foliage, config);
-
-  // Area hidup di dalam jar.
   const { left, right, top, bottom } = config.interior;
 
   const surfaceY = bottom - 80;
   const areaWidth = right - left;
   const areaHeight = surfaceY - top;
 
+  // Foundation
+  const foundation = createFoundationLayer(
+    foundationStep,
+    config
+  );
+  const log = createLogLayer(config);
+  // House
+  const house = createHouseLayer(config);
+  const trees = createTreeLayer(config, [
+    {
+      offsetX: -342,
+      offsetY: 0,
+      scale: 1,
+    },
+    {
+      offsetX: 120,
+      offsetY: -15,
+      scale: 0.8,
+    },
+  ]);
+  const lantern = createLanternLayer(config);
+  // Foliage
+  const foliage = createFoliageLayer(plants, config);
+  const leaves = createLeafLayer(config);
+  // Mask foliage
+  const foliageMask = new Graphics();
+
+  foliageMask
+    .rect(
+      left + 4,
+      top + 4,
+      areaWidth - 8,
+      bottom - top - 8
+    )
+    .fill(0xffffff);
+
+  scene.addChild(foliageMask);
+  foliage.mask = foliageMask;
+
+  // Grass
   const grass = createGrassLayer({
     width: areaWidth,
     height: areaHeight,
     groundY: areaHeight,
     seed: config.seed + 10,
-    density: 1,
+    grassFrontOffsetY: 50,
   });
 
+  // Particles
   const particles = createParticlesLayer({
     width: areaWidth,
     height: areaHeight,
     seed: config.seed + 20,
   });
 
+  // Fireflies
   const fireflies = createFirefliesLayer({
     width: areaWidth,
     height: areaHeight,
     seed: config.seed + 30,
   });
 
-  // Pindahkan layer ke koordinat interior jar.
-  grass.container.position.set(left, top);
+  // Posisi kedua layer rumput harus sama.
+  grass.grassBack.position.set(left, top + 15);
+  grass.grassFront.position.set(left, top + 15);
+
   particles.container.position.set(left, top);
   fireflies.container.position.set(left, top);
 
-  // Tampilkan setelah foundation selesai.
-  const lifeVisible = foundationStep >= 4;
+  // Foundation harus selesai 4/4 sebelum grass muncul.
+  const foundationComplete = foundationStep >= 4;
 
-  grass.container.visible = lifeVisible;
-  particles.container.visible = lifeVisible;
-  fireflies.container.visible = lifeVisible;
+  const effectiveGrassStep = foundationComplete
+    ? grassStep
+    : 0;
 
+  grass.setPhase(effectiveGrassStep);
+
+  // Particles mengikuti grass tahap 2.
+  particles.container.visible = effectiveGrassStep >= 2;
+
+  // Fireflies tetap independen.
+  fireflies.container.visible = fireflyStep > 0;
+
+  // Jar
   const jar = createJarLayer(config);
 
-  // Urutan render.
+  // Urutan render:
+  // 1. Foundation
+  // 2. Semak fase 2
+  // 3. Rumah
+  // 4. Rumput fase 1
+  // 5. Foliage dan efek
+  // 6. Jar
   scene.addChild(foundation);
-  scene.addChild(grass.container);
-  scene.addChild(foliage);
+  scene.addChild(log);
+  scene.addChild(grass.grassBack);
+  scene.addChild(trees);
+  scene.addChild(house);
+  scene.addChild(lantern);
+  scene.addChild(grass.grassFront);
+  scene.addChild(leaves);
   scene.addChild(particles.container);
   scene.addChild(fireflies.container);
   scene.addChild(jar);
@@ -163,31 +206,104 @@ function createScene(config, plants, foundationStep) {
 export function TerrariumScene({
   plants = [],
   foundationStep = 0,
-  jarShape = "round",
+  foliageStep =0,
+  grassStep = 0,
+  fireflyStep = 0,
+  jarShape = "wide",
   jarSeed = 20261208,
 }) {
   const hostRef = useRef(null);
   const animationRef = useRef(null);
   const appRef = useRef(null);
+
   const sceneRef = useRef(null);
   const foundationRef = useRef(null);
   const foliageRef = useRef(null);
   const resizeRef = useRef(null);
 
-  const propsRef = useRef({ plants, foundationStep, jarShape, jarSeed });
+  // Simpan props terbaru agar proses rebuild selalu memakai nilai terbaru
+  const propsRef = useRef({});
 
-  // Selalu simpan props terbaru.
-  propsRef.current = { plants, foundationStep, jarShape, jarSeed };
+  propsRef.current = {
+    plants,
+    foundationStep,
+    foliageStep,
+    grassStep,
+    fireflyStep,
+    jarShape,
+    jarSeed,
+  };
 
-  // Initialize PixiJS satu kali.
+  // Initialize PixiJS satu kali
   useEffect(() => {
     const host = hostRef.current;
+
     if (!host) return;
 
     let disposed = false;
     let observer = null;
 
     const pixiApp = new Application();
+
+    function rebuildScene() {
+      if (disposed || !appRef.current) return;
+
+      try {
+        const {
+          plants,
+          foundationStep,
+          foliageStep,
+          grassStep,
+          fireflyStep,
+          jarShape,
+          jarSeed,
+        } = propsRef.current;
+
+        const config = createJarConfig({
+          shapeId: jarShape,
+          seed: jarSeed,
+        });
+
+        const built = createScene(
+          config,
+          plants,
+          foundationStep,
+          foliageStep,
+          grassStep,
+          fireflyStep
+        );
+
+        animationRef.current = built.animatedLayers;
+
+        // Hapus scene sebelumnya
+        if (sceneRef.current) {
+          pixiApp.stage.removeChild(sceneRef.current);
+          sceneRef.current.destroy({ children: true });
+        }
+
+        sceneRef.current = built.scene;
+        foundationRef.current = built.foundation;
+        foliageRef.current = built.foliage;
+
+        pixiApp.stage.addChild(built.scene);
+
+        resizeRef.current?.();
+      } catch (error) {
+        console.error("Terrarium scene rebuild failed:", error);
+      }
+    }
+
+    function updateAnimations() {
+      const layers = animationRef.current;
+
+      if (!layers) return;
+
+      const time = pixiApp.ticker.lastTime / 1000;
+
+      layers.grass.update(time);
+      layers.particles.update(time);
+      layers.fireflies.update(time);
+    }
 
     async function initialize() {
       try {
@@ -200,8 +316,6 @@ export function TerrariumScene({
         });
 
         if (disposed) {
-          pixiApp.ticker.remove(updateAnimations);
-          animationRef.current = null;
           pixiApp.destroy();
           return;
         }
@@ -209,6 +323,7 @@ export function TerrariumScene({
         appRef.current = pixiApp;
 
         const canvas = pixiApp.canvas;
+
         canvas.style.width = "100%";
         canvas.style.height = "100%";
         canvas.style.display = "block";
@@ -227,6 +342,7 @@ export function TerrariumScene({
           pixiApp.renderer.resize(width, height);
 
           const scene = sceneRef.current;
+
           if (!scene) return;
 
           const config = createJarConfig({
@@ -234,10 +350,13 @@ export function TerrariumScene({
             seed: propsRef.current.jarSeed,
           });
 
-          const zoom = 1.60;
+          const zoom = 1.65;
 
           const scale =
-            Math.max(width / WORLD_WIDTH, height / WORLD_HEIGHT) * zoom;
+            Math.max(
+              width / WORLD_WIDTH,
+              height / WORLD_HEIGHT
+            ) * zoom;
 
           scene.scale.set(scale);
 
@@ -253,17 +372,6 @@ export function TerrariumScene({
           );
         }
 
-        function updateAnimations() {
-          const layers = animationRef.current;
-          if (!layers) return;
-
-          const time = pixiApp.ticker.lastTime / 1000;
-
-          layers.grass.update(time);
-          layers.particles.update(time);
-          layers.fireflies.update(time);
-        }
-
         pixiApp.ticker.add(updateAnimations);
 
         resizeRef.current = resizeScene;
@@ -271,42 +379,13 @@ export function TerrariumScene({
         observer = new ResizeObserver(resizeScene);
         observer.observe(host);
 
-        // Buat scene menggunakan pilihan terbaru.
+        // Buat scene menggunakan props terbaru
         rebuildScene();
       } catch (error) {
-        console.error("Terrarium initialization failed:", error);
-      }
-    }
-
-    function rebuildScene() {
-      if (disposed || !appRef.current) return;
-
-      try {
-        const { plants, foundationStep, jarShape, jarSeed } =
-          propsRef.current;
-
-        const config = createJarConfig({
-          shapeId: jarShape,
-          seed: jarSeed,
-        });
-
-        const built = createScene(config, plants, foundationStep);
-        animationRef.current = built.animatedLayers;
-        // Hapus scene sebelumnya tanpa membuat ulang Application.
-        if (sceneRef.current) {
-          pixiApp.stage.removeChild(sceneRef.current);
-          sceneRef.current.destroy({ children: true });
-        }
-
-        sceneRef.current = built.scene;
-        foundationRef.current = built.foundation;
-        foliageRef.current = built.foliage;
-
-        pixiApp.stage.addChild(built.scene);
-
-        resizeRef.current?.();
-      } catch (error) {
-        console.error("Terrarium scene rebuild failed:", error);
+        console.error(
+          "Terrarium initialization failed:",
+          error
+        );
       }
     }
 
@@ -318,6 +397,8 @@ export function TerrariumScene({
       observer?.disconnect();
 
       resizeRef.current = null;
+      animationRef.current = null;
+
       sceneRef.current = null;
       foundationRef.current = null;
       foliageRef.current = null;
@@ -333,18 +414,29 @@ export function TerrariumScene({
     };
   }, []);
 
-  // Ganti scene ketika bentuk jar berubah.
+  // Rebuild scene ketika bentuk atau seed jar berubah
   useEffect(() => {
     if (!appRef.current) return;
 
+    const current = propsRef.current;
+
     const config = createJarConfig({
-      shapeId: jarShape,
-      seed: jarSeed,
+      shapeId: current.jarShape,
+      seed: current.jarSeed,
     });
 
     try {
-      const built = createScene(config, plants, foundationStep);
+      const built = createScene(
+        config,
+        current.plants,
+        current.foundationStep,
+        current.foliageStep,
+        current.grassStep,
+        current.fireflyStep
+      );
+
       animationRef.current = built.animatedLayers;
+
       if (sceneRef.current) {
         appRef.current.stage.removeChild(sceneRef.current);
         sceneRef.current.destroy({ children: true });
@@ -355,13 +447,14 @@ export function TerrariumScene({
       foliageRef.current = built.foliage;
 
       appRef.current.stage.addChild(built.scene);
+
       resizeRef.current?.();
     } catch (error) {
       console.error("Jar shape change failed:", error);
     }
   }, [jarShape, jarSeed]);
 
-  // Update foundation.
+  // Update foundation secara independen
   useEffect(() => {
     if (!foundationRef.current) return;
 
@@ -377,24 +470,42 @@ export function TerrariumScene({
     );
   }, [foundationStep, jarShape, jarSeed]);
 
-  // Tampilkan layer kehidupan saat foundation selesai.
+  // Update Grass, Particles, dan Fireflies secara independen
   useEffect(() => {
     const layers = animationRef.current;
+
     if (!layers) return;
 
-    const visible = foundationStep >= 4;
+    const foundationComplete = foundationStep >= 4;
+    const effectiveGrassStep = foundationComplete
+      ? grassStep
+      : 0;
 
-    layers.grass.container.visible = visible;
-    layers.particles.container.visible = visible;
-    layers.fireflies.container.visible = visible;
-  }, [foundationStep]);
+    layers.grass.setPhase(effectiveGrassStep);
 
-  // Update foliage.
+    layers.particles.container.visible =
+      effectiveGrassStep >= 2;
+
+    layers.fireflies.container.visible =
+      fireflyStep > 0;
+  }, [foundationStep, grassStep, fireflyStep]);
+
+
+  // Update foliage
   useEffect(() => {
     if (!foliageRef.current) return;
 
-    updateFoliageLayer(foliageRef.current, plants);
-  }, [plants]);
+    const config = createJarConfig({
+      shapeId: jarShape,
+      seed: jarSeed,
+    });
+
+    updateFoliageLayer(
+      foliageRef.current,
+      plants,
+      config
+    );
+  }, [plants, jarShape, jarSeed]);
 
   return (
     <div
@@ -403,4 +514,3 @@ export function TerrariumScene({
     />
   );
 }
-

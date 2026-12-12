@@ -253,8 +253,9 @@ function drawHorizontalJar(jar, config) {
 }
 
 
+
 function drawWideJar(jar, config) {
-  const { bounds, lid } = config;
+  const { bounds } = config;
   const { left, right, top, bottom } = bounds;
 
   // Ground shadow
@@ -268,27 +269,59 @@ function drawWideJar(jar, config) {
     0.3
   );
 
-  // Wide rectangular glass silhouette with stepped corners
+  // Rigid rectangular glass silhouette
+  // No rounded corners, no oval top, and no lid.
   const points = [
-    [left + 45, top + 35],
-    [left + 65, top + 15],
-    [right - 65, top + 15],
-    [right - 45, top + 35],
+    [left + 30, top + 15],
+    [right - 30, top + 15],
 
-    [right - 30, top + 55],
-    [right - 30, bottom - 45],
-    [right - 45, bottom - 25],
-    [right - 65, bottom - 15],
-
-    [left + 65, bottom - 15],
-    [left + 45, bottom - 25],
-    [left + 30, bottom - 45],
-    [left + 30, top + 55],
+    [right - 30, bottom - 15],
+    [left + 30, bottom - 15],
   ];
 
-  drawGlassBody(jar, points);
-  drawGlassHighlights(jar, config);
+  // Transparent glass body
+  polygonFill(jar, points, COLORS.glass, 0.1);
+
+  // Sharp pixel outline
+  pixelPolygon(
+    jar,
+    points,
+    COLORS.outline,
+    PIXEL,
+    1
+  );
+
+  // Top edge highlight
+  pixel(
+    jar,
+    left + 48,
+    top + 21,
+    right - left - 96,
+    4,
+    COLORS.highlight,
+    0.65
+  );
+
+  // Left glass reflection
+  pixel(jar, left + 48, top + 75, 6, 72, COLORS.highlight, 0.8);
+  pixel(jar, left + 48, top + 160, 6, 42, COLORS.highlight, 0.65);
+
+  pixel(jar, left + 60, top + 68, 6, 18, COLORS.reflection, 0.75);
+  pixel(jar, left + 60, top + 100, 6, 30, COLORS.reflection, 0.6);
+
+  // Right glass reflection
+  pixel(jar, right - 54, top + 85, 6, 65, COLORS.reflection, 0.65);
+  pixel(jar, right - 54, top + 165, 6, 30, COLORS.highlight, 0.55);
+
+  // Small scattered light pixels
+  pixel(jar, left + 72, top + 220, 6, 6, COLORS.highlight, 0.55);
+  pixel(jar, right - 72, top + 235, 6, 6, COLORS.highlight, 0.45);
+
+  // Bottom reflections
+  pixel(jar, left + 85, bottom - 28, 24, 6, COLORS.highlight, 0.45);
+  pixel(jar, right - 110, bottom - 28, 24, 6, COLORS.highlight, 0.45);
 }
+
 
 export function createJarLayer(config) {
   const jar = new Container();

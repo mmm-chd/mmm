@@ -1,333 +1,298 @@
-
 import { Container, Graphics } from "pixi.js";
 import { stageForPoints } from "@/domain/growth";
 
-const SLOT_X = [365, 410, 455, 500, 545, 590];
 const SOIL_Y = 365;
+const DESIGN_WIDTH = 960;
+const P = 3; // ukuran 1 "pixel"
 
-const PALETTE = {
-  fern: {
-    outline: 0x344c35,
-    stem: 0x456b42,
-    dark: 0x527e49,
-    light: 0x80a45c,
+const C = {
+  dark: 0x3f6b35,
+  mid: 0x5c9134,
+  light: 0x7aab39,
+  shine: 0x9cc44a,
+};
+
+// Bentuk dasar daun (baris pertama = atas).
+const SMALL = ["XXX.", "XXXX", ".XXX"];
+const POINT = ["...XX", ".XXXX", "XXXX.", "XXX.."];
+const ROUND = [".XXX.", "XXXXX", "XXXXX", ".XXX."];
+const BIG = ["...XXX", ".XXXXX", "XXXXXX", "XXXXX.", ".XXX.."];
+
+function createRandom(seed) {
+  let value = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
+  return () => {
+    value = (value * 16807) % 2147483647;
+    return (value - 1) / 2147483646;
+  };
+}
+
+// Kanvas pixel: (0,0) = pangkal tanaman, y positif ke atas.
+function createSprite() {
+  const cells = new Map();
+
+  function set(x, y, color) {
+    cells.set(`${Math.round(x)},${Math.round(y)}`, color);
+  }
+
+  function rect(x, y, w, h, color) {
+    for (let i = 0; i < w; i++) {
+      for (let j = 0; j < h; j++) set(x + i, y + j, color);
+    }
+  }
+
+  function stamp(shape, x, y, color, flip = false) {
+    const w = shape[0].length;
+    shape.forEach((line, row) => {
+      for (let col = 0; col < w; col++) {
+        if (line[flip ? w - 1 - col : col] !== "X") continue;
+        set(
+          Math.round(x) + col - Math.floor(w / 2),
+          Math.round(y) + Math.floor(shape.length / 2) - row,
+          color
+        );
+      }
+    });
+  }
+
+  function line(x1, y1, x2, y2, color) {
+    const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      set(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, color);
+    }
+  }
+
+  function render(parent, originX, originY) {
+    const graphic = new Graphics();
+    for (const [key, color] of cells) {
+      const [x, y] = key.split(",").map(Number);
+      graphic
+        .rect(originX + x * P, originY - (y + 1) * P, P, P)
+        .fill(color);
+    }
+    parent.addChild(graphic);
+  }
+
+  return { set, rect, stamp, line, render };
+}
+
+// Gundukan daun bulat bertumpuk.
+function mound(s, random, cx, rx, ry) {
+  for (let x = -rx; x <= rx; x++) {
+    const top = Math.round(ry * Math.sqrt(1 - (x / (rx + 1)) ** 2));
+    s.rect(cx + x, 0, 1, top, C.dark);
+  }
+
+  // Daun runcing di tepi atas.
+  for (let a = 0.5; a < 2.8; a += 0.55) {
+    s.stamp(
+      POINT,
+      cx + Math.cos(a) * rx,
+      Math.sin(a) * ry + 1,
+      random() > 0.5 ? C.dark : C.mid,
+      a > 1.57
+    );
+  }
+
+  // Daun bulat disusun selang-seling, ada celah gelap.
+  let row = 0;
+  for (let y = ry - 3; y >= 2; y -= 4, row++) {
+    const half = rx * Math.sqrt(1 - (y / (ry + 1)) ** 2) - 2;
+    for (let x = -half + (row % 2) * 3; x <= half; x += 6) {
+      const color = random() > 0.65 ? C.light : C.mid;
+      s.stamp(ROUND, cx + x, y, color);
+      if (color === C.light) s.set(cx + x - 1, y + 1, C.shine);
+    }
+  }
+}
+
+// Tangkai tegak dengan daun berpasangan (mirip pakis).
+function sprig(s, x, height, lean = 0, color = C.dark) {
+  s.line(x, 0, x + lean, height, color);
+  for (let y = 3; y < height - 1; y += 4) {
+    const sx = x + (lean * y) / height;
+    s.stamp(SMALL, sx - 3, y + 1, color);
+    s.stamp(SMALL, sx + 3, y + 2, color, true);
+  }
+  s.stamp(SMALL, x + lean + 1, height + 1, C.mid, true);
+}
+
+// Tunas dengan dua daun besar.
+function sprout(s, x, height, shape = BIG) {
+  s.line(x, 0, x, height, C.dark);
+  s.stamp(shape, x - 4, height * 0.6, C.dark, true);
+  s.stamp(shape, x + 4, height, C.light);
+}
+
+// Rumput runcing.
+function blades(s, x, height) {
+  s.line(x, 0, x - 4, height * 0.7, C.dark);
+  s.line(x, 0, x - 1, height, C.mid);
+  s.line(x + 1, 0, x + 3, height * 0.85, C.dark);
+  s.line(x + 1, 0, x + 6, height * 0.5, C.mid);
+}
+
+// ==========================================
+// TANAMAN UTAMA
+// ==========================================
+
+const PLANTS = {
+  fern(s, r, stage) {
+    sprig(s, 0, 7 + stage * 6, 1);
+    if (stage >= 2) sprig(s, -6, stage * 5, -3, C.mid);
+    mound(s, r, 1, 3 + stage * 2, 2 + stage);
   },
-  flower: {
-    outline: 0x59434a,
-    stem: 0x456b42,
-    dark: 0x527e49,
-    light: 0xe5b5a0,
+  flower(s, r, stage) {
+    const h = 5 + stage * 5;
+    sprout(s, 0, h, SMALL);
+    if (stage >= 3) {
+      s.stamp(ROUND, 0, h + 3, 0xe5b5a0);
+      s.rect(-1, h + 2, 2, 2, 0xf3d47c);
+    }
+    mound(s, r, 0, 2 + stage * 2, 1 + stage);
   },
-  moss: {
-    outline: 0x40513a,
-    stem: 0x526b3e,
-    dark: 0x718b4d,
-    light: 0x9cae69,
+  moss(s, r, stage) {
+    mound(s, r, 0, 3 + stage * 3, 3 + stage * 2);
+    if (stage >= 2) sprout(s, 4, 5 + stage * 3, SMALL);
   },
-  mushroom: {
-    outline: 0x554035,
-    stem: 0xd9c39b,
-    dark: 0xa95e49,
-    light: 0xd98a65,
+  mushroom(s, r, stage) {
+    mound(s, r, 0, 4 + stage * 2, 2 + stage);
+    [[0, 11], [-7, 8], [7, 7]].slice(0, stage).forEach(([x, h]) => {
+      s.rect(x - 1, 0, 2, h, 0xd9c39b);
+      s.rect(x - 4, h, 8, 2, 0xa95e49);
+      s.rect(x - 2, h + 2, 4, 1, 0xd98a65);
+    });
   },
-  cactus: {
-    outline: 0x365642,
-    stem: 0x477b52,
-    dark: 0x659b61,
-    light: 0x9bc17b,
+  cactus(s, r, stage) {
+    const h = 6 + stage * 4;
+    s.rect(-2, 0, 4, h, C.mid);
+    s.rect(-1, h, 2, 1, C.light);
+    if (stage >= 2) {
+      s.rect(-6, 6, 4, 2, C.mid);
+      s.rect(-6, 8, 2, 4, C.light);
+    }
+    if (stage >= 3) {
+      s.rect(2, 9, 4, 2, C.mid);
+      s.rect(4, 11, 2, 5, C.light);
+    }
+    mound(s, r, 0, 3 + stage, 3);
   },
-  succulent: {
-    outline: 0x536c57,
-    stem: 0x668b69,
-    dark: 0x86a77b,
-    light: 0xb2c59a,
+  succulent(s, r, stage) {
+    const k = stage + 1;
+    s.stamp(POINT, -k * 2, k, C.dark, true);
+    s.stamp(POINT, k * 2, k, C.dark);
+    s.stamp(BIG, -k, k * 2, C.mid, true);
+    s.stamp(BIG, k, k * 2, C.mid);
+    s.stamp(ROUND, 0, k + 1, C.light);
   },
-  "broad-leaf": {
-    outline: 0x36513c,
-    stem: 0x3f7049,
-    dark: 0x548e55,
-    light: 0x86b46d,
+  "broad-leaf"(s, r, stage) {
+    sprout(s, 0, 7 + stage * 5);
+    if (stage >= 2) s.stamp(BIG, -3, 9 + stage * 5, C.mid, true);
+    if (stage >= 3) sprout(s, 7, 11);
+    mound(s, r, 0, 3 + stage * 2, 2 + stage);
   },
 };
 
-function pixel(parent, x, y, width, height, color) {
-  const graphic = new Graphics();
-
-  graphic
-    .rect(x, y, width, height)
-    .fill(color);
-
-  parent.addChild(graphic);
-  return graphic;
-}
-
-function outlinedPixel(parent, x, y, width, height, color, outline) {
-  pixel(parent, x - 2, y - 2, width + 4, height + 4, outline);
-  pixel(parent, x, y, width, height, color);
-}
-
-function drawFern(parent, x, y, stage, colors) {
-  const height = stage === 1 ? 22 : stage === 2 ? 40 : 58;
-
-  pixel(parent, x - 2, y - height, 4, height, colors.stem);
-
-  const levels = stage === 1 ? 1 : stage === 2 ? 3 : 4;
-
-  for (let i = 0; i < levels; i++) {
-    const leafY = y - 10 - i * 12;
-    const spread = 9 + i * 2;
-
-    outlinedPixel(
-      parent, x - spread - 9, leafY,
-      10, 5, colors.dark, colors.outline,
-    );
-
-    pixel(
-      parent, x - spread - 9, leafY - 4,
-      5, 4, colors.light,
-    );
-
-    outlinedPixel(
-      parent, x + spread, leafY - 7,
-      10, 5, colors.dark, colors.outline,
-    );
-
-    pixel(
-      parent, x + spread + 5, leafY - 11,
-      5, 4, colors.light,
-    );
-  }
-
-  if (stage >= 2) {
-    pixel(parent, x - 3, y - height - 7, 6, 9, colors.light);
-  }
-}
-
-function drawFlower(parent, x, y, stage, colors) {
-  const height = stage === 1 ? 20 : stage === 2 ? 38 : 48;
-
-  pixel(parent, x - 2, y - height, 4, height, colors.stem);
-
-  if (stage >= 2) {
-    outlinedPixel(
-      parent, x - 15, y - 25,
-      12, 6, colors.dark, colors.outline,
-    );
-    outlinedPixel(
-      parent, x + 3, y - 34,
-      12, 6, colors.dark, colors.outline,
-    );
-  }
-
-  if (stage >= 3) {
-    const flowerY = y - height - 7;
-
-    outlinedPixel(
-      parent, x - 5, flowerY - 5,
-      10, 10, colors.light, colors.outline,
-    );
-
-    pixel(parent, x - 2, flowerY - 2, 5, 5, 0xf3d47c);
-    pixel(parent, x - 10, flowerY, 5, 5, colors.light);
-    pixel(parent, x + 5, flowerY, 5, 5, colors.light);
-  }
-}
-
-function drawMoss(parent, x, y, stage, colors) {
-  const width = stage === 1 ? 12 : stage === 2 ? 28 : 42;
-  const height = stage === 1 ? 7 : stage === 2 ? 14 : 19;
-
-  outlinedPixel(
-    parent,
-    x - width / 2,
-    y - height,
-    width,
-    height,
-    colors.dark,
-    colors.outline,
-  );
-
-  pixel(parent, x - width / 2 + 4, y - height - 5, 8, 5, colors.light);
-
-  if (stage >= 2) {
-    pixel(parent, x + 5, y - height - 7, 9, 7, colors.light);
-    pixel(parent, x - 13, y - height - 4, 8, 4, colors.light);
-  }
-}
-
-function drawMushroom(parent, x, y, stage, colors) {
-  const count = stage === 1 ? 1 : stage === 2 ? 2 : 3;
-
-  pixel(parent, x - 3, y - 19, 6, 18, colors.stem);
-
-  if (count >= 1) {
-    outlinedPixel(
-      parent, x - 11, y - 24,
-      22, 8, colors.dark, colors.outline,
-    );
-    pixel(parent, x - 5, y - 28, 10, 4, colors.light);
-  }
-
-  if (count >= 2) {
-    pixel(parent, x - 20, y - 14, 5, 10, colors.stem);
-    outlinedPixel(
-      parent, x - 26, y - 18,
-      17, 6, colors.dark, colors.outline,
-    );
-  }
-
-  if (count >= 3) {
-    pixel(parent, x + 15, y - 12, 5, 10, colors.stem);
-    outlinedPixel(
-      parent, x + 8, y - 17,
-      18, 6, colors.light, colors.outline,
-    );
-  }
-}
-
-function drawCactus(parent, x, y, stage, colors) {
-  const height = stage === 1 ? 20 : stage === 2 ? 39 : 55;
-
-  outlinedPixel(
-    parent, x - 5, y - height,
-    10, height, colors.dark, colors.outline,
-  );
-
-  if (stage >= 2) {
-    outlinedPixel(
-      parent, x - 18, y - 29,
-      9, 20, colors.dark, colors.outline,
-    );
-    pixel(parent, x - 14, y - 33, 5, 8, colors.light);
-  }
-
-  if (stage >= 3) {
-    outlinedPixel(
-      parent, x + 9, y - 43,
-      9, 18, colors.dark, colors.outline,
-    );
-    pixel(parent, x + 12, y - 47, 5, 8, colors.light);
-  }
-}
-
-function drawSucculent(parent, x, y, stage, colors) {
-  const size = stage === 1 ? 12 : stage === 2 ? 22 : 32;
-
-  pixel(parent, x - 3, y - size, 6, size, colors.stem);
-
-  for (let i = 0; i < 4; i++) {
-    const spread = 5 + i * 3;
-    const leafY = y - size + i * 5;
-
-    outlinedPixel(
-      parent, x - spread - 8, leafY,
-      9, 7, colors.dark, colors.outline,
-    );
-
-    outlinedPixel(
-      parent, x + spread, leafY - 4,
-      9, 7, colors.light, colors.outline,
-    );
-  }
-}
-
-function drawBroadLeaf(parent, x, y, stage, colors) {
-  const height = stage === 1 ? 20 : stage === 2 ? 39 : 55;
-
-  pixel(parent, x - 3, y - height, 6, height, colors.stem);
-
-  outlinedPixel(
-    parent, x - 22, y - height + 9,
-    20, 12, colors.dark, colors.outline,
-  );
-
-  pixel(
-    parent, x - 17, y - height + 12,
-    10, 4, colors.light,
-  );
-
-  if (stage >= 2) {
-    outlinedPixel(
-      parent, x + 3, y - height + 2,
-      21, 13, colors.light, colors.outline,
-    );
-    pixel(parent, x + 9, y - height + 5, 10, 4, colors.dark);
-  }
-
-  if (stage >= 3) {
-    outlinedPixel(
-      parent, x - 12, y - height - 15,
-      22, 12, colors.dark, colors.outline,
-    );
-    pixel(parent, x - 7, y - height - 12, 10, 4, colors.light);
-  }
-}
-
-function drawPlant(parent, plant) {
+function drawPlant(parent, plant, config, scale) {
   const slot = Math.max(0, Math.min(5, plant.slot ?? 0));
-  const x = SLOT_X[slot];
+  const plantSlot = config.plantSlots[slot];
+  if (!plantSlot) return;
 
+  const x = (plantSlot.x - config.interior.left) / scale;
   const stage = Math.max(
     0,
     Math.min(
       3,
       typeof plant.stage === "number"
         ? plant.stage
-        : stageForPoints(plant.points ?? 0),
-    ),
+        : stageForPoints(plant.points ?? 0)
+    )
   );
 
-  const colors = PALETTE[plant.species] ?? PALETTE.fern;
+  const s = createSprite();
 
-  // Seed
   if (stage === 0) {
-    outlinedPixel(
-      parent, x - 5, SOIL_Y - 6,
-      10, 6, colors.light, colors.outline,
-    );
-    return;
+    sprout(s, 0, 3, SMALL);
+  } else {
+    const draw = PLANTS[plant.species] ?? PLANTS.fern;
+    draw(s, createRandom(slot * 97 + 11), stage);
   }
 
-  switch (plant.species) {
-    case "flower":
-      drawFlower(parent, x, SOIL_Y, stage, colors);
-      break;
-    case "moss":
-      drawMoss(parent, x, SOIL_Y, stage, colors);
-      break;
-    case "mushroom":
-      drawMushroom(parent, x, SOIL_Y, stage, colors);
-      break;
-    case "cactus":
-      drawCactus(parent, x, SOIL_Y, stage, colors);
-      break;
-    case "succulent":
-      drawSucculent(parent, x, SOIL_Y, stage, colors);
-      break;
-    case "broad-leaf":
-      drawBroadLeaf(parent, x, SOIL_Y, stage, colors);
-      break;
-    case "fern":
-    default:
-      drawFern(parent, x, SOIL_Y, stage, colors);
-      break;
-  }
+  s.render(parent, x, SOIL_Y);
 }
 
-export function createFoliageLayer(plants = []) {
+// ==========================================
+// VEGETASI PINGGIR
+// ==========================================
+
+// Rambatan menjuntai di sisi dalam jar.
+function drawVine(parent, x, topY, length, direction) {
+  const s = createSprite();
+  const cells = Math.floor(length / P);
+  let prevX = 0;
+
+  for (let d = 1; d <= cells; d++) {
+    const vx = Math.round(Math.sin(d * 0.18) * 3);
+    s.line(prevX, -d + 1, vx, -d, C.dark);
+    prevX = vx;
+
+    if (d % 7 === 0) {
+      const side = d % 14 === 0 ? -1 : 1;
+      const shape = d % 21 === 0 ? POINT : SMALL;
+      const color = side === direction ? C.mid : C.dark;
+      s.stamp(shape, vx + side * 3, -d, color, side < 0);
+    }
+  }
+
+  s.render(parent, x, topY);
+}
+
+function drawEdgeFoliage(parent, config, scale) {
+  const { soilY, top } = config.interior;
+  const height = (soilY - top) / scale; // tinggi jar dalam skala desain
+  const topY = SOIL_Y - height + 12;
+
+  drawVine(parent, 28, topY, height * 0.8, 1);
+  drawVine(parent, DESIGN_WIDTH - 28, topY, height * 0.65, -1);
+
+  // Kiri dan kanan sengaja dibuat beda susunan.
+  const groups = [
+    [62, (s, r) => { sprig(s, -4, 24, -2); mound(s, r, 2, 14, 11); }],
+    [160, (s, r) => { sprout(s, 0, 11); mound(s, r, -4, 8, 6); }],
+    [245, (s) => blades(s, 0, 11)],
+    [715, (s, r) => { blades(s, 7, 10); mound(s, r, -2, 7, 5); }],
+    [805, (s, r) => { sprig(s, 3, 17, 3, C.mid); mound(s, r, -3, 9, 7); }],
+    [898, (s, r) => { sprout(s, -8, 18); mound(s, r, 1, 13, 12); }],
+  ];
+
+  groups.forEach(([x, build], i) => {
+    const s = createSprite();
+    build(s, createRandom(i * 131 + 7));
+    s.render(parent, x, SOIL_Y);
+  });
+}
+
+// ==========================================
+// EXPORTED LAYER
+// ==========================================
+
+export function createFoliageLayer(plants = [], config) {
   const foliage = new Container();
-
-  updateFoliageLayer(foliage, plants);
-
+  updateFoliageLayer(foliage, plants, config);
   return foliage;
 }
 
-export function updateFoliageLayer(foliage, plants = []) {
-  foliage.removeChildren().forEach((child) => {
-    child.destroy();
-  });
+export function updateFoliageLayer(foliage, plants = [], config) {
+  foliage.removeChildren().forEach((child) => child.destroy());
 
-  plants.forEach((plant) => {
-    drawPlant(foliage, plant);
-  });
+  if (!config) return;
+
+  const { left, right, soilY } = config.interior;
+  const scale = (right - left) / DESIGN_WIDTH;
+
+  foliage.scale.set(scale);
+  foliage.position.set(left, soilY - SOIL_Y * scale);
+
+  drawEdgeFoliage(foliage, config, scale);
+  plants.forEach((plant) => drawPlant(foliage, plant, config, scale));
 }
