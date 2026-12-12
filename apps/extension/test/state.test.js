@@ -11,6 +11,7 @@ import {
   migrateState,
   onStateChange,
   setConfig,
+  snapshotToState,
   startSession,
   syncPomodoro,
   toggleTask,
@@ -473,6 +474,46 @@ test("notification markers are stored per day and per completion", async () => {
 
   assert.equal(store.terrarium.notices.workdayWarningDate, "2026-01-05");
   assert.equal(store.terrarium.notices.completionKey, "session-1:4");
+});
+
+test("a remote snapshot continues through local phase advancement", async () => {
+  const store = installStorage(null);
+  const now = at(9);
+  const state = migrateState(store.terrarium, now);
+  const snapshot = {
+    config: {
+      workMinutes: 25,
+      breakMinutes: 5,
+      workSets: 2,
+      breakSets: 2,
+      startTime: "09:00",
+      endTime: "23:59",
+      timezone: "UTC",
+      revision: 1
+    },
+    runtime: {
+      state: "working",
+      phase: "focus",
+      sessionId: "remote-session",
+      setIndex: 1,
+      totalSets: 2,
+      startedAt: new Date(now).toISOString(),
+      phaseStartedAt: new Date(now).toISOString(),
+      phaseEndsAt: new Date(now + 25 * 60 * 1000).toISOString(),
+      workdayEndsAt: null,
+      focusSessions: 0,
+      cycleCompletedAt: null,
+      endedAt: null,
+      endedReason: null,
+      revision: 1
+    }
+  };
+
+  store.terrarium = snapshotToState(snapshot, state, now);
+  await syncPomodoro(now + 26 * 60 * 1000);
+
+  assert.equal(store.terrarium.pomodoro.phase, "break");
+  assert.equal(store.terrarium.work.focusSessions, 1);
 });
 
 test("migrateState falls back safely from a corrupt stored shape", () => {
