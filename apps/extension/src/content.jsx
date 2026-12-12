@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { WORK_STATE } from "@techcom/shared";
 import App from "./App";
 import { onWebReady, publishWorkState } from "./bridge";
+import { loadAuth, onAuthChange } from "./auth.js";
+import { syncConfig } from "./config-sync.js";
 import {
   addTask,
   deleteTask,
@@ -15,6 +17,10 @@ import {
   toggleTask,
   updateTask
 } from "./state";
+import {
+  requestTerrariumSync,
+  sendTerrariumCommand
+} from "./terrarium-api.js";
 import { workdayEnd } from "./pomodoro.js";
 import cssText from "./styles.css?inline";
 
@@ -27,6 +33,7 @@ function nextMode(current) {
 function Overlay() {
   const [state, setState] = useState(null);
   const [now, setNow] = useState(() => Date.now());
+  const [auth, setAuth] = useState(null);
   const stateRef = useRef(null);
 
   useEffect(() => {
@@ -37,22 +44,33 @@ function Overlay() {
   const sheetOpen = state?.view.mode === "sheet";
 
   useEffect(() => {
-    loadState().then(setState);
-
-    const stop = onStateChange(setState);
+    const stopState = onStateChange(setState);
+    const stopAuth = onAuthChange((next) => {
+      setAuth(next);
+      syncConfig();
+    });
 
     function handleVisible() {
       if (document.visibilityState !== "visible") return;
 
       setNow(Date.now());
       syncPomodoro();
+      // visibility is the fallback when the service worker is asleep
+      syncConfig();
     }
 
     document.addEventListener("visibilitychange", handleVisible);
-    syncPomodoro();
+    loadAuth().then(setAuth);
+    requestTerrariumSync();
+    loadState().then((current) => {
+      setState((previous) => previous ?? current);
+      syncPomodoro();
+      syncConfig();
+    });
 
     return () => {
-      stop();
+      stopState();
+      stopAuth();
       document.removeEventListener("visibilitychange", handleVisible);
     };
   }, []);
@@ -69,11 +87,17 @@ function Overlay() {
 
   useEffect(() => {
     function handleMessage(message) {
-      if (message.type !== "TOGGLE_TERRARIUM") return;
+      if (message.type === "TOGGLE_TERRARIUM") {
+        loadState().then((current) =>
+          setView({ mode: nextMode(current.view.mode) })
+        );
+        return;
+      }
 
-      loadState().then((current) =>
-        setView({ mode: nextMode(current.view.mode) })
-      );
+      if (message.type === "TERRARIUM_SNAPSHOT") {
+        if (message.auth === false) setAuth(null);
+        if (message.snapshot) setNow(Date.now());
+      }
     }
 
     chrome.runtime.onMessage.addListener(handleMessage);
@@ -97,6 +121,17 @@ function Overlay() {
 
   useEffect(() => onWebReady(() => stateRef.current?.work), []);
 
+  async function runCommand(type, local) {
+    if (!auth) return local();
+
+    const result = await sendTerrariumCommand(type);
+
+    if (result?.offline) return local();
+
+    setNow(Date.now());
+    return result;
+  }
+
   if (!state) return null;
 
   return (
@@ -107,8 +142,8 @@ function Overlay() {
         commitHeight: (height) => setView({ height }),
         expand: () => setView({ mode: "sheet" }),
         collapse: () => setView({ mode: "arrow" }),
-        start: () => startSession(),
-        end: () => endSession(),
+        start: () => runCommand("start", startSession),
+        end: () => runCommand("end", endSession),
         addTask,
         updateTask,
         deleteTask,

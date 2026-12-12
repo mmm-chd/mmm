@@ -1,3 +1,5 @@
+export * from "./runtime.js";
+
 export const MESSAGE_SOURCE = "terrarium-ext";
 
 export const MESSAGE_TYPE = {

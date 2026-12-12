@@ -46,7 +46,22 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - `pnpm --filter @techcom/api build`
   - `pnpm --filter @techcom/extension build`
 - Report failed checks with the exact error. Do not hide failures.
-- `pnpm dev` runs all apps, but web and API both default to port 3000. Use per-app commands or pass a different port.
+- `pnpm dev` runs all apps. Web uses port 3000 and the API uses port 3001.
+
+## Logging
+
+- Add logs only at critical boundaries, not to every function. Critical boundaries include auth/session changes, storage reads/writes or migrations, cross-app messages, external API calls, background jobs, session start/end, and error recovery.
+- Keep one concise log per meaningful step. For long-running or cross-boundary work, log start and completion; for short functions, log only the outcome or failure.
+- Do not log inside render paths, tight loops, or per-item operations. Log once before/after a batch with a count or summary instead.
+- Use the existing `console` conventions:
+  - `console.debug` for routine local diagnostics.
+  - `console.info` for important lifecycle events.
+  - `console.warn` for recoverable problems.
+  - `console.error` for failures.
+- Include the operation and outcome in the message, for example `Terrarium: overlay mounted` or `Unable to load terrarium.`.
+- Never log secrets, tokens, passwords, full request bodies, or personal data. Follow `Environment Files and Secrets`.
+- Do not add a logging dependency without explicit request.
+- Logs must be side-effect free and must not change control flow.
 
 ## Commit Message Suggestions
 

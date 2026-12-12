@@ -1,5 +1,8 @@
-export function jsonError(message, status = 400) {
-  return Response.json({ error: message }, { status });
+export function jsonError(message, status = 400, details) {
+  return Response.json(
+    details ? { error: message, ...details } : { error: message },
+    { status }
+  );
 }
 
 export async function readJson(request) {

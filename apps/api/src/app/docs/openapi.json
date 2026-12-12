@@ -1,0 +1,255 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Terrarium API", "version": "0.1.0" },
+  "servers": [{ "url": "/" }],
+  "tags": [
+    { "name": "Auth" },
+    { "name": "Terrarium" },
+    { "name": "Realtime" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "schemas": {
+      "Credentials": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "format": "password" }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": ["id", "email"],
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string", "format": "email" }
+        }
+      },
+      "AuthSession": {
+        "type": "object",
+        "required": ["token", "expiresAt", "user"],
+        "properties": {
+          "token": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "SessionInfo": {
+        "type": "object",
+        "required": ["expiresAt", "user"],
+        "properties": {
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "user": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "RealtimeToken": {
+        "type": "object",
+        "required": ["token", "expiresAt"],
+        "properties": {
+          "token": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CommandInput": {
+        "type": "object",
+        "required": ["actionId", "expectedRevision", "type"],
+        "properties": {
+          "actionId": { "type": "string", "example": "3f1c2a7e-6d4b-4a1f-9c2e-8b7a5d3f1e20" },
+          "expectedRevision": { "type": "integer", "minimum": 1 },
+          "type": { "type": "string", "enum": ["start", "end", "addSets", "extendWorkday"] },
+          "payload": {
+            "type": "object",
+            "description": "start/end: {}; addSets: { sets: 1 | 3 }; extendWorkday: { minutes: 1..720 }"
+          }
+        }
+      },
+      "TerrariumConfigInput": {
+        "type": "object",
+        "required": ["workMinutes", "breakMinutes", "workSets", "startTime", "endTime"],
+        "properties": {
+          "workMinutes": { "type": "integer", "minimum": 1, "maximum": 180 },
+          "breakMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "workSets": { "type": "integer", "minimum": 1, "maximum": 24 },
+          "startTime": { "type": "string", "example": "09:00" },
+          "endTime": { "type": "string", "example": "17:00" },
+          "timezone": { "type": "string", "example": "Asia/Jakarta" },
+          "expectedRevision": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "TerrariumConfig": {
+        "type": "object",
+        "required": ["workMinutes", "breakMinutes", "workSets", "breakSets", "startTime", "endTime", "timezone", "revision"],
+        "properties": {
+          "workMinutes": { "type": "integer" },
+          "breakMinutes": { "type": "integer" },
+          "workSets": { "type": "integer" },
+          "breakSets": { "type": "integer" },
+          "startTime": { "type": "string" },
+          "endTime": { "type": "string" },
+          "timezone": { "type": "string" },
+          "revision": { "type": "integer" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TerrariumRuntime": {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "enum": ["idle", "working", "ended"] },
+          "sessionId": { "type": ["string", "null"] },
+          "phase": { "type": ["string", "null"], "enum": ["focus", "break", null] },
+          "setIndex": { "type": "integer", "minimum": 1 },
+          "totalSets": { "type": "integer", "minimum": 1 },
+          "startedAt": { "type": ["string", "null"], "format": "date-time" },
+          "phaseStartedAt": { "type": ["string", "null"], "format": "date-time" },
+          "phaseEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "workdayEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "focusSessions": { "type": "integer", "minimum": 0 },
+          "cycleCompletedAt": { "type": ["string", "null"], "format": "date-time" },
+          "endedAt": { "type": ["string", "null"], "format": "date-time" },
+          "endedReason": { "type": ["string", "null"], "enum": ["manual", "workday", null] },
+          "revision": { "type": "integer" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TerrariumSnapshot": {
+        "type": "object",
+        "required": ["config", "runtime", "serverTime"],
+        "properties": {
+          "config": { "$ref": "#/components/schemas/TerrariumConfig" },
+          "runtime": { "$ref": "#/components/schemas/TerrariumRuntime" },
+          "serverTime": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SnapshotError": {
+        "type": "object",
+        "required": ["error", "snapshot"],
+        "properties": {
+          "error": { "type": "string" },
+          "snapshot": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "type": "string" } }
+      }
+    }
+  },
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register",
+        "operationId": "register",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Credentials" } } } },
+        "responses": {
+          "201": { "description": "Account created.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthSession" } } } },
+          "400": { "description": "Invalid input.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Email already registered.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login",
+        "operationId": "login",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Credentials" } } } },
+        "responses": {
+          "200": { "description": "Session returned.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthSession" } } } },
+          "401": { "description": "Invalid credentials.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout",
+        "operationId": "logout",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Session cleared." },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/auth/session": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Get current session",
+        "operationId": "getSession",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Current session.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionInfo" } } } },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/realtime/token": {
+      "get": {
+        "tags": ["Realtime"],
+        "summary": "Create a short-lived Realtime JWT",
+        "operationId": "createRealtimeToken",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Short-lived Realtime token.",
+            "headers": { "Cache-Control": { "description": "Always no-store.", "schema": { "type": "string", "enum": ["no-store"] } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RealtimeToken" } } }
+          },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "500": { "description": "Token signing failed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/terrarium": {
+      "get": {
+        "tags": ["Terrarium"],
+        "summary": "Get terrarium snapshot",
+        "operationId": "getTerrarium",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Current configuration, derived runtime, and server time.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } }
+          },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/terrarium/commands": {
+      "post": {
+        "tags": ["Terrarium"],
+        "summary": "Apply a terrarium command",
+        "operationId": "applyTerrariumCommand",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandInput" } } } },
+        "responses": {
+          "200": { "description": "Latest snapshot. A duplicate actionId also returns 200.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } } },
+          "400": { "description": "Invalid command.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Revision mismatch or command is invalid for the current state.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SnapshotError" } } } },
+          "500": { "description": "Command failed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/terrarium/config": {
+      "put": {
+        "tags": ["Terrarium"],
+        "summary": "Update terrarium config",
+        "operationId": "updateTerrariumConfig",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumConfigInput" } } } },
+        "responses": {
+          "200": { "description": "Updated configuration.", "content": { "application/json": { "schema": { "type": "object", "required": ["config"], "properties": { "config": { "$ref": "#/components/schemas/TerrariumConfig" } } } } } },
+          "400": { "description": "Invalid configuration.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Session is running or revision does not match.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SnapshotError" } } } }
+        }
+      }
+    }
+  }
+}

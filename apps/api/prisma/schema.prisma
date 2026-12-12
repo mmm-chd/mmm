@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -16,6 +17,7 @@ model User {
   sessions Session[]
   config   TerrariumConfig?
   runtime  TerrariumRuntime?
+  actions  TerrariumAction[]
 }
 
 model Session {
@@ -40,6 +42,7 @@ model TerrariumConfig {
   breakSets    Int      @default(4)
   startTime    String   @default("09:00")
   endTime      String   @default("17:00")
+  timezone     String   @default("Asia/Jakarta")
   revision     Int      @default(1)
   updatedAt    DateTime @updatedAt
 
@@ -52,11 +55,12 @@ model TerrariumRuntime {
   state            String    @default("idle")
   phase            String?
   sessionId        String?
-  setIndex         Int       @default(0)
+  setIndex         Int       @default(1)
   totalSets        Int       @default(0)
+  startedAt        DateTime?
   phaseStartedAt   DateTime?
   phaseEndsAt      DateTime?
-  workEndsAt       DateTime?
+  workdayEndsAt    DateTime?
   focusSessions    Int       @default(0)
   cycleCompletedAt DateTime?
   endedAt          DateTime?
@@ -65,4 +69,18 @@ model TerrariumRuntime {
   updatedAt        DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TerrariumAction {
+  id        String   @id @default(cuid())
+  userId    String
+  actionId  String
+  type      String
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, actionId])
+  @@index([createdAt])
 }

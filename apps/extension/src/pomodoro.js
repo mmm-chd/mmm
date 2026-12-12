@@ -48,6 +48,31 @@ function atMinutes(now, totalMinutes) {
   return date.getTime();
 }
 
+export function isValidConfig(raw) {
+  if (!raw || typeof raw !== "object") return false;
+
+  const workMinutes = Number(raw.workMinutes);
+  const breakMinutes = Number(raw.breakMinutes);
+  const workSets = Number(raw.workSets);
+  const startMinutes = parseTime(raw.startTime);
+  const endMinutes = parseTime(raw.endTime);
+
+  return (
+    Number.isInteger(workMinutes) &&
+    workMinutes >= 1 &&
+    workMinutes <= 180 &&
+    Number.isInteger(breakMinutes) &&
+    breakMinutes >= 1 &&
+    breakMinutes <= 60 &&
+    Number.isInteger(workSets) &&
+    workSets >= 1 &&
+    workSets <= 24 &&
+    startMinutes !== null &&
+    endMinutes !== null &&
+    endMinutes > startMinutes
+  );
+}
+
 export function sanitizeConfig(raw) {
   const source = raw && typeof raw === "object" ? raw : {};
 
@@ -103,6 +128,12 @@ export function workdayEnd(now, endTime) {
   if (endMinutes === null) return null;
 
   return atMinutes(now, endMinutes);
+}
+
+export function isWorkdayOver(now, endTime) {
+  const endAt = workdayEnd(now, endTime);
+
+  return endAt !== null && now >= endAt;
 }
 
 export function nextStep(session) {
