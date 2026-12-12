@@ -52,12 +52,12 @@ function drawHouse() {
   };
 
   // Alas kayu dan rumput.
-  rect(-10, -9, 86, 4, C.woodDark);
-  rect(-8, -6, 82, 1, C.wood);
-  // rect(-9, -5, 84, 5, C.grass);
-  for (let i = 0; i < 90; i++) {
-    set(-9 + Math.floor(random() * 84), -1 - Math.floor(random() * 5), C.grassDark);
-  }
+  // rect(-10, -9, 86, 4, C.woodDark);
+  // rect(-8, -6, 82, 1, C.wood);
+  // // rect(-9, -5, 84, 5, C.grass);
+  // for (let i = 0; i < 90; i++) {
+  //   set(-9 + Math.floor(random() * 84), -1 - Math.floor(random() * 5), C.grassDark);
+  // }
 
   // Dinding samping (segitiga) dan dinding depan.
   rect(0, 0, 28, 28, C.wallShade);

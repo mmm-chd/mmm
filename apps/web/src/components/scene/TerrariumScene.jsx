@@ -12,6 +12,8 @@ import { createJarLayer } from "./layers/JarLayer";
 import { createLanternLayer } from "./layers/LanternLayer";
 import { createLeafLayer } from "./layers/LeafLayer";
 import { createLogLayer } from "./layers/LogLayer";
+import { createBambooLayer } from "./layers/BambooLayer";
+import { createFlowerLayer } from "./layers/FlowerLayer";
 
 import {
   createFoundationLayer,
@@ -89,6 +91,17 @@ function createScene(
     config
   );
   const log = createLogLayer(config);
+  const bamboo = createBambooLayer(config, [
+    // Rumpun kiri
+    { offsetX: -345, offsetY: -20, scale: 0.90 },
+
+    // Rumpun kanan
+    { offsetX: -200, offsetY: -20, scale: 0.75 },
+
+    // Rumpun tengah belakang
+    { offsetX: 0, offsetY: -35, scale: 0.65 },
+    { offsetX: 125, offsetY: -35, scale: 0.75 },
+  ]);
   // House
   const house = createHouseLayer(config);
   const trees = createTreeLayer(config, [
@@ -128,7 +141,7 @@ function createScene(
     height: areaHeight,
     groundY: areaHeight,
     seed: config.seed + 10,
-    grassFrontOffsetY: 50,
+    grassFrontOffsetY: 100,
   });
 
   // Particles
@@ -143,6 +156,14 @@ function createScene(
     width: areaWidth,
     height: areaHeight,
     seed: config.seed + 30,
+  });
+  const flowers = createFlowerLayer({
+    width: 960,
+    height: 540,
+    groundY: 540,
+    seed: config.seed + 40,
+    offsetX: 400,
+    offsetY: 250,
   });
 
   // Posisi kedua layer rumput harus sama.
@@ -178,12 +199,14 @@ function createScene(
   // 5. Foliage dan efek
   // 6. Jar
   scene.addChild(foundation);
+  scene.addChild(bamboo);
   scene.addChild(log);
   scene.addChild(grass.grassBack);
   scene.addChild(trees);
   scene.addChild(house);
   scene.addChild(lantern);
   scene.addChild(grass.grassFront);
+  scene.addChild(flowers.container);
   scene.addChild(leaves);
   scene.addChild(particles.container);
   scene.addChild(fireflies.container);
@@ -198,6 +221,7 @@ function createScene(
       grass,
       particles,
       fireflies,
+      flowers
     },
   };
 }
@@ -303,6 +327,7 @@ export function TerrariumScene({
       layers.grass.update(time);
       layers.particles.update(time);
       layers.fireflies.update(time);
+      layers.flowers.update(time); 
     }
 
     async function initialize() {
