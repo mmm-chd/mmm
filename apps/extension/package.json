@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config vite.options.config.js",
+    "build": "vite build && vite build --config vite.options.config.js && vite build --config vite.service-worker.config.js",
     "lint": "eslint .",
     "test": "node --test",
     "verify:realtime": "node scripts/verify-realtime.mjs",

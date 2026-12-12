@@ -1,4 +1,6 @@
 const FETCH_CONFIG = "TERRARIUM_FETCH_CONFIG";
+const COMMAND = "TERRARIUM_COMMAND";
+const SYNC = "TERRARIUM_SYNC";
 
 export async function fetchRemoteConfig() {
   try {
@@ -15,5 +17,26 @@ export async function fetchRemoteConfig() {
     };
   } catch {
     return { auth: true, config: null };
+  }
+}
+
+export async function sendTerrariumCommand(type, payload = {}) {
+  try {
+    const result = await chrome.runtime.sendMessage({
+      type: COMMAND,
+      command: { type, payload }
+    });
+
+    return result && typeof result === "object" ? result : { ok: false };
+  } catch {
+    return { ok: false, offline: true };
+  }
+}
+
+export async function requestTerrariumSync() {
+  try {
+    return await chrome.runtime.sendMessage({ type: SYNC });
+  } catch {
+    return { ok: false };
   }
 }
