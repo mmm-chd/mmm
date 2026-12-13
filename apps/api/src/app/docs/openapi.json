@@ -123,11 +123,39 @@
           }
         }
       },
+      "RealtimeToken": {
+        "type": "object",
+        "required": ["token", "expiresAt"],
+        "properties": {
+          "token": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CommandInput": {
+        "type": "object",
+        "required": ["actionId", "expectedRevision", "type"],
+        "properties": {
+          "actionId": { "type": "string", "example": "3f1c2a7e-6d4b-4a1f-9c2e-8b7a5d3f1e20" },
+          "expectedRevision": { "type": "integer", "minimum": 1 },
+          "type": { "type": "string", "enum": ["start", "end", "addSets", "extendWorkday"] },
+          "payload": {
+            "type": "object",
+            "description": "start/end: {}; addSets: { sets: 1 | 3 }; extendWorkday: { minutes: 1..720 }"
+          }
+        }
+      },
       "TerrariumConfigInput": {
         "type": "object",
         "description": "Field config yang dapat dikirim saat update konfigurasi Pomodoro.",
         "required": ["workMinutes", "breakMinutes", "workSets", "startTime", "endTime"],
         "properties": {
+          "workMinutes": { "type": "integer", "minimum": 1, "maximum": 180 },
+          "breakMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+          "workSets": { "type": "integer", "minimum": 1, "maximum": 24 },
+          "startTime": { "type": "string", "example": "09:00" },
+          "endTime": { "type": "string", "example": "17:00" },
+          "timezone": { "type": "string", "example": "Asia/Jakarta" },
+          "expectedRevision": { "type": "integer", "minimum": 1 }
           "workMinutes": {
             "type": "integer",
             "minimum": 1,
@@ -173,6 +201,15 @@
         "description": "Konfigurasi Pomodoro dan jam kerja milik user.",
         "required": ["id", "userId", "workMinutes", "breakMinutes", "workSets", "breakSets", "startTime", "endTime", "timezone", "revision"],
         "properties": {
+          "workMinutes": { "type": "integer" },
+          "breakMinutes": { "type": "integer" },
+          "workSets": { "type": "integer" },
+          "breakSets": { "type": "integer" },
+          "startTime": { "type": "string" },
+          "endTime": { "type": "string" },
+          "timezone": { "type": "string" },
+          "revision": { "type": "integer" },
+          "updatedAt": { "type": "string", "format": "date-time" }
           "id": {
             "type": "string",
             "description": "ID unik row config."
@@ -332,6 +369,38 @@
         "description": "Error konflik yang menyertakan kondisi terbaru agar client dapat rekonsiliasi.",
         "required": ["error", "snapshot"],
         "properties": {
+          "state": { "type": "string", "enum": ["idle", "working", "ended"] },
+          "sessionId": { "type": ["string", "null"] },
+          "phase": { "type": ["string", "null"], "enum": ["focus", "break", null] },
+          "setIndex": { "type": "integer", "minimum": 1 },
+          "totalSets": { "type": "integer", "minimum": 1 },
+          "startedAt": { "type": ["string", "null"], "format": "date-time" },
+          "phaseStartedAt": { "type": ["string", "null"], "format": "date-time" },
+          "phaseEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "workdayEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "focusSessions": { "type": "integer", "minimum": 0 },
+          "cycleCompletedAt": { "type": ["string", "null"], "format": "date-time" },
+          "endedAt": { "type": ["string", "null"], "format": "date-time" },
+          "endedReason": { "type": ["string", "null"], "enum": ["manual", "workday", null] },
+          "revision": { "type": "integer" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TerrariumSnapshot": {
+        "type": "object",
+        "required": ["config", "runtime", "serverTime"],
+        "properties": {
+          "config": { "$ref": "#/components/schemas/TerrariumConfig" },
+          "runtime": { "$ref": "#/components/schemas/TerrariumRuntime" },
+          "serverTime": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SnapshotError": {
+        "type": "object",
+        "required": ["error", "snapshot"],
+        "properties": {
+          "error": { "type": "string" },
+          "snapshot": { "$ref": "#/components/schemas/TerrariumSnapshot" }
           "error": {
             "type": "string",
             "description": "Pesan error yang aman ditampilkan ke client."
@@ -422,6 +491,23 @@
         }
       }
     },
+    "/api/realtime/token": {
+      "get": {
+        "tags": ["Realtime"],
+        "summary": "Create a short-lived Realtime JWT",
+        "operationId": "createRealtimeToken",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Short-lived Realtime token.",
+            "headers": { "Cache-Control": { "description": "Always no-store.", "schema": { "type": "string", "enum": ["no-store"] } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RealtimeToken" } } }
+          },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "500": { "description": "Token signing failed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
     "/api/terrarium": {
       "get": {
         "tags": ["Terrarium"],
@@ -432,8 +518,26 @@
           "200": {
             "description": "Current configuration, derived runtime, and server time.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } }
+            "description": "Current configuration, derived runtime, and server time.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } }
           },
           "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/terrarium/commands": {
+      "post": {
+        "tags": ["Terrarium"],
+        "summary": "Apply a terrarium command",
+        "operationId": "applyTerrariumCommand",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandInput" } } } },
+        "responses": {
+          "200": { "description": "Latest snapshot. A duplicate actionId also returns 200.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" } } } },
+          "400": { "description": "Invalid command.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Revision mismatch or command is invalid for the current state.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SnapshotError" } } } },
+          "500": { "description": "Command failed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },
@@ -464,6 +568,7 @@
           "200": { "description": "Updated configuration.", "content": { "application/json": { "schema": { "type": "object", "required": ["config"], "properties": { "config": { "$ref": "#/components/schemas/TerrariumConfig" } } } } } },
           "400": { "description": "Invalid configuration.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
           "401": { "description": "Authentication required.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "Session is running or revision does not match.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SnapshotError" } } } }
           "409": { "description": "Session is running or revision does not match.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SnapshotError" } } } }
         }
       }
