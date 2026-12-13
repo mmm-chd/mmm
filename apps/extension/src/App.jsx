@@ -767,7 +767,7 @@ export default function App({ state, now, notice, actions }) {
                 ? ""
                 : "transition-opacity duration-100 ease-out delay-[180ms] motion-reduce:transition-none"
             }`}
-            style={{ opacity: 1 - progress }}
+            style={{ opacity: cornering ? 0 : 1 - progress }}
           >
             <CarouselNav slide={slide} onChange={setSlide} />
           </div>
