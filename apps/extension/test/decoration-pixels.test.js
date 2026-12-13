@@ -6,15 +6,20 @@ function radius(cell) {
   return Math.hypot(cell.x, cell.y);
 }
 
+function catPoint(cell, cat) {
+  const cos = Math.cos(cat.rotation);
+  const sin = Math.sin(cat.rotation);
+
+  return {
+    x: Math.cos(cat.angle) * cat.radius + cell.x * cos - cell.y * sin,
+    y: Math.sin(cat.angle) * cat.radius + cell.x * sin + cell.y * cos
+  };
+}
+
 test("decoration stays outside the content area and inside the circle", () => {
   const layout = ringLayout();
-  const groups = [
-    ...layout.leaves,
-    ...layout.flowers,
-    layout.butterfly
-  ];
 
-  for (const group of groups) {
+  for (const group of [...layout.leaves, ...layout.flowers]) {
     for (const cell of group.cells) {
       assert.ok(
         radius(cell) >= 44,
@@ -25,6 +30,19 @@ test("decoration stays outside the content area and inside the circle", () => {
         `cell ${cell.x},${cell.y} is outside the circle`
       );
     }
+  }
+
+  for (const cell of [...layout.cat.bodyCells, ...layout.cat.tailCells]) {
+    const point = catPoint(cell, layout.cat);
+
+    assert.ok(
+      radius(point) >= 44,
+      `cat cell ${cell.x},${cell.y} is too close to the center`
+    );
+    assert.ok(
+      radius(point) <= 50,
+      `cat cell ${cell.x},${cell.y} is outside the circle`
+    );
   }
 });
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   API_BASE,
   AUTH_KEY,
+  loadAuth,
   login,
   logout,
   restoreSession
@@ -29,6 +30,19 @@ function installStorage(initial = {}) {
 }
 
 const future = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+test("loadAuth drops an expired stored session", async () => {
+  const store = installStorage({
+    [AUTH_KEY]: {
+      token: "expired",
+      expiresAt: new Date(Date.now() - 1000).toISOString(),
+      user: { id: "user-1", email: "user@example.com" }
+    }
+  });
+
+  assert.equal(await loadAuth(), null);
+  assert.equal(store[AUTH_KEY], undefined);
+});
 
 test("login stores the session without storing the password", async () => {
   const store = installStorage();

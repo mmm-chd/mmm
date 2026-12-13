@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { WORK_STATE } from "@techcom/shared";
+import { ERROR_CODE, normalizeApiError } from "./api-error.js";
 import { completionKey, isCycleDone, localDateKey } from "./pomodoro.js";
 import { alarmSchedule, workdayEndForState } from "./alarms.js";
 import {
@@ -28,6 +29,7 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const FETCH_CONFIG = "TERRARIUM_FETCH_CONFIG";
 const COMMAND = "TERRARIUM_COMMAND";
 const SYNC = "TERRARIUM_SYNC";
+const OPEN = "TERRARIUM_OPEN";
 const SNAPSHOT = "TERRARIUM_SNAPSHOT";
 const STATE_KEY = "terrarium";
 const ALARM_WARNING = "terrarium:workday-warning";
@@ -43,6 +45,8 @@ let refreshTimer = null;
 let reconnectTimer = null;
 let snapshotTimer = null;
 let reconnectAttempt = 0;
+let syncRetryTimer = null;
+let syncRetryAttempt = 0;
 let syncGeneration = 0;
 let lastSnapshot = null;
 let flushing = null;
@@ -59,6 +63,27 @@ async function loadAuth() {
   }
 
   return auth;
+}
+
+async function updateActionPopup(auth) {
+  const current = auth === undefined ? await loadAuth() : auth;
+
+  await chrome.action.setPopup({ popup: current ? "" : "popup.html" });
+}
+
+async function openTerrarium() {
+  const [tab] = await chrome.tabs.query({
+    active: true,
+    currentWindow: true
+  });
+
+  if (typeof tab?.id !== "number") return;
+
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: "OPEN_TERRARIUM" });
+  } catch {
+    // Restricted pages do not host the content script.
+  }
 }
 
 async function broadcast(message) {
@@ -84,17 +109,38 @@ async function fetchSnapshot(auth) {
     const response = await fetch(`${API_BASE}/api/terrarium`, {
       headers: { Authorization: `Bearer ${auth.token}` }
     });
+    const data = await response.json().catch(() => null);
 
     if (response.status === 401) {
       await chrome.storage.local.remove(AUTH_KEY);
-      return { auth: false, snapshot: null };
+
+      return {
+        auth: false,
+        snapshot: null,
+        error: normalizeApiError({
+          status: 401,
+          message: data?.error || "Authentication required."
+        })
+      };
     }
 
-    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = new Error(
+        data?.error || `Request failed with status ${response.status}.`
+      );
 
-    return { auth: true, snapshot: response.ok ? data : null };
+      error.status = response.status;
+
+      return { auth: true, snapshot: null, error: normalizeApiError(error) };
+    }
+
+    return { auth: true, snapshot: data };
   } catch {
-    return { auth: true, snapshot: null, offline: true };
+    return {
+      auth: true,
+      snapshot: null,
+      error: normalizeApiError({ offline: true })
+    };
   }
 }
 
@@ -103,20 +149,34 @@ async function fetchRealtimeToken(auth) {
     const response = await fetch(`${API_BASE}/api/realtime/token`, {
       headers: { Authorization: `Bearer ${auth.token}` }
     });
+    const data = await response.json().catch(() => null);
 
     if (response.status === 401) {
       await chrome.storage.local.remove(AUTH_KEY);
-      return null;
+
+      return {
+        token: null,
+        error: normalizeApiError({
+          status: 401,
+          message: data?.error || "Authentication required."
+        })
+      };
     }
 
-    const data = await response.json().catch(() => null);
+    if (!response.ok || typeof data?.token !== "string") {
+      const error = new Error(
+        data?.error || `Request failed with status ${response.status}.`
+      );
 
-    if (!response.ok || typeof data?.token !== "string") return null;
+      error.status = response.status;
+
+      return { token: null, error: normalizeApiError(error) };
+    }
 
     realtimeExpiresAt = Date.parse(data.expiresAt) || 0;
-    return data.token;
+    return { token: data.token, error: null };
   } catch {
-    return null;
+    return { token: null, error: normalizeApiError({ offline: true }) };
   }
 }
 
@@ -150,7 +210,14 @@ async function sendCommandRequest(auth, command) {
       })
     });
   } catch {
-    return { ok: false, offline: true, error: "Cannot reach the server." };
+    const error = normalizeApiError({ offline: true });
+
+    return {
+      ok: false,
+      offline: true,
+      error: error.message,
+      code: error.code
+    };
   }
 
   const data = await response.json().catch(() => null);
@@ -161,33 +228,54 @@ async function sendCommandRequest(auth, command) {
 
   if (response.status === 401) {
     await chrome.storage.local.remove(AUTH_KEY);
-    return { ok: false, auth: false, error: "Authentication required." };
+
+    const error = normalizeApiError({
+      status: 401,
+      message: data?.error || "Authentication required."
+    });
+
+    return { ok: false, auth: false, error: error.message, code: error.code };
   }
 
   if (response.status === 409) {
+    const error = normalizeApiError({
+      status: 409,
+      message: data?.error || "Revision conflict."
+    });
+
     return {
       ok: false,
       conflict: true,
-      error: data?.error,
+      error: error.message,
+      code: error.code,
       snapshot: data?.snapshot
     };
   }
 
+  const failure = new Error(
+    data?.error || `Command failed: ${response.status}`
+  );
+
+  failure.status = response.status;
+  const error = normalizeApiError(failure);
+
   return {
     ok: false,
-    error: data?.error ?? `Command failed: ${response.status}`
+    error: error.message,
+    code: error.code,
+    retryable: error.retryable
   };
 }
 
-async function enqueueCommand(auth, command) {
+async function enqueueCommand(auth, command, actionId, expectedRevision) {
   const queue = await loadPending();
   const entry = {
-    actionId: crypto.randomUUID(),
+    actionId,
     accountId: auth.user?.id ?? "",
     type: command.type,
     payload: command.payload ?? {},
     createdAt: Date.now(),
-    expectedRevision: lastSnapshot?.runtime.revision ?? null
+    expectedRevision: expectedRevision ?? lastSnapshot?.runtime.revision ?? null
   };
 
   await savePending(enqueuePending(queue, entry));
@@ -241,7 +329,7 @@ async function flushPending(auth, generation) {
         continue;
       }
 
-      if (result.offline || result.auth === false) break;
+      if (result.offline || result.retryable || result.auth === false) break;
 
       queue = removePending(queue, entry.actionId);
       await savePending(queue);
@@ -306,12 +394,15 @@ function scheduleRefresh(auth, generation) {
   refreshTimer = setTimeout(async () => {
     if (generation !== syncGeneration) return;
 
-    const token = await fetchRealtimeToken(auth);
+    const { token, error } = await fetchRealtimeToken(auth);
 
     if (generation !== syncGeneration) return;
 
     if (!token) {
-      scheduleReconnect(auth, generation);
+      if (error?.code !== ERROR_CODE.AUTH) {
+        scheduleReconnect(auth, generation);
+      }
+
       return;
     }
 
@@ -326,7 +417,7 @@ function scheduleSnapshot(auth, generation) {
   snapshotTimer = setTimeout(async () => {
     if (generation !== syncGeneration) return;
 
-    const { snapshot, auth: stillAuth } = await fetchSnapshot(auth);
+    const { snapshot, auth: stillAuth, error } = await fetchSnapshot(auth);
 
     if (generation !== syncGeneration) return;
 
@@ -336,8 +427,17 @@ function scheduleSnapshot(auth, generation) {
     }
 
     if (snapshot) {
+      syncRetryAttempt = 0;
       await publishSnapshot(snapshot, true);
       await flushPending(auth, generation);
+    } else if (error?.retryable) {
+      await broadcast({
+        type: SNAPSHOT,
+        snapshot: null,
+        auth: true,
+        error
+      });
+      scheduleSyncRetry(generation);
     }
   }, 300);
 }
@@ -354,6 +454,18 @@ function scheduleReconnect(auth, generation) {
   }, delay);
 }
 
+function scheduleSyncRetry(generation) {
+  clearTimeout(syncRetryTimer);
+
+  const delay = Math.min(60_000, 5000 * 2 ** syncRetryAttempt);
+  syncRetryAttempt += 1;
+
+  syncRetryTimer = setTimeout(() => {
+    if (generation !== syncGeneration) return;
+    startSync();
+  }, delay);
+}
+
 async function connectRealtime(auth, generation) {
   if (!SUPABASE_URL || !SUPABASE_KEY) {
     console.warn("Terrarium: Supabase Realtime is not configured.");
@@ -362,12 +474,15 @@ async function connectRealtime(auth, generation) {
 
   if (generation !== syncGeneration) return;
 
-  const token = await fetchRealtimeToken(auth);
+  const { token, error } = await fetchRealtimeToken(auth);
 
   if (generation !== syncGeneration) return;
 
   if (!token) {
-    scheduleReconnect(auth, generation);
+    if (error?.code !== ERROR_CODE.AUTH) {
+      scheduleReconnect(auth, generation);
+    }
+
     return;
   }
 
@@ -420,12 +535,14 @@ async function connectRealtime(auth, generation) {
 async function startSync() {
   const generation = ++syncGeneration;
 
+  clearTimeout(syncRetryTimer);
   await stopRealtime();
 
   const auth = await loadAuth();
 
   if (generation !== syncGeneration) return;
 
+  await updateActionPopup(auth);
   lastSnapshot = null;
 
   if (!auth) {
@@ -433,7 +550,7 @@ async function startSync() {
     return;
   }
 
-  const { auth: stillAuth, snapshot } = await fetchSnapshot(auth);
+  const { auth: stillAuth, snapshot, error } = await fetchSnapshot(auth);
 
   if (generation !== syncGeneration) return;
 
@@ -443,10 +560,19 @@ async function startSync() {
   }
 
   if (!snapshot) {
-    await broadcast({ type: SNAPSHOT, snapshot: null, auth: true });
+    await broadcast({
+      type: SNAPSHOT,
+      snapshot: null,
+      auth: true,
+      error: error ?? null
+    });
+
+    if (error?.retryable) scheduleSyncRetry(generation);
+
     return;
   }
 
+  syncRetryAttempt = 0;
   await publishSnapshot(snapshot, true);
   await connectRealtime(auth, generation);
   await flushPending(auth, generation);
@@ -457,11 +583,12 @@ async function fetchConfig() {
 
   if (!auth) return { auth: false, config: null };
 
-  const { auth: stillAuth, snapshot } = await fetchSnapshot(auth);
+  const { auth: stillAuth, snapshot, error } = await fetchSnapshot(auth);
 
   return {
     auth: stillAuth,
-    config: snapshot?.config ?? null
+    config: snapshot?.config ?? null,
+    error: error ?? null
   };
 }
 
@@ -486,15 +613,22 @@ async function handleCommand(command) {
     lastSnapshot = snapshot;
   }
 
+  const actionId = crypto.randomUUID();
+  const expectedRevision = lastSnapshot.runtime.revision;
   const result = await sendCommandRequest(auth, {
-    actionId: crypto.randomUUID(),
-    expectedRevision: lastSnapshot.runtime.revision,
+    actionId,
+    expectedRevision,
     type: command.type,
     payload: command.payload ?? {}
   });
 
-  if (result.offline) {
-    const entry = await enqueueCommand(auth, command);
+  if (result.offline || result.retryable) {
+    const entry = await enqueueCommand(
+      auth,
+      command,
+      actionId,
+      expectedRevision
+    );
 
     return { ...result, queued: true, actionId: entry.actionId };
   }
@@ -719,6 +853,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     handleCommand(message.command)
       .then(sendResponse)
       .catch((error) => sendResponse({ ok: false, error: error.message }));
+
+    return true;
+  }
+
+  if (message?.type === OPEN) {
+    openTerrarium()
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
 
     return true;
   }

@@ -133,9 +133,9 @@ function zonedTimeToTimestamp({ year, month, day, hours, minutes }, timeZone) {
   return guess;
 }
 
-export function workdayEndAt(now, endTime, timeZone) {
+function workdayBoundaryAt(now, clock, timeZone) {
   const nowMs = toEpochMs(now);
-  const time = parseTime(endTime);
+  const time = parseTime(clock);
 
   if (nowMs === null || time === null) return null;
 
@@ -149,6 +149,14 @@ export function workdayEndAt(now, endTime, timeZone) {
   } catch {
     return null;
   }
+}
+
+export function workdayStartAt(now, startTime, timeZone) {
+  return workdayBoundaryAt(now, startTime, timeZone);
+}
+
+export function workdayEndAt(now, endTime, timeZone) {
+  return workdayBoundaryAt(now, endTime, timeZone);
 }
 
 export function nextPhase({ phase, setIndex, totalSets } = {}) {

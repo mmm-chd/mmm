@@ -1,0 +1,105 @@
+body {
+  width: 320px;
+  margin: 0;
+  background: #f5f5ed;
+  color: #354936;
+  font-family: Arial, sans-serif;
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand img {
+  border-radius: 50%;
+  image-rendering: pixelated;
+}
+
+.brand strong {
+  display: block;
+  font-size: 14px;
+}
+
+.account {
+  min-height: 14px;
+  margin: 2px 0 0;
+  color: #879080;
+  font-size: 11px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #e6e8db;
+  border-radius: 8px;
+  background: #fffef9;
+  padding: 8px 10px;
+  color: #354936;
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+}
+
+input:focus {
+  border-color: #607c5a;
+}
+
+button {
+  border: 0;
+  border-radius: 10px;
+  background: #607c5a;
+  padding: 9px 12px;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #526c50;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+button:focus-visible {
+  outline: 2px solid #607c5a;
+  outline-offset: 2px;
+}
+
+.status {
+  min-height: 16px;
+  margin: 0;
+  color: #b4675e;
+  font-size: 11px;
+}
+
+[hidden] {
+  display: none !important;
+}

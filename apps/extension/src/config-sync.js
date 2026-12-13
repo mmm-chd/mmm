@@ -27,13 +27,17 @@ export async function syncConfig(now = Date.now()) {
     return "locked";
   }
 
-  const { auth, config } = await fetchRemoteConfig();
+  const { auth, config, error } = await fetchRemoteConfig();
 
   if (!auth) {
     if (sameConfig(state.config, DEFAULT_CONFIG)) return "default";
 
     const updated = await setConfig(DEFAULT_CONFIG, now);
     return updated ? "default" : "locked";
+  }
+
+  if (error?.retryable) {
+    return "unavailable";
   }
 
   if (!isValidConfig(config)) {
