@@ -51,8 +51,13 @@ function timestampOrNull(value) {
 }
 
 function normalizeView(view) {
+  const mode =
+    view?.mode === "expanded" || view?.mode === "sheet"
+      ? "expanded"
+      : "minimized";
+
   return {
-    mode: view?.mode === "sheet" ? "sheet" : "arrow",
+    mode,
     height: [40, 60, 100].includes(view?.height) ? view.height : 40
   };
 }

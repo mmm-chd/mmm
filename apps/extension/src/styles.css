@@ -13,7 +13,20 @@
   box-sizing: border-box;
 }
 
+.terrarium-surface--animated {
+  transition:
+    left 280ms ease-out,
+    width 280ms ease-out,
+    height 280ms ease-out,
+    bottom 280ms ease-out,
+    border-radius 280ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .terrarium-surface--animated {
+    transition: none;
+  }
+
   *,
   *::before,
   *::after {

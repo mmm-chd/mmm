@@ -27,7 +27,7 @@ import cssText from "./styles.css?inline";
 const HOST_ID = "terrarium-extension-root";
 
 function nextMode(current) {
-  return current === "sheet" ? "arrow" : "sheet";
+  return current === "expanded" ? "minimized" : "expanded";
 }
 
 function Overlay() {
@@ -41,7 +41,7 @@ function Overlay() {
   }, [state]);
 
   const running = state?.work.state === WORK_STATE.WORKING;
-  const sheetOpen = state?.view.mode === "sheet";
+  const widgetOpen = state?.view.mode === "expanded";
 
   useEffect(() => {
     const stopState = onStateChange(setState);
@@ -76,14 +76,14 @@ function Overlay() {
   }, []);
 
   useEffect(() => {
-    if (!auth || (!running && !sheetOpen)) return;
+    if (!auth || (!running && !widgetOpen)) return;
 
     setNow(Date.now());
 
     const tick = setInterval(() => setNow(Date.now()), 1000);
 
     return () => clearInterval(tick);
-  }, [auth, running, sheetOpen]);
+  }, [auth, running, widgetOpen]);
 
   useEffect(() => {
     function handleMessage(message) {
@@ -100,7 +100,7 @@ function Overlay() {
 
       if (message.type === "OPEN_TERRARIUM") {
         loadAuth().then((auth) => {
-          if (auth) setView({ mode: "sheet" });
+          if (auth) setView({ mode: "expanded" });
         });
         return;
       }
@@ -151,8 +151,8 @@ function Overlay() {
       now={now}
       actions={{
         commitHeight: (height) => setView({ height }),
-        expand: () => setView({ mode: "sheet" }),
-        collapse: () => setView({ mode: "arrow" }),
+        expand: () => setView({ mode: "expanded" }),
+        minimize: () => setView({ mode: "minimized" }),
         start: () => runCommand("start", startSession),
         end: () => runCommand("end", endSession),
         addTask,

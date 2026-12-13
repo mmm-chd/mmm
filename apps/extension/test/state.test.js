@@ -62,7 +62,7 @@ test("migrateState maps a running v1 session to v3", () => {
   });
 
   assert.equal(state.version, 3);
-  assert.equal(state.view.mode, "arrow");
+  assert.equal(state.view.mode, "minimized");
   assert.equal(state.view.height, 60);
   assert.equal(state.config.workMinutes, 30);
   assert.equal(state.config.endTime, "18:00");
@@ -96,7 +96,7 @@ test("migrateState upgrades v2 settings to a pair-based config", () => {
   });
 
   assert.equal(state.version, 3);
-  assert.equal(state.view.mode, "sheet");
+  assert.equal(state.view.mode, "expanded");
   assert.equal(state.config.workSets, 4);
   assert.equal(state.config.breakSets, 4);
   assert.equal(state.pomodoro.phase, "break");
