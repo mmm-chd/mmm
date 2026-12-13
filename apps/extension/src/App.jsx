@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   extendEndTime,
   isBeforeWorkday,
@@ -67,7 +67,26 @@ function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
   );
 }
 
-function TodoSlide({ todo, actions }) {
+function CornerHandle({ corner, className = "" }) {
+  return (
+    <button
+      type="button"
+      aria-label="Minimize Terrarium"
+      onPointerDown={(event) => {
+        // Keep the corner gesture out of the carousel swipe.
+        event.stopPropagation();
+        corner.down(event);
+      }}
+      onPointerMove={corner.move}
+      onPointerUp={(event) => corner.finish(event, true)}
+      onPointerCancel={(event) => corner.finish(event, false)}
+      onClick={corner.click}
+      className={`absolute z-10 h-8 w-8 cursor-nwse-resize touch-none select-none ${className}`}
+    />
+  );
+}
+
+function TodoSlide({ todo, corner, actions }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState(null);
@@ -120,7 +139,8 @@ function TodoSlide({ todo, actions }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e8db] bg-[#fffef9] px-[clamp(16px,1.5vw,24px)] py-4">
+    <div className="pointer-events-auto touch-pan-y relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e8db] bg-[#fffef9] px-[clamp(16px,1.5vw,24px)] py-4">
+      <CornerHandle corner={corner} className="left-0 top-0" />
       <div className="flex shrink-0 items-baseline justify-between">
         <h2 className="text-sm font-semibold">Today's tasks</h2>
         <span className="text-xs text-[#879080]">
@@ -248,7 +268,7 @@ function TodoSlide({ todo, actions }) {
   );
 }
 
-function PomodoroSlide({ state, now, actions, active }) {
+function PomodoroSlide({ state, now, corner, actions, active }) {
   const { work, pomodoro, config } = state;
   const remaining = pomodoro.phase
     ? remainingMs(pomodoro, now)
@@ -276,10 +296,14 @@ function PomodoroSlide({ state, now, actions, active }) {
       style={{ containerType: "size" }}
     >
       <div
-        className="relative isolate flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-center shadow-sm"
+        className="pointer-events-auto touch-pan-y relative isolate flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-center shadow-sm"
         style={{ width: "min(100%, 100cqh)", padding: "7cqmin" }}
       >
         <PomodoroDecoration active={active} />
+        <CornerHandle
+          corner={corner}
+          className="left-[18%] top-[18%] -translate-x-1/2 -translate-y-1/2"
+        />
         <p
           className="font-semibold text-[#607c5a]"
           style={{
@@ -357,7 +381,7 @@ function CarouselNav({ slide, onChange }) {
           onClick={() => onChange(index)}
           aria-label={name === "todo" ? "Go to To-do" : "Go to Pomodoro"}
           aria-current={slide === index ? "true" : undefined}
-          className="flex h-8 w-8 items-center justify-center"
+          className="pointer-events-auto flex h-8 w-8 items-center justify-center"
         >
           <span
             className={`h-2 w-2 rounded-full ${
@@ -393,6 +417,12 @@ export default function App({ state, now, notice, actions }) {
     width: window.innerWidth,
     height: window.innerHeight
   }));
+  // The overlay host is a right-anchored strip, so the widget is positioned
+  // inside its own width, not the viewport width.
+  const [containerWidth, setContainerWidth] = useState(
+    () => window.innerWidth
+  );
+  const rootRef = useRef(null);
   const dragRef = useRef(null);
   const swipeRef = useRef(null);
   const cornerRef = useRef(null);
@@ -411,6 +441,22 @@ export default function App({ state, now, notice, actions }) {
   );
   const logoUrl = chrome.runtime.getURL("icon-128.png");
 
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+
+    if (!root) return undefined;
+
+    setContainerWidth(root.clientWidth);
+
+    const observer = new ResizeObserver(() =>
+      setContainerWidth(root.clientWidth)
+    );
+
+    observer.observe(root);
+
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     function handleResize() {
       setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -427,8 +473,8 @@ export default function App({ state, now, notice, actions }) {
 
   const progress = cornerProgress ?? (expanded ? 0 : 1);
   const geometry = {
-    left: lerp(0, viewport.width - minimizedSize - MINIMIZED_MARGIN, progress),
-    width: lerp(viewport.width, minimizedSize, progress),
+    left: lerp(0, containerWidth - minimizedSize - MINIMIZED_MARGIN, progress),
+    width: lerp(containerWidth, minimizedSize, progress),
     height: lerp(expandedHeight, minimizedSize, progress),
     bottom: lerp(0, MINIMIZED_MARGIN, progress),
     radius: lerp(16, minimizedSize / 2, progress)
@@ -626,10 +672,20 @@ export default function App({ state, now, notice, actions }) {
     );
   }
 
+  const corner = {
+    down: handleCornerDown,
+    move: handleCornerMove,
+    finish: finishCorner,
+    click: handleCornerClick
+  };
+
   return (
-    <main className="pointer-events-none flex h-dvh w-full overflow-hidden bg-transparent font-sans text-[#354936]">
+    <main
+      ref={rootRef}
+      className="pointer-events-none flex h-dvh w-full overflow-hidden bg-transparent font-sans text-[#354936]"
+    >
       <section
-        className={`terrarium-surface pointer-events-auto absolute overflow-hidden ${
+        className={`terrarium-surface absolute overflow-hidden ${
           dragging || cornering ? "" : "terrarium-surface--animated"
         }`}
         style={{
@@ -647,35 +703,22 @@ export default function App({ state, now, notice, actions }) {
         />
 
         <div
-          className={`absolute inset-0 flex flex-col overflow-hidden rounded-[inherit] transition-opacity duration-300 ease-out motion-reduce:transition-none ${
+          className={`absolute inset-0 flex flex-col overflow-hidden rounded-[inherit] ${
             expanded ? "" : "pointer-events-none"
           }`}
-          style={{ opacity: 1 - progress }}
         >
           <div
-            onPointerDown={handleDragDown}
-            onPointerMove={handleDragMove}
-            onPointerUp={(event) => finishDrag(event, true)}
-            onPointerCancel={(event) => finishDrag(event, false)}
-            className="flex shrink-0 cursor-ns-resize touch-none select-none justify-center py-3"
+            className="flex shrink-0 justify-center py-3 transition-opacity duration-300 ease-out motion-reduce:transition-none"
+            style={{ opacity: 1 - progress }}
           >
-            <div className="h-1 w-10 rounded-full bg-[#b9c4b1]" />
+            <div
+              onPointerDown={handleDragDown}
+              onPointerMove={handleDragMove}
+              onPointerUp={(event) => finishDrag(event, true)}
+              onPointerCancel={(event) => finishDrag(event, false)}
+              className="pointer-events-auto relative h-1 w-10 cursor-ns-resize touch-none select-none rounded-full bg-[#b9c4b1] before:absolute before:-inset-3 before:content-['']"
+            />
           </div>
-
-          <button
-            type="button"
-            aria-label="Minimize Terrarium"
-            onPointerDown={handleCornerDown}
-            onPointerMove={handleCornerMove}
-            onPointerUp={(event) => finishCorner(event, true)}
-            onPointerCancel={(event) => finishCorner(event, false)}
-            onClick={handleCornerClick}
-            className="absolute bottom-2 left-2 z-20 flex h-8 w-8 cursor-nwse-resize touch-none select-none items-center justify-center rounded-lg text-[#879080]"
-          >
-            <span aria-hidden="true" className="text-sm">
-              ⌟
-            </span>
-          </button>
 
           <div
             onPointerDown={handleSwipeStart}
@@ -688,19 +731,29 @@ export default function App({ state, now, notice, actions }) {
 
               swipeRef.current = null;
             }}
-            className="min-h-0 flex-1 touch-pan-y overflow-hidden"
+            className="min-h-0 pointer-events-none flex-1 overflow-hidden transition-opacity duration-300 ease-out motion-reduce:transition-none"
+            style={{ opacity: 1 - progress }}
           >
             <div
               className="flex h-full w-[200%] transition-transform duration-200 ease-out motion-reduce:transition-none"
               style={{ transform: `translateX(-${slide * 50}%)` }}
             >
-              <div className="h-full w-1/2">
-                <TodoSlide todo={state.todo} actions={actions} />
+              <div
+                className={`terrarium-slide h-full w-1/2 ${
+                  slide === 0 ? "terrarium-slide--active" : ""
+                }`}
+              >
+                <TodoSlide todo={state.todo} corner={corner} actions={actions} />
               </div>
-              <div className="h-full w-1/2">
+              <div
+                className={`terrarium-slide h-full w-1/2 ${
+                  slide === 1 ? "terrarium-slide--active" : ""
+                }`}
+              >
                 <PomodoroSlide
                   state={state}
                   now={now}
+                  corner={corner}
                   actions={actions}
                   active={expanded && slide === SLIDES.indexOf("pomodoro")}
                 />
@@ -708,15 +761,25 @@ export default function App({ state, now, notice, actions }) {
             </div>
           </div>
 
-          <CarouselNav slide={slide} onChange={setSlide} />
+          <div
+            className={`shrink-0 ${
+              dragging || cornering
+                ? ""
+                : "transition-opacity duration-100 ease-out delay-[180ms] motion-reduce:transition-none"
+            }`}
+            style={{ opacity: 1 - progress }}
+          >
+            <CarouselNav slide={slide} onChange={setSlide} />
+          </div>
 
           {notice ? (
             <p
               role="status"
               aria-live="polite"
-              className={`shrink-0 px-4 pb-3 text-center text-[10px] ${
+              className={`shrink-0 px-4 pb-3 text-center text-[10px] transition-opacity duration-300 ease-out motion-reduce:transition-none ${
                 notice.error ? "text-[#b4675e]" : "text-[#879080]"
               }`}
+              style={{ opacity: 1 - progress }}
             >
               {notice.message}
             </p>
@@ -728,7 +791,7 @@ export default function App({ state, now, notice, actions }) {
           onClick={actions.expand}
           aria-label="Open Terrarium"
           className={`absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out motion-reduce:transition-none ${
-            expanded ? "pointer-events-none" : ""
+            expanded ? "pointer-events-none" : "pointer-events-auto"
           }`}
           style={{ opacity: progress }}
         >
