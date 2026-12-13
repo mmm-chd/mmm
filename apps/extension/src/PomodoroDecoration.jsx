@@ -55,7 +55,32 @@ function createRing() {
     ring.addChild(graphic);
   }
 
-  return { ring, butterflyCells: layout.butterfly.cells };
+  const catLayout = layout.cat;
+  const catContainer = new Container();
+
+  catContainer.position.set(
+    Math.cos(catLayout.angle) * catLayout.radius,
+    Math.sin(catLayout.angle) * catLayout.radius
+  );
+  catContainer.rotation = catLayout.rotation;
+
+  const catBody = createPattern(catLayout.bodyCells, {
+    1: 0x1f2420,
+    h: 0x3a4238,
+    e: 0x9cc44a,
+    n: 0xd8a7a0
+  });
+  const catTail = createPattern(catLayout.tailCells, { 1: 0x1f2420 });
+
+  catTail.pivot.set(-5, 0);
+  catTail.position.set(-5, 0);
+  catContainer.addChild(catTail, catBody);
+  ring.addChild(catContainer);
+
+  return {
+    ring,
+    cat: { container: catContainer, body: catBody, tail: catTail }
+  };
 }
 
 export default function PomodoroDecoration({ active = true }) {
@@ -70,12 +95,11 @@ export default function PomodoroDecoration({ active = true }) {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let app;
     let ring;
-    let butterfly;
+    let cat;
     let observer;
     let ready = false;
     let destroyed = false;
     let reduceMotion = motionQuery.matches;
-    const butterflyBaseRotation = (300 * Math.PI) / 180;
 
     function handleMotion(event) {
       reduceMotion = event.matches;
@@ -83,10 +107,8 @@ export default function PomodoroDecoration({ active = true }) {
       if (reduceMotion && ring) {
         ring.rotation = 0;
 
-        if (butterfly) {
-          butterfly.rotation = butterflyBaseRotation;
-          butterfly.position.y = 0;
-        }
+        if (cat?.tail) cat.tail.rotation = 0;
+        if (cat?.body) cat.body.y = 0;
       }
     }
 
@@ -111,15 +133,12 @@ export default function PomodoroDecoration({ active = true }) {
 
       ring.rotation = Math.sin(time * 0.35) * 0.02;
 
-      if (butterfly) {
-        butterfly.rotation =
-          butterflyBaseRotation + Math.sin(time * 2.1) * 0.08;
-        butterfly.position.y = Math.sin(time * 1.7) * 1.2;
-      }
+      if (cat?.tail) cat.tail.rotation = Math.sin(time * 1.4) * 0.12;
+      if (cat?.body) cat.body.y = Math.sin(time * 1.1) * 0.15;
     }
 
     function handleVisibility() {
-      if (!app) return;
+      if (!app?.ticker) return;
 
       if (document.visibilityState === "hidden") {
         app.ticker.stop();
@@ -141,7 +160,7 @@ export default function PomodoroDecoration({ active = true }) {
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         roundPixels: true,
         resizeTo: host,
-        preference: "webgl"
+        preference: ["webgl"]
       });
 
       if (destroyed) {
@@ -157,13 +176,7 @@ export default function PomodoroDecoration({ active = true }) {
       const decoration = createRing();
       ring = decoration.ring;
       ring.position.set(50, 50);
-
-      butterfly = createPattern(decoration.butterflyCells, {
-        1: 0x6e956b,
-        2: 0xd8c9a8
-      });
-      butterfly.rotation = butterflyBaseRotation;
-      ring.addChild(butterfly);
+      cat = decoration.cat;
 
       scene.addChild(ring);
       app.stage.addChild(scene);
@@ -179,6 +192,16 @@ export default function PomodoroDecoration({ active = true }) {
 
     setup().catch((error) => {
       console.debug("Terrarium: decoration unavailable", error);
+
+      if (app && !ready) {
+        try {
+          app.destroy({ removeView: true }, { children: true, context: true });
+        } catch {
+          // initialization may have failed before the renderer was ready
+        }
+
+        app = null;
+      }
     });
 
     return () => {
