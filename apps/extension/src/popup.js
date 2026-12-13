@@ -1,3 +1,4 @@
+import { normalizeApiError } from "./api-error.js";
 import { clearAuth, loadAuth, login } from "./auth.js";
 
 const form = document.getElementById("login-form");
@@ -55,7 +56,7 @@ form.addEventListener("submit", async (event) => {
     showSignedIn(auth);
     await openTerrarium();
   } catch (error) {
-    setStatus(error.message || "Unable to sign in.");
+    setStatus(normalizeApiError(error).message);
   } finally {
     setBusy(false);
   }

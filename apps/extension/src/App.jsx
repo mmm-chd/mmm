@@ -383,7 +383,7 @@ function lerp(from, to, progress) {
   return from + (to - from) * progress;
 }
 
-export default function App({ state, now, actions }) {
+export default function App({ state, now, notice, actions }) {
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState(null);
   const [cornering, setCornering] = useState(false);
@@ -709,6 +709,18 @@ export default function App({ state, now, actions }) {
           </div>
 
           <CarouselNav slide={slide} onChange={setSlide} />
+
+          {notice ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className={`shrink-0 px-4 pb-3 text-center text-[10px] ${
+                notice.error ? "text-[#b4675e]" : "text-[#879080]"
+              }`}
+            >
+              {notice.message}
+            </p>
+          ) : null}
         </div>
 
         <button

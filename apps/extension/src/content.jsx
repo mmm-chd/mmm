@@ -34,20 +34,49 @@ function Overlay() {
   const [state, setState] = useState(null);
   const [now, setNow] = useState(() => Date.now());
   const [auth, setAuth] = useState(undefined);
+  const [notice, setNotice] = useState(null);
   const stateRef = useRef(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
+  useEffect(() => {
+    if (!notice) return;
+
+    const timer = setTimeout(
+      () => setNotice(null),
+      notice.persistent ? 60_000 : 4000
+    );
+
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const running = state?.work.state === WORK_STATE.WORKING;
   const widgetOpen = state?.view.mode === "expanded";
+
+  function refreshConfig() {
+    syncConfig().then((result) => {
+      if (result === "invalid") {
+        setNotice({
+          message: "Invalid configuration from the server.",
+          error: true
+        });
+      } else if (result === "unavailable") {
+        setNotice({
+          message: "Sync unavailable. Using the last configuration.",
+          persistent: true,
+          error: true
+        });
+      }
+    });
+  }
 
   useEffect(() => {
     const stopState = onStateChange(setState);
     const stopAuth = onAuthChange((next) => {
       setAuth(next);
-      syncConfig();
+      refreshConfig();
     });
 
     function handleVisible() {
@@ -56,7 +85,7 @@ function Overlay() {
       setNow(Date.now());
       syncPomodoro();
       // visibility is the fallback when the service worker is asleep
-      syncConfig();
+      refreshConfig();
     }
 
     document.addEventListener("visibilitychange", handleVisible);
@@ -65,7 +94,7 @@ function Overlay() {
     loadState().then((current) => {
       setState((previous) => previous ?? current);
       syncPomodoro();
-      syncConfig();
+      refreshConfig();
     });
 
     return () => {
@@ -107,7 +136,19 @@ function Overlay() {
 
       if (message.type === "TERRARIUM_SNAPSHOT") {
         if (message.auth === false) setAuth(null);
-        if (message.snapshot) setNow(Date.now());
+
+        if (message.error?.retryable) {
+          setNotice({
+            message: "Sync unavailable. Timer continues locally.",
+            persistent: true,
+            error: true
+          });
+        }
+
+        if (message.snapshot) {
+          setNotice(null);
+          setNow(Date.now());
+        }
       }
     }
 
@@ -137,8 +178,42 @@ function Overlay() {
 
     const result = await sendTerrariumCommand(type);
 
-    if (result?.offline) return local();
+    if (result?.offline) {
+      setNotice({
+        message: "Offline. Using the local timer.",
+        persistent: true
+      });
+      return local();
+    }
 
+    if (result?.queued) {
+      setNotice({
+        message: "Sync unavailable. Action queued.",
+        persistent: true,
+        error: true
+      });
+      return local();
+    }
+
+    if (result?.conflict) {
+      setNotice({ message: "Updated from another source." });
+      return result;
+    }
+
+    if (result?.auth === false) {
+      setNotice({ message: "Session expired. Sign in again.", error: true });
+      return result;
+    }
+
+    if (result?.ok === false) {
+      setNotice({
+        message: result.error || "Unable to apply the action.",
+        error: true
+      });
+      return result;
+    }
+
+    setNotice(null);
     setNow(Date.now());
     return result;
   }
@@ -149,6 +224,7 @@ function Overlay() {
     <App
       state={state}
       now={now}
+      notice={notice}
       actions={{
         commitHeight: (height) => setView({ height }),
         expand: () => setView({ mode: "expanded" }),
