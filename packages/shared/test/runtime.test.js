@@ -8,7 +8,8 @@ import {
   normalizePhase,
   remainingMs,
   serverTime,
-  workdayEndAt
+  workdayEndAt,
+  workdayStartAt
 } from "../src/index.js";
 
 const START = Date.parse("2026-01-15T09:00:00.000Z");
@@ -73,6 +74,29 @@ test("workdayEndAt resolves the configured timezone and DST", () => {
   );
   assert.equal(workdayEndAt(noon, "nope", "UTC"), null);
   assert.equal(workdayEndAt(noon, "17:00", "Not/AZone"), null);
+});
+
+test("workdayStartAt resolves the configured timezone and DST", () => {
+  const noon = Date.parse("2026-01-15T12:00:00.000Z");
+
+  assert.equal(
+    workdayStartAt(noon, "09:00", "Asia/Jakarta"),
+    Date.parse("2026-01-15T02:00:00.000Z")
+  );
+  assert.equal(
+    workdayStartAt(noon, "09:00", "America/New_York"),
+    Date.parse("2026-01-15T14:00:00.000Z")
+  );
+  assert.equal(
+    workdayStartAt(
+      Date.parse("2026-03-08T12:00:00.000Z"),
+      "09:00",
+      "America/New_York"
+    ),
+    Date.parse("2026-03-08T13:00:00.000Z")
+  );
+  assert.equal(workdayStartAt(noon, "nope", "UTC"), null);
+  assert.equal(workdayStartAt(noon, "09:00", "Not/AZone"), null);
 });
 
 test("remainingMs and serverTime normalize boundary values", () => {

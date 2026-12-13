@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   extendEndTime,
+  isBeforeWorkday,
   isWorkdayOver,
   localDateKey,
   phaseDurationMs,
@@ -265,6 +266,9 @@ function PomodoroSlide({ state, now, actions, active }) {
       : effectiveEndTime(state, now);
   const workdayOver =
     work.state !== "working" && isWorkdayOver(now, endTime);
+  const beforeWorkday =
+    work.state !== "working" && isBeforeWorkday(now, config.startTime);
+  const startDisabled = workdayOver || beforeWorkday;
 
   return (
     <div
@@ -304,7 +308,11 @@ function PomodoroSlide({ state, now, actions, active }) {
           className="text-[#879080]"
           style={{ fontSize: "clamp(0.6rem, 3.4cqmin, 0.85rem)" }}
         >
-          {workdayOver ? "Workday has ended" : `Ends at ${endTime}`}
+          {workdayOver
+            ? "Workday has ended"
+            : beforeWorkday
+              ? `Workday starts at ${config.startTime}`
+              : `Ends at ${endTime}`}
         </p>
 
         {work.state === "working" ? (
@@ -321,7 +329,7 @@ function PomodoroSlide({ state, now, actions, active }) {
         ) : (
           <button
             onClick={actions.start}
-            disabled={workdayOver}
+            disabled={startDisabled}
             className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
             style={{
               padding: "2.2cqmin 5cqmin",

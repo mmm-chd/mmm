@@ -136,6 +136,16 @@ export function isWorkdayOver(now, endTime) {
   return endAt !== null && now >= endAt;
 }
 
+export function isBeforeWorkday(now, startTime) {
+  const startMinutes = parseTime(startTime);
+
+  if (startMinutes === null) return false;
+
+  const date = new Date(now);
+
+  return date.getHours() * 60 + date.getMinutes() < startMinutes;
+}
+
 export function nextStep(session) {
   const phase = session?.phase;
   const setIndex = session?.setIndex;
