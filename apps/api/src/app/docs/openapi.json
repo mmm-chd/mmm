@@ -14,127 +14,344 @@
     "schemas": {
       "Credentials": {
         "type": "object",
+        "description": "Kredensial untuk register atau login.",
         "required": ["email", "password"],
         "properties": {
-          "email": { "type": "string", "format": "email" },
-          "password": { "type": "string", "format": "password" }
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email akun."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Password akun. Tidak disimpan di client setelah login."
+          }
         }
       },
       "User": {
         "type": "object",
+        "description": "Identitas user yang sedang terautentikasi.",
         "required": ["id", "email"],
         "properties": {
-          "id": { "type": "string" },
-          "email": { "type": "string", "format": "email" }
+          "id": {
+            "type": "string",
+            "description": "ID user berbentuk cuid, bukan UUID."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email user."
+          }
         }
       },
       "AuthSession": {
         "type": "object",
+        "description": "Session login yang dikembalikan setelah register atau login.",
         "required": ["token", "expiresAt", "user"],
         "properties": {
-          "token": { "type": "string" },
-          "expiresAt": { "type": "string", "format": "date-time" },
-          "user": { "$ref": "#/components/schemas/User" }
+          "token": {
+            "type": "string",
+            "description": "Session token TechCom. Jangan ditampilkan di UI atau log."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu kedaluwarsa session dalam ISO 8601."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User",
+            "description": "User pemilik session."
+          }
         }
       },
       "SessionInfo": {
         "type": "object",
+        "description": "Informasi session aktif tanpa mengembalikan token.",
         "required": ["expiresAt", "user"],
         "properties": {
-          "expiresAt": { "type": "string", "format": "date-time" },
-          "user": { "$ref": "#/components/schemas/User" }
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu kedaluwarsa session dalam ISO 8601."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User",
+            "description": "User pemilik session."
+          }
         }
       },
       "RealtimeToken": {
         "type": "object",
+        "description": "JWT berumur pendek untuk autentikasi Supabase Realtime.",
         "required": ["token", "expiresAt"],
         "properties": {
-          "token": { "type": "string" },
-          "expiresAt": { "type": "string", "format": "date-time" }
+          "token": {
+            "type": "string",
+            "description": "JWT Realtime berumur pendek. Jangan ditampilkan di UI atau log."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu kedaluwarsa JWT Realtime dalam ISO 8601."
+          }
         }
       },
       "CommandInput": {
         "type": "object",
+        "description": "Command runtime Pomodoro yang diterapkan secara atomik dan idempotent.",
         "required": ["actionId", "expectedRevision", "type"],
         "properties": {
-          "actionId": { "type": "string", "example": "3f1c2a7e-6d4b-4a1f-9c2e-8b7a5d3f1e20" },
-          "expectedRevision": { "type": "integer", "minimum": 1 },
-          "type": { "type": "string", "enum": ["start", "end", "addSets", "extendWorkday"] },
+          "actionId": {
+            "type": "string",
+            "example": "3f1c2a7e-6d4b-4a1f-9c2e-8b7a5d3f1e20",
+            "description": "ID unik action per user. Retry harus memakai ID yang sama agar tidak diterapkan dua kali."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision runtime yang diharapkan client. Mismatch menghasilkan 409 beserta snapshot."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["start", "end", "addSets", "extendWorkday"],
+            "description": "Jenis command: mulai sesi, akhiri sesi, tambah set, atau perpanjang workday."
+          },
           "payload": {
             "type": "object",
-            "description": "start/end: {}; addSets: { sets: 1 | 3 }; extendWorkday: { minutes: 1..720 }"
+            "description": "Payload sesuai command: start/end `{}`, addSets `{ sets: 1 | 3 }`, extendWorkday `{ minutes: 1..720 }`."
           }
         }
       },
       "TerrariumConfigInput": {
         "type": "object",
+        "description": "Field config yang dapat dikirim saat update konfigurasi Pomodoro.",
         "required": ["workMinutes", "breakMinutes", "workSets", "startTime", "endTime"],
         "properties": {
-          "workMinutes": { "type": "integer", "minimum": 1, "maximum": 180 },
-          "breakMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
-          "workSets": { "type": "integer", "minimum": 1, "maximum": 24 },
-          "startTime": { "type": "string", "example": "09:00" },
-          "endTime": { "type": "string", "example": "17:00" },
-          "timezone": { "type": "string", "example": "Asia/Jakarta" },
-          "expectedRevision": { "type": "integer", "minimum": 1 }
+          "workMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 180,
+            "description": "Durasi sesi fokus dalam menit."
+          },
+          "breakMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "description": "Durasi istirahat dalam menit."
+          },
+          "workSets": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "description": "Jumlah pasangan focus + break dalam satu siklus."
+          },
+          "startTime": {
+            "type": "string",
+            "example": "09:00",
+            "description": "Jam mulai kerja dalam format HH:MM 24 jam."
+          },
+          "endTime": {
+            "type": "string",
+            "example": "17:00",
+            "description": "Jam selesai kerja dalam format HH:MM 24 jam; harus lebih besar dari startTime."
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Jakarta",
+            "description": "IANA timezone untuk menghitung workday. Jika dihilangkan, timezone tersimpan dipakai."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision config yang diharapkan client. Jika diisi dan tidak cocok, API mengembalikan 409 beserta snapshot."
+          }
         }
       },
       "TerrariumConfig": {
         "type": "object",
-        "required": ["workMinutes", "breakMinutes", "workSets", "breakSets", "startTime", "endTime", "timezone", "revision"],
+        "description": "Konfigurasi Pomodoro dan jam kerja milik user.",
+        "required": ["id", "userId", "workMinutes", "breakMinutes", "workSets", "breakSets", "startTime", "endTime", "timezone", "revision"],
         "properties": {
-          "workMinutes": { "type": "integer" },
-          "breakMinutes": { "type": "integer" },
-          "workSets": { "type": "integer" },
-          "breakSets": { "type": "integer" },
-          "startTime": { "type": "string" },
-          "endTime": { "type": "string" },
-          "timezone": { "type": "string" },
-          "revision": { "type": "integer" },
-          "updatedAt": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string",
+            "description": "ID unik row config."
+          },
+          "userId": {
+            "type": "string",
+            "description": "ID user pemilik config."
+          },
+          "workMinutes": {
+            "type": "integer",
+            "description": "Durasi sesi fokus dalam menit."
+          },
+          "breakMinutes": {
+            "type": "integer",
+            "description": "Durasi istirahat dalam menit."
+          },
+          "workSets": {
+            "type": "integer",
+            "description": "Jumlah pasangan focus + break dalam satu siklus."
+          },
+          "breakSets": {
+            "type": "integer",
+            "description": "Selalu sama dengan workSets; diturunkan oleh server."
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Jam mulai kerja dalam format HH:MM 24 jam."
+          },
+          "endTime": {
+            "type": "string",
+            "description": "Jam selesai kerja dalam format HH:MM 24 jam."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone yang dipakai untuk menghitung workday, contoh Asia/Jakarta."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Versi config. Naik satu setiap update valid dan dipakai untuk expectedRevision."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu terakhir config diubah dalam ISO 8601."
+          }
         }
       },
       "TerrariumRuntime": {
         "type": "object",
+        "description": "Runtime Pomodoro turunan dari config, snapshot command terakhir, dan waktu server.",
         "properties": {
-          "state": { "type": "string", "enum": ["idle", "working", "ended"] },
-          "sessionId": { "type": ["string", "null"] },
-          "phase": { "type": ["string", "null"], "enum": ["focus", "break", null] },
-          "setIndex": { "type": "integer", "minimum": 1 },
-          "totalSets": { "type": "integer", "minimum": 1 },
-          "startedAt": { "type": ["string", "null"], "format": "date-time" },
-          "phaseStartedAt": { "type": ["string", "null"], "format": "date-time" },
-          "phaseEndsAt": { "type": ["string", "null"], "format": "date-time" },
-          "workdayEndsAt": { "type": ["string", "null"], "format": "date-time" },
-          "focusSessions": { "type": "integer", "minimum": 0 },
-          "cycleCompletedAt": { "type": ["string", "null"], "format": "date-time" },
-          "endedAt": { "type": ["string", "null"], "format": "date-time" },
-          "endedReason": { "type": ["string", "null"], "enum": ["manual", "workday", null] },
-          "revision": { "type": "integer" },
-          "updatedAt": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string",
+            "description": "ID unik row runtime."
+          },
+          "userId": {
+            "type": "string",
+            "description": "ID user pemilik runtime."
+          },
+          "state": {
+            "type": "string",
+            "enum": ["idle", "working", "ended"],
+            "description": "Status keseluruhan runtime: belum berjalan, sesi berjalan, atau sesi berakhir."
+          },
+          "sessionId": {
+            "type": ["string", "null"],
+            "description": "ID sesi Pomodoro aplikasi, bukan ID session autentikasi."
+          },
+          "phase": {
+            "type": ["string", "null"],
+            "enum": ["focus", "break", null],
+            "description": "Phase aktif: focus, break, atau null saat cycle selesai/tidak aktif."
+          },
+          "setIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Nomor set aktif, dimulai dari 1."
+          },
+          "totalSets": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total set pada sesi berjalan, termasuk set tambahan."
+          },
+          "startedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu sesi dimulai."
+          },
+          "phaseStartedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu phase aktif dimulai."
+          },
+          "phaseEndsAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu phase aktif berakhir; null jika cycle selesai."
+          },
+          "workdayEndsAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu kerja hari itu berakhir, termasuk perpanjangan workday."
+          },
+          "focusSessions": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jumlah sesi fokus yang sudah selesai."
+          },
+          "cycleCompletedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu seluruh set selesai."
+          },
+          "endedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu sesi diakhiri."
+          },
+          "endedReason": {
+            "type": ["string", "null"],
+            "enum": ["manual", "workday", null],
+            "description": "Alasan sesi berakhir: manual, workday, atau null."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Versi runtime. Naik satu setiap command valid."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu terakhir runtime berubah dalam ISO 8601."
+          }
         }
       },
       "TerrariumSnapshot": {
         "type": "object",
+        "description": "Snapshot lengkap yang dipakai Extension dan Website untuk menyamakan state.",
         "required": ["config", "runtime", "serverTime"],
         "properties": {
-          "config": { "$ref": "#/components/schemas/TerrariumConfig" },
-          "runtime": { "$ref": "#/components/schemas/TerrariumRuntime" },
-          "serverTime": { "type": "string", "format": "date-time" }
+          "config": {
+            "$ref": "#/components/schemas/TerrariumConfig",
+            "description": "Konfigurasi Pomodoro dan jam kerja user."
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/TerrariumRuntime",
+            "description": "Runtime Pomodoro turunan saat snapshot dibuat."
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu server saat snapshot dibuat; dipakai client untuk koreksi clock skew."
+          }
         }
       },
       "SnapshotError": {
         "type": "object",
+        "description": "Error konflik yang menyertakan kondisi terbaru agar client dapat rekonsiliasi.",
         "required": ["error", "snapshot"],
         "properties": {
-          "error": { "type": "string" },
-          "snapshot": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+          "error": {
+            "type": "string",
+            "description": "Pesan error yang aman ditampilkan ke client."
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/TerrariumSnapshot",
+            "description": "Kondisi config dan runtime terbaru saat terjadi konflik."
+          }
         }
       },
       "Error": {
         "type": "object",
+        "description": "Bentuk error minimal API.",
         "required": ["error"],
-        "properties": { "error": { "type": "string" } }
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Pesan error yang aman ditampilkan ke client."
+          }
+        }
       }
     }
   },
