@@ -33,7 +33,16 @@ function normalizeAuth(value) {
 export async function loadAuth() {
   try {
     const stored = await chrome.storage.local.get(AUTH_KEY);
-    return normalizeAuth(stored[AUTH_KEY]);
+    const auth = normalizeAuth(stored[AUTH_KEY]);
+
+    if (!auth) return null;
+
+    if (Date.parse(auth.expiresAt) <= Date.now()) {
+      await chrome.storage.local.remove(AUTH_KEY);
+      return null;
+    }
+
+    return auth;
   } catch {
     return null;
   }

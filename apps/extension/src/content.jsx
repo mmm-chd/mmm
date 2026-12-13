@@ -33,7 +33,7 @@ function nextMode(current) {
 function Overlay() {
   const [state, setState] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const [auth, setAuth] = useState(null);
+  const [auth, setAuth] = useState(undefined);
   const stateRef = useRef(null);
 
   useEffect(() => {
@@ -76,21 +76,32 @@ function Overlay() {
   }, []);
 
   useEffect(() => {
-    if (!running && !sheetOpen) return;
+    if (!auth || (!running && !sheetOpen)) return;
 
     setNow(Date.now());
 
     const tick = setInterval(() => setNow(Date.now()), 1000);
 
     return () => clearInterval(tick);
-  }, [running, sheetOpen]);
+  }, [auth, running, sheetOpen]);
 
   useEffect(() => {
     function handleMessage(message) {
       if (message.type === "TOGGLE_TERRARIUM") {
-        loadState().then((current) =>
-          setView({ mode: nextMode(current.view.mode) })
-        );
+        loadAuth().then((auth) => {
+          if (!auth) return;
+
+          loadState().then((current) =>
+            setView({ mode: nextMode(current.view.mode) })
+          );
+        });
+        return;
+      }
+
+      if (message.type === "OPEN_TERRARIUM") {
+        loadAuth().then((auth) => {
+          if (auth) setView({ mode: "sheet" });
+        });
         return;
       }
 
@@ -132,7 +143,7 @@ function Overlay() {
     return result;
   }
 
-  if (!state) return null;
+  if (!state || !auth) return null;
 
   return (
     <App

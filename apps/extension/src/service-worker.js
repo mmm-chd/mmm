@@ -28,6 +28,7 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const FETCH_CONFIG = "TERRARIUM_FETCH_CONFIG";
 const COMMAND = "TERRARIUM_COMMAND";
 const SYNC = "TERRARIUM_SYNC";
+const OPEN = "TERRARIUM_OPEN";
 const SNAPSHOT = "TERRARIUM_SNAPSHOT";
 const STATE_KEY = "terrarium";
 const ALARM_WARNING = "terrarium:workday-warning";
@@ -59,6 +60,27 @@ async function loadAuth() {
   }
 
   return auth;
+}
+
+async function updateActionPopup(auth) {
+  const current = auth === undefined ? await loadAuth() : auth;
+
+  await chrome.action.setPopup({ popup: current ? "" : "popup.html" });
+}
+
+async function openTerrarium() {
+  const [tab] = await chrome.tabs.query({
+    active: true,
+    currentWindow: true
+  });
+
+  if (typeof tab?.id !== "number") return;
+
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: "OPEN_TERRARIUM" });
+  } catch {
+    // Restricted pages do not host the content script.
+  }
 }
 
 async function broadcast(message) {
@@ -426,6 +448,7 @@ async function startSync() {
 
   if (generation !== syncGeneration) return;
 
+  await updateActionPopup(auth);
   lastSnapshot = null;
 
   if (!auth) {
@@ -719,6 +742,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     handleCommand(message.command)
       .then(sendResponse)
       .catch((error) => sendResponse({ ok: false, error: error.message }));
+
+    return true;
+  }
+
+  if (message?.type === OPEN) {
+    openTerrarium()
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
 
     return true;
   }

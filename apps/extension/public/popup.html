@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terrarium</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="brand">
+        <img src="icon-128.png" alt="" width="32" height="32" />
+        <div>
+          <strong>Terrarium</strong>
+          <p id="account" class="account"></p>
+        </div>
+      </header>
+
+      <form id="login-form" class="form">
+        <label>
+          Email
+          <input id="email" type="email" autocomplete="email" required />
+        </label>
+
+        <label>
+          Password
+          <input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
+        </label>
+
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+
+        <button id="login-button" type="submit">Sign in</button>
+      </form>
+
+      <button id="open-button" type="button" hidden>Open Terrarium</button>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
