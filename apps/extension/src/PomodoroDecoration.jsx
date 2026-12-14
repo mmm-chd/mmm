@@ -118,7 +118,7 @@ function createRing() {
   };
 }
 
-export default function PomodoroDecoration({ active = true }) {
+export default function PomodoroDecoration({ active = true, onReady }) {
   const hostRef = useRef(null);
 
   useEffect(() => {
@@ -139,6 +139,12 @@ export default function PomodoroDecoration({ active = true }) {
     let reduceMotion = motionQuery.matches;
     let compact = false;
 
+    onReady?.(false);
+
+    function renderOnce() {
+      if (app && ring && !destroyed) app.renderer.render(app.stage);
+    }
+
     function handleMotion(event) {
       reduceMotion = event.matches;
 
@@ -156,6 +162,7 @@ export default function PomodoroDecoration({ active = true }) {
       if (app?.ticker) {
         if (reduceMotion || document.visibilityState === "hidden") {
           app.ticker.stop();
+          renderOnce();
         } else {
           app.ticker.start();
         }
@@ -164,6 +171,19 @@ export default function PomodoroDecoration({ active = true }) {
 
     function layout() {
       if (!app || destroyed) return;
+
+      const targetWidth = host.clientWidth;
+      const targetHeight = host.clientHeight;
+
+      // Pixi only tracks window resizes, so follow the host box ourselves.
+      if (
+        targetWidth > 0 &&
+        targetHeight > 0 &&
+        (app.screen.width !== targetWidth ||
+          app.screen.height !== targetHeight)
+      ) {
+        app.renderer.resize(targetWidth, targetHeight);
+      }
 
       const width = app.screen.width;
       const height = app.screen.height;
@@ -187,6 +207,9 @@ export default function PomodoroDecoration({ active = true }) {
 
         if (reduceMotion) leaf.graphic.rotation = leaf.baseAngle;
       });
+
+      // The ticker may be stopped (reduced motion), so paint the new layout.
+      renderOnce();
     }
 
     function tick(ticker) {
@@ -268,11 +291,16 @@ export default function PomodoroDecoration({ active = true }) {
 
       if (document.visibilityState === "hidden" || reduceMotion) {
         app.ticker.stop();
+        renderOnce();
       }
+
+      onReady?.(true);
     }
 
     setup().catch((error) => {
-      console.debug("Terrarium: decoration unavailable", error);
+      // Keep the CSS fallback visible when WebGL is unavailable.
+      console.warn("Terrarium: decoration unavailable", error);
+      onReady?.(false);
 
       if (app && !ready) {
         try {
@@ -290,6 +318,7 @@ export default function PomodoroDecoration({ active = true }) {
       observer?.disconnect();
       motionQuery.removeEventListener("change", handleMotion);
       document.removeEventListener("visibilitychange", handleVisibility);
+      onReady?.(false);
 
       if (app && ready) {
         app.canvas.removeEventListener("webglcontextlost", handleContextLost);

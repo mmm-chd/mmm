@@ -272,6 +272,7 @@ function TodoSlide({ todo, corner, actions }) {
 
 function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline }) {
   const { work, pomodoro, config } = state;
+  const [decorationReady, setDecorationReady] = useState(false);
   const remaining = pomodoro.phase
     ? remainingMs(pomodoro, now)
     : work.state === "working"
@@ -296,10 +297,14 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
     >
       <div
         ref={circleRef}
-        className="pointer-events-auto touch-pan-y relative isolate flex aspect-square items-center justify-center"
+        className={`pointer-events-auto touch-pan-y relative isolate flex aspect-square items-center justify-center ${
+          decorationReady
+            ? ""
+            : "rounded-full border border-[#e6e8db] bg-[#f5f5ed] shadow-sm"
+        }`}
         style={{ width: "min(100%, 100cqh)" }}
       >
-        <PomodoroDecoration active={active} />
+        <PomodoroDecoration active={active} onReady={setDecorationReady} />
         <div
           className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden rounded-full text-center"
           style={{ padding: "7cqmin" }}
