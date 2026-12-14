@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Application, Container, Graphics } from "pixi.js";
 
+import { createGlassFogLayer } from "./layers/GlassFogLayer";
 import { createTreeLayer } from "./layers/TreeLayer";
 import { createHouseLayer } from "./layers/HouseLayer";
 import { createGrassLayer } from "./layers/GrassLayer";
@@ -73,7 +74,11 @@ function createScene(
   foundationStep,
   foliageStep,
   grassStep,
-  fireflyStep
+  fireflyStep,
+  treeStep,
+  bambooStep,
+  logStep,
+
 ) {
   const scene = new Container();
 
@@ -85,12 +90,18 @@ function createScene(
   const areaWidth = right - left;
   const areaHeight = surfaceY - top;
 
+  const glassFog = createGlassFogLayer(config);
+
   // Foundation
   const foundation = createFoundationLayer(
     foundationStep,
     config
   );
-  const log = createLogLayer(config);
+  const log = createLogLayer(config, {
+    offsetX: 400,
+    offsetY: -5,
+    tilt: -15,
+  });
   const bamboo = createBambooLayer(config, [
     // Rumpun kiri
     { offsetX: -345, offsetY: -20, scale: 0.90 },
@@ -102,24 +113,46 @@ function createScene(
     { offsetX: 0, offsetY: -35, scale: 0.65 },
     { offsetX: 125, offsetY: -35, scale: 0.75 },
   ]);
+  bamboo.setPhase(bambooStep);
+
   // House
   const house = createHouseLayer(config);
   const trees = createTreeLayer(config, [
+    // Forest belakang
     {
-      offsetX: -342,
-      offsetY: 0,
+      offsetX: -350,
+      offsetY: 5,
+      scale: 0.85,
+      // tint: 0xb3c18b,
+      alpha: 0.9,
+    },
+
+    // Forest tengah
+    // {
+    //   offsetX: -150,
+    //   offsetY: 0,
+    //   scale: 1,
+    // },
+
+    // Forest depan
+    {
+      offsetX: 80,
+      offsetY: 5,
       scale: 1,
     },
-    {
-      offsetX: 120,
-      offsetY: -15,
-      scale: 0.8,
-    },
   ]);
-  const lantern = createLanternLayer(config);
+  trees.setPhase(treeStep);
+  const lantern = createLanternLayer(config, {
+    offsetX: -450,
+    offsetY: -25,
+    tilt: -7,
+  });
   // Foliage
   const foliage = createFoliageLayer(plants, config);
-  const leaves = createLeafLayer(config);
+  const leaf = createLeafLayer(config, {
+    offsetX: 1700,
+    offsetY: -10,
+  });
   // Mask foliage
   const foliageMask = new Graphics();
 
@@ -164,6 +197,7 @@ function createScene(
     seed: config.seed + 40,
     offsetX: 400,
     offsetY: 250,
+    autoBloom: false,
   });
 
   // Posisi kedua layer rumput harus sama.
@@ -207,9 +241,10 @@ function createScene(
   scene.addChild(lantern);
   scene.addChild(grass.grassFront);
   scene.addChild(flowers.container);
-  scene.addChild(leaves);
+  scene.addChild(leaf);
   scene.addChild(particles.container);
   scene.addChild(fireflies.container);
+  scene.addChild(glassFog);
   scene.addChild(jar);
 
   return {
@@ -221,7 +256,15 @@ function createScene(
       grass,
       particles,
       fireflies,
-      flowers
+      flowers,
+      trees,
+      bamboo,
+      lantern,
+      log,
+      house,
+      leaf,
+      flowers,
+      glassFog
     },
   };
 }
@@ -230,10 +273,18 @@ function createScene(
 export function TerrariumScene({
   plants = [],
   foundationStep = 0,
-  foliageStep =0,
+  foliageStep = 0,
   grassStep = 0,
   fireflyStep = 0,
+  treeStep = 0,
+  bambooStep= 0,
+  lanternStep= 0,
   jarShape = "wide",
+  logStep=0,
+  houseStep=0,
+  leafStep=0,
+  flowerStep=0,
+  glassStep=0,
   jarSeed = 20261208,
 }) {
   const hostRef = useRef(null);
@@ -254,6 +305,8 @@ export function TerrariumScene({
     foliageStep,
     grassStep,
     fireflyStep,
+    treeStep,
+    bambooStep,
     jarShape,
     jarSeed,
   };
@@ -279,6 +332,8 @@ export function TerrariumScene({
           foliageStep,
           grassStep,
           fireflyStep,
+          treeStep,
+          bambooStep,
           jarShape,
           jarSeed,
         } = propsRef.current;
@@ -294,7 +349,9 @@ export function TerrariumScene({
           foundationStep,
           foliageStep,
           grassStep,
-          fireflyStep
+          fireflyStep,
+          treeStep,
+          bambooStep
         );
 
         animationRef.current = built.animatedLayers;
@@ -531,6 +588,76 @@ export function TerrariumScene({
       config
     );
   }, [plants, jarShape, jarSeed]);
+
+  // Update tree secara independen
+  useEffect(() => {
+    const layers = animationRef.current;
+    if (!layers?.trees) return;
+    layers.trees.setPhase(treeStep);
+  }, [treeStep]);
+
+  useEffect(() => {
+    const layers = animationRef.current;
+    if (!layers?.bamboo) return;
+    layers.bamboo.setPhase(bambooStep);
+  }, [bambooStep]);
+
+  useEffect(() => {
+    const lantern = animationRef.current?.lantern;
+    const ticker = appRef.current?.ticker;
+
+    if (!lantern) return;
+
+    lantern.setPhase(lanternStep, ticker);
+  }, [lanternStep]);
+
+  useEffect(() => {
+    const log = animationRef.current?.log;
+    const ticker = appRef.current?.ticker;
+
+    if (!log) return;
+
+    log.setPhase(logStep, ticker);
+  }, [logStep]);
+
+  useEffect(() => {
+    const house = animationRef.current?.house;
+    const ticker = appRef.current?.ticker;
+
+    if (!house) return;
+
+    house.setPhase(houseStep, ticker);
+  }, [houseStep]);
+
+  useEffect(() => {
+    const layers = animationRef.current;
+
+    if (!layers?.leaf) return;
+
+    layers.leaf.setPhase(
+      leafStep,
+      appRef.current?.ticker
+    );
+  }, [leafStep]);
+
+  useEffect(() => {
+    const layers = animationRef.current;
+
+    if (!layers?.flowers) return;
+
+    layers.flowers.setPhase(flowerStep);
+  }, [flowerStep]);
+
+  useEffect(() => {
+    const layers = animationRef.current;
+
+    if (!layers?.glassFog) return;
+
+    layers.glassFog.setPhase(
+      glassStep,
+      appRef.current?.ticker
+    );
+  }, [glassStep]);
 
   return (
     <div

@@ -25,11 +25,20 @@ function createRandom(seed) {
 
 // (0,0) = tengah bawah, y positif ke atas.
 function drawLeaves() {
-  const cells = new Map();
+  const groundCells = new Map();
+  const stemCells = new Map();
+  const leafCells = new Map();
+
   const random = createRandom(8642);
 
   const set = (x, y, color) =>
-    cells.set(`${Math.round(x)},${Math.round(y)}`, color);
+    groundCells.set(`${Math.round(x)},${Math.round(y)}`, color);
+
+  const setStem = (x, y, color) =>
+    stemCells.set(`${Math.round(x)},${Math.round(y)}`, color);
+
+  const setLeaf = (x, y, color) =>
+    leafCells.set(`${Math.round(x)},${Math.round(y)}`, color);
 
   // Daun bentuk hati bergaris. angle = arah ujung daun (derajat).
   const leaf = (cx, cy, length, width, angle, colors = LEAF) => {
@@ -56,7 +65,7 @@ function drawLeaves() {
         if (side < 0.7 && u < 0.8) color = stripe; // tulang tengah
         if (side > half - 1 || Math.abs(u) > 0.94) color = edge;
 
-        set(cx + x, cy + y, color);
+        setLeaf(cx + x, cy + y, color);
       }
     }
   };
@@ -67,8 +76,8 @@ function drawLeaves() {
       const t = i / steps;
       const x = x1 + (x2 - x1) * t * t; // sedikit melengkung
       const y = y1 + (y2 - y1) * t;
-      set(x, y, C.stem);
-      set(x + 1, y, C.stemLight);
+      setStem(x, y, C.stem);
+      setStem(x + 1, y, C.stemLight);
     }
   };
 
@@ -121,35 +130,201 @@ function drawLeaves() {
     }
   }
 
-  const graphic = new Graphics();
-  for (const [key, color] of cells) {
-    const [x, y] = key.split(",").map(Number);
-    graphic.rect(x * P, -(y + 1) * P, P, P).fill(color);
+    const createGraphic = (cells) => {
+      const graphic = new Graphics();
+
+      for (const [key, color] of cells) {
+        const [x, y] = key.split(",").map(Number);
+
+        graphic
+          .rect(x * P, -(y + 1) * P, P, P)
+          .fill(color);
+      }
+
+      return graphic;
+    };
+
+    const plant = new Container();
+
+    const ground = createGraphic(groundCells);
+    const stems = createGraphic(stemCells);
+    const foliage = createGraphic(leafCells);
+
+    const stemContainer = new Container();
+    stemContainer.addChild(stems);
+
+    const foliageContainer = new Container();
+    foliageContainer.addChild(foliage);
+
+    plant.addChild(ground);
+    plant.addChild(stemContainer);
+    plant.addChild(foliageContainer);
+
+    return {
+      container: plant,
+      ground,
+      stems: stemContainer,
+      foliage: foliageContainer,
+    };
   }
-  return graphic;
+
+
+// offsetX: geser ke kiri (-) atau kanan (+) dari tengah jar.
+function stopLeafAnimation(layer) {
+  if (layer._animation && layer._ticker) {
+    layer._ticker.remove(layer._animation);
+  }
+
+  layer._animation = null;
+  layer._ticker = null;
+}
+
+function playLeafGrowth(layer, ticker) {
+  if (!ticker) return;
+
+  stopLeafAnimation(layer);
+
+  const { stems, foliage } = layer._plant;
+
+  layer.visible = true;
+
+  // Reset kondisi awal.
+  stems.scale.y = 0;
+  stems.alpha = 1;
+
+  foliage.scale.set(0.15);
+  foliage.alpha = 0;
+  foliage.rotation = 0;
+
+  const STEM_DURATION = 950;
+  const LEAF_DURATION = 850;
+  const SWAY_DURATION = 2600;
+
+  const TOTAL_DURATION =
+    STEM_DURATION + LEAF_DURATION + SWAY_DURATION;
+
+  let elapsed = 0;
+
+  const animate = (ticker) => {
+    elapsed += ticker.elapsedMS;
+
+    // 1. Tangkai tumbuh dari bawah.
+    const stemProgress = Math.min(
+      elapsed / STEM_DURATION,
+      1
+    );
+
+    const stemEase =
+      1 - Math.pow(1 - stemProgress, 3);
+
+    stems.scale.y = stemEase;
+
+    // 2. Daun mulai membuka setelah tangkai terbentuk.
+    const leafElapsed = elapsed - STEM_DURATION;
+
+    const leafProgress = Math.max(
+      0,
+      Math.min(leafElapsed / LEAF_DURATION, 1)
+    );
+
+    const leafEase =
+      1 - Math.pow(1 - leafProgress, 3);
+
+    foliage.alpha = leafEase;
+
+    const leafScale = 0.15 + 0.85 * leafEase;
+    foliage.scale.set(leafScale);
+
+    // 3. Daun bergerak pelan sebelum kembali diam.
+    const swayElapsed = leafElapsed - LEAF_DURATION;
+
+    if (swayElapsed > 0 && swayElapsed < SWAY_DURATION) {
+      const progress = swayElapsed / SWAY_DURATION;
+
+      // Gerakan semakin kecil menjelang idle.
+      const amplitude = 0.055 * (1 - progress);
+
+      foliage.rotation =
+        Math.sin(swayElapsed / 240) * amplitude;
+    }
+
+    // 4. Selesai: tanaman menetap.
+    if (elapsed >= TOTAL_DURATION) {
+      foliage.rotation = 0;
+      foliage.scale.set(1);
+      foliage.alpha = 1;
+      stems.scale.y = 1;
+
+      stopLeafAnimation(layer);
+    }
+  };
+
+  layer._ticker = ticker;
+  layer._animation = animate;
+
+  ticker.add(animate);
 }
 
 // offsetX: geser ke kiri (-) atau kanan (+) dari tengah jar.
 export function createLeafLayer(config, options = {}) {
   const layer = new Container();
+
   updateLeafLayer(layer, config, options);
+
   return layer;
 }
+
 export function updateLeafLayer(
   layer,
   config,
   { offsetX = 1700, offsetY = -10 } = {}
 ) {
+  stopLeafAnimation(layer);
+
   layer.removeChildren().forEach((child) => child.destroy());
 
   if (!config) return;
 
   const { left, soilY } = config.interior;
-  const leaves = drawLeaves();
 
-  leaves.position.set(DESIGN_WIDTH / 2 + offsetX, 0);
+  const plant = drawLeaves();
 
-  layer.addChild(leaves);
+  plant.container.position.set(
+    DESIGN_WIDTH / 2 + offsetX,
+    0
+  );
+
+  layer.addChild(plant.container);
+
   layer.scale.set(0.30);
   layer.position.set(left, soilY + offsetY);
+
+  layer._plant = plant;
+  layer._leafPhase = 0;
+
+  layer.setPhase = (phase, ticker) => {
+    const nextPhase = Math.max(0, Math.min(1, phase));
+
+    // Jangan mengulang animasi ketika phase tidak berubah.
+    if (nextPhase === layer._leafPhase) return;
+
+    layer._leafPhase = nextPhase;
+
+    if (nextPhase === 0) {
+      stopLeafAnimation(layer);
+
+      layer.visible = false;
+
+      plant.stems.scale.y = 0;
+      plant.foliage.scale.set(0.15);
+      plant.foliage.alpha = 0;
+      plant.foliage.rotation = 0;
+
+      return;
+    }
+
+    playLeafGrowth(layer, ticker);
+  };
+
+  layer.visible = false;
 }

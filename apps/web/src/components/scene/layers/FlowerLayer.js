@@ -134,12 +134,13 @@ export function createFlowerLayer({
   seed = 24680,
   bandHeight = 22, // seberapa tinggi area sebaran di atas permukaan rumput
   bloomDuration = 1.3, // detik per bunga
-  autoBloom = true,
+  autoBloom = false,
   offsetX = 0,
   offsetY = 0
 } = {}) {
   const container = new Container();
   container.position.set(offsetX, offsetY);
+  container.scale.set(0.5);
   const random = createRandom(seed);
   const flowers = [];
 
@@ -165,7 +166,6 @@ export function createFlowerLayer({
 
   for (const spot of placed) {
     const flower = new Container();
-    container.scale.set(0.5);
     const stemHeight = 5 + Math.floor(random() * 6);
     const petal = choosePetal(random);
 
@@ -197,7 +197,6 @@ export function createFlowerLayer({
 
   let startTime = null;
   let wantBloom = false;
-  let autoStarted = false;
 
   function applyProgress(item, progress) {
     item.progress = progress;
@@ -221,23 +220,26 @@ export function createFlowerLayer({
   // Mulai animasi mekar.
   function bloom() {
     wantBloom = true;
-    startTime = null; // diisi pada update berikutnya
+    startTime = null;
+
+    flowers.forEach((item) => {
+      applyProgress(item, 0);
+      item.flower.skew.x = 0;
+    });
   }
 
-  // Sembunyikan semua bunga (siap mekar lagi).
   function hide() {
-    autoStarted = true; // jangan mekar lagi otomatis
     wantBloom = false;
     startTime = null;
-    flowers.forEach((item) => applyProgress(item, 0));
+
+    flowers.forEach((item) => {
+      applyProgress(item, 0);
+      item.flower.skew.x = 0;
+    });
   }
 
   // time dalam detik, sama seperti update milik grass.
   function update(time) {
-    if (autoBloom && !autoStarted) {
-      autoStarted = true;
-      bloom();
-    }
     if (!wantBloom) return;
 
     if (startTime === null) startTime = time;
@@ -259,10 +261,27 @@ export function createFlowerLayer({
     }
   }
 
+  let currentPhase = 0;
+
+  function setPhase(phase) {
+    const nextPhase = Math.max(0, Math.min(1, phase));
+
+    if (nextPhase === currentPhase) return;
+
+    currentPhase = nextPhase;
+
+    if (nextPhase === 1) {
+      bloom();
+    } else {
+      hide();
+    }
+  }
+
   return {
     container,
     bloom,
     hide,
     update,
+    setPhase
   };
 }

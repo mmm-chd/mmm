@@ -51,15 +51,6 @@ function drawHouse() {
     return y % 3 === 2 ? C.tileLight : C.tile;
   };
 
-  // Alas kayu dan rumput.
-  // rect(-10, -9, 86, 4, C.woodDark);
-  // rect(-8, -6, 82, 1, C.wood);
-  // // rect(-9, -5, 84, 5, C.grass);
-  // for (let i = 0; i < 90; i++) {
-  //   set(-9 + Math.floor(random() * 84), -1 - Math.floor(random() * 5), C.grassDark);
-  // }
-
-  // Dinding samping (segitiga) dan dinding depan.
   rect(0, 0, 28, 28, C.wallShade);
   for (let y = 28; y < 49; y++) {
     const half = Math.round(14 * (1 - (y - 27) / 22));
@@ -190,6 +181,172 @@ function drawHouse() {
   return graphic;
 }
 
+
+function createHouseDust() {
+  const dust = new Container();
+  const particles = [];
+
+  for (let i = 0; i < 16; i++) {
+    const graphic = new Graphics();
+    const size = i % 3 === 0 ? 4 : 3;
+
+    graphic
+      .rect(0, 0, size, size)
+      .fill(i % 2 === 0 ? C.wallShade : C.stone);
+
+    graphic.visible = false;
+    dust.addChild(graphic);
+
+    particles.push({
+      graphic,
+      direction: i < 8 ? -1 : 1,
+      speed: 0.65 + (i % 5) * 0.22,
+      rise: 7 + (i % 4) * 4,
+      delay: (i % 8) * 14,
+    });
+  }
+
+  return { dust, particles };
+}
+
+function stopHouseAnimation(layer) {
+  if (layer._ticker && layer._animate) {
+    layer._ticker.remove(layer._animate);
+  }
+
+  layer._ticker = null;
+  layer._animate = null;
+}
+
+function playHouseEntrance(layer, ticker) {
+  stopHouseAnimation(layer);
+
+  const house = layer._house;
+  const particles = layer._dustParticles;
+
+  if (!house) return;
+
+  house.visible = true;
+  house.position.y = -480;
+  house.scale.set(1, 1);
+  house.rotation = 0;
+
+  for (const particle of particles) {
+    particle.graphic.visible = false;
+    particle.graphic.alpha = 0;
+  }
+
+  if (!ticker) {
+    house.position.y = 0;
+    return;
+  }
+
+  let elapsed = 0;
+  let impactStarted = false;
+
+  const DROP_DURATION = 680;
+  const BOUNCE_DURATION = 240;
+  const SETTLE_DURATION = 280;
+
+  const TOTAL_DURATION =
+    DROP_DURATION + BOUNCE_DURATION + SETTLE_DURATION;
+
+  const animate = (delta) => {
+    elapsed += delta.deltaMS;
+
+    if (elapsed < DROP_DURATION) {
+      const t = elapsed / DROP_DURATION;
+      const eased = t * t;
+
+      house.position.y = -480 + eased * 492;
+      house.scale.set(1, 1);
+    } else {
+      if (!impactStarted) {
+        impactStarted = true;
+
+        // Benturan pertama.
+        house.position.y = 12;
+        house.scale.set(1.06, 0.88);
+
+        for (const particle of particles) {
+          particle.graphic.visible = true;
+        }
+      }
+
+      const bounceElapsed = elapsed - DROP_DURATION;
+
+      if (bounceElapsed < BOUNCE_DURATION) {
+        const t = bounceElapsed / BOUNCE_DURATION;
+        const eased = 1 - Math.pow(1 - t, 3);
+
+        house.position.y = 12 - eased * 17;
+        house.scale.x = 1.06 - eased * 0.06;
+        house.scale.y = 0.88 + eased * 0.12;
+
+        // Getaran kecil ketika mendarat.
+        house.rotation = Math.sin(t * Math.PI * 3) * 0.008 * (1 - t);
+      } else {
+        const t = Math.min(
+          1,
+          (bounceElapsed - BOUNCE_DURATION) / SETTLE_DURATION
+        );
+
+        const settle = 1 - t;
+
+        house.position.y = -5 * settle;
+        house.scale.x = 1 + 0.06 * settle;
+        house.scale.y = 1 - 0.12 * settle;
+        house.rotation = 0;
+      }
+    }
+
+    // Debu menyebar dari fondasi rumah.
+    const dustElapsed = Math.max(0, elapsed - DROP_DURATION);
+
+    for (const particle of particles) {
+      const p = particle.graphic;
+      const localTime = Math.max(
+        0,
+        dustElapsed - particle.delay
+      );
+
+      if (!impactStarted || localTime <= 0) {
+        p.visible = false;
+        continue;
+      }
+
+      const t = Math.min(1, localTime / 480);
+
+      p.visible = t < 1;
+      p.alpha = 1 - t;
+
+      p.position.set(
+        particle.direction * particle.speed * localTime,
+        -particle.rise * t + Math.sin(t * Math.PI) * 4
+      );
+    }
+
+    if (elapsed >= TOTAL_DURATION) {
+      house.position.y = 0;
+      house.scale.set(1, 1);
+      house.rotation = 0;
+
+      for (const particle of particles) {
+        particle.graphic.visible = false;
+      }
+
+      stopHouseAnimation(layer);
+    }
+  };
+
+  layer._ticker = ticker;
+  layer._animate = animate;
+
+  ticker.add(animate);
+}
+
+
+
 export function createHouseLayer(config) {
   const layer = new Container();
   updateHouseLayer(layer, config);
@@ -198,18 +355,68 @@ export function createHouseLayer(config) {
 
 // offsetX: geser rumah ke kiri (-) atau kanan (+).
 export function updateHouseLayer(layer, config, offsetX = 220) {
-  layer.removeChildren().forEach((child) => child.destroy());
+  stopHouseAnimation(layer);
+
+  layer.removeChildren().forEach((child) => {
+    child.destroy({ children: true });
+  });
+
+  layer._house = null;
+  layer._dustParticles = null;
 
   if (!config) return;
 
   const { left, right, soilY } = config.interior;
   const scale = (right - left) / DESIGN_WIDTH;
-  const house = drawHouse();
 
-  // Tengah rumah di tengah jar, alas kayu menapak di tanah.
-  house.position.set(DESIGN_WIDTH / 2 - 33 * P + offsetX, -9 * P);
+  const houseGraphic = drawHouse();
+  const house = new Container();
 
+  // Posisi rumah tetap sama seperti desain sebelumnya.
+  houseGraphic.position.set(
+    DESIGN_WIDTH / 2 - 33 * P + offsetX,
+    -9 * P
+  );
+
+  house.addChild(houseGraphic);
+
+  const { dust, particles } = createHouseDust();
+
+  // Posisi debu di sekitar fondasi.
+  dust.position.set(
+    DESIGN_WIDTH / 2 - 33 * P + offsetX,
+    -9 * P
+  );
+
+  // Debu berada di belakang rumah.
+  layer.addChild(dust);
   layer.addChild(house);
+
   layer.scale.set(scale);
   layer.position.set(left, soilY);
+
+  layer._house = house;
+  layer._dustParticles = particles;
+
+  layer.setPhase = (phase, ticker) => {
+    const current = Math.max(0, Math.min(1, phase));
+
+    if (current === 0) {
+      stopHouseAnimation(layer);
+
+      house.visible = false;
+      dust.visible = false;
+
+      return;
+    }
+
+    house.visible = true;
+    dust.visible = true;
+
+    playHouseEntrance(layer, ticker);
+  };
+
+  // Default: rumah belum muncul.
+  layer.setPhase(0);
 }
+
