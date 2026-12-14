@@ -85,24 +85,36 @@ function createRing() {
   );
   catContainer.rotation = catLayout.rotation;
 
-  const catBody = createPattern(catLayout.bodyCells, {
+  const catPalette = {
     1: 0x1f2420,
     h: 0x3a4238,
     e: 0x9cc44a,
     n: 0xd8a7a0
-  });
+  };
+  const catBody = createPattern(catLayout.bodyCells, catPalette);
+  const catHead = createPattern(catLayout.headCells, catPalette);
   const catTail = createPattern(catLayout.tailCells, { 1: 0x1f2420 });
 
   catTail.pivot.set(-5, 0);
   catTail.position.set(-5, 0);
-  catContainer.addChild(catTail, catBody);
+
+  // The head pivots at the neck so it can nod without moving the body.
+  const catHeadContainer = new Container();
+  catHeadContainer.addChild(catHead);
+
+  catContainer.addChild(catTail, catBody, catHeadContainer);
   ring.addChild(catContainer);
 
   return {
     ring,
     leaves,
     flowerGroup,
-    cat: { container: catContainer, body: catBody, tail: catTail }
+    cat: {
+      container: catContainer,
+      head: catHeadContainer,
+      body: catBody,
+      tail: catTail
+    }
   };
 }
 
@@ -136,6 +148,7 @@ export default function PomodoroDecoration({ active = true }) {
         for (const leaf of leaves) leaf.graphic.rotation = leaf.baseAngle;
 
         if (cat?.tail) cat.tail.rotation = 0;
+        if (cat?.head) cat.head.rotation = 0;
         if (cat?.body) cat.body.y = 0;
       }
 
@@ -190,6 +203,7 @@ export default function PomodoroDecoration({ active = true }) {
       });
 
       if (cat?.tail && !compact) cat.tail.rotation = Math.sin(time * 1.4) * 0.12;
+      if (cat?.head) cat.head.rotation = Math.sin(time * 0.9 + 1) * 0.03;
       if (cat?.body) cat.body.y = Math.sin(time * 1.1) * 0.15;
     }
 

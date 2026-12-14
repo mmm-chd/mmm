@@ -36,7 +36,11 @@ test("decoration stays outside the content area and inside the circle", () => {
     }
   }
 
-  for (const cell of [...layout.cat.bodyCells, ...layout.cat.tailCells]) {
+  for (const cell of [
+    ...layout.cat.headCells,
+    ...layout.cat.bodyCells,
+    ...layout.cat.tailCells
+  ]) {
     const point = catPoint(cell, layout.cat);
 
     assert.ok(

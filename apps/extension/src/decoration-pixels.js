@@ -12,10 +12,12 @@ export const FLOWER = [
   "11111",
   ".1.1."
 ];
-export const CAT_BODY = [
+export const CAT_HEAD = [
   ".........#.#.",
   "........###..",
-  ".....#####e#.",
+  ".....#####e#."
+];
+export const CAT_BODY = [
   "..##########n",
   ".############",
   "..#..#..#...."
@@ -103,7 +105,8 @@ export function ringLayout() {
       angle: catAngle,
       radius: 46.5,
       rotation: catAngle + Math.PI / 2,
-      bodyCells: patternCells(CAT_BODY, -3),
+      headCells: patternCells(CAT_HEAD, -3),
+      bodyCells: patternCells(CAT_BODY, 0),
       tailCells: patternCells(CAT_TAIL, -2, -6)
     }
   };
