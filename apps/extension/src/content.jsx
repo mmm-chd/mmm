@@ -27,27 +27,56 @@ import cssText from "./styles.css?inline";
 const HOST_ID = "terrarium-extension-root";
 
 function nextMode(current) {
-  return current === "sheet" ? "arrow" : "sheet";
+  return current === "expanded" ? "minimized" : "expanded";
 }
 
 function Overlay() {
   const [state, setState] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const [auth, setAuth] = useState(null);
+  const [auth, setAuth] = useState(undefined);
+  const [notice, setNotice] = useState(null);
   const stateRef = useRef(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
+  useEffect(() => {
+    if (!notice) return;
+
+    const timer = setTimeout(
+      () => setNotice(null),
+      notice.persistent ? 60_000 : 4000
+    );
+
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const running = state?.work.state === WORK_STATE.WORKING;
-  const sheetOpen = state?.view.mode === "sheet";
+  const widgetOpen = state?.view.mode === "expanded";
+
+  function refreshConfig() {
+    syncConfig().then((result) => {
+      if (result === "invalid") {
+        setNotice({
+          message: "Invalid configuration from the server.",
+          error: true
+        });
+      } else if (result === "unavailable") {
+        setNotice({
+          message: "Sync unavailable. Using the last configuration.",
+          persistent: true,
+          error: true
+        });
+      }
+    });
+  }
 
   useEffect(() => {
     const stopState = onStateChange(setState);
     const stopAuth = onAuthChange((next) => {
       setAuth(next);
-      syncConfig();
+      refreshConfig();
     });
 
     function handleVisible() {
@@ -56,7 +85,7 @@ function Overlay() {
       setNow(Date.now());
       syncPomodoro();
       // visibility is the fallback when the service worker is asleep
-      syncConfig();
+      refreshConfig();
     }
 
     document.addEventListener("visibilitychange", handleVisible);
@@ -65,7 +94,7 @@ function Overlay() {
     loadState().then((current) => {
       setState((previous) => previous ?? current);
       syncPomodoro();
-      syncConfig();
+      refreshConfig();
     });
 
     return () => {
@@ -76,27 +105,50 @@ function Overlay() {
   }, []);
 
   useEffect(() => {
-    if (!running && !sheetOpen) return;
+    if (!auth || (!running && !widgetOpen)) return;
 
     setNow(Date.now());
 
     const tick = setInterval(() => setNow(Date.now()), 1000);
 
     return () => clearInterval(tick);
-  }, [running, sheetOpen]);
+  }, [auth, running, widgetOpen]);
 
   useEffect(() => {
     function handleMessage(message) {
       if (message.type === "TOGGLE_TERRARIUM") {
-        loadState().then((current) =>
-          setView({ mode: nextMode(current.view.mode) })
-        );
+        loadAuth().then((auth) => {
+          if (!auth) return;
+
+          loadState().then((current) =>
+            setView({ mode: nextMode(current.view.mode) })
+          );
+        });
+        return;
+      }
+
+      if (message.type === "OPEN_TERRARIUM") {
+        loadAuth().then((auth) => {
+          if (auth) setView({ mode: "expanded" });
+        });
         return;
       }
 
       if (message.type === "TERRARIUM_SNAPSHOT") {
         if (message.auth === false) setAuth(null);
-        if (message.snapshot) setNow(Date.now());
+
+        if (message.error?.retryable) {
+          setNotice({
+            message: "Sync unavailable. Timer continues locally.",
+            persistent: true,
+            error: true
+          });
+        }
+
+        if (message.snapshot) {
+          setNotice(null);
+          setNow(Date.now());
+        }
       }
     }
 
@@ -126,22 +178,57 @@ function Overlay() {
 
     const result = await sendTerrariumCommand(type);
 
-    if (result?.offline) return local();
+    if (result?.offline) {
+      setNotice({
+        message: "Offline. Using the local timer.",
+        persistent: true
+      });
+      return local();
+    }
 
+    if (result?.queued) {
+      setNotice({
+        message: "Sync unavailable. Action queued.",
+        persistent: true,
+        error: true
+      });
+      return local();
+    }
+
+    if (result?.conflict) {
+      setNotice({ message: "Updated from another source." });
+      return result;
+    }
+
+    if (result?.auth === false) {
+      setNotice({ message: "Session expired. Sign in again.", error: true });
+      return result;
+    }
+
+    if (result?.ok === false) {
+      setNotice({
+        message: result.error || "Unable to apply the action.",
+        error: true
+      });
+      return result;
+    }
+
+    setNotice(null);
     setNow(Date.now());
     return result;
   }
 
-  if (!state) return null;
+  if (!state || !auth) return null;
 
   return (
     <App
       state={state}
       now={now}
+      notice={notice}
       actions={{
         commitHeight: (height) => setView({ height }),
-        expand: () => setView({ mode: "sheet" }),
-        collapse: () => setView({ mode: "arrow" }),
+        expand: () => setView({ mode: "expanded" }),
+        minimize: () => setView({ mode: "minimized" }),
         start: () => runCommand("start", startSession),
         end: () => runCommand("end", endSession),
         addTask,

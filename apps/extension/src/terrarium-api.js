@@ -13,10 +13,15 @@ export async function fetchRemoteConfig() {
     return {
       auth: Boolean(result.auth),
       config: result.config ?? null,
-      status: result.status
+      status: result.status,
+      error: result.error ?? null
     };
   } catch {
-    return { auth: true, config: null };
+    return {
+      auth: true,
+      config: null,
+      error: { code: "offline", message: "Cannot reach the server." }
+    };
   }
 }
 

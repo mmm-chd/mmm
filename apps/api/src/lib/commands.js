@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import {
   RUNTIME_PHASE,
   RUNTIME_STATE,
-  workdayEndAt
+  workdayEndAt,
+  workdayStartAt
 } from "@techcom/shared";
 
 export const COMMAND_TYPES = ["start", "end", "addSets", "extendWorkday"];
@@ -67,6 +68,12 @@ export function applyCommand({ config, runtime, command, now }) {
   if (command.type === "start") {
     if (runtime.state === RUNTIME_STATE.WORKING) {
       return { conflict: "Session already running." };
+    }
+
+    const startAt = workdayStartAt(now, config.startTime, config.timezone);
+
+    if (startAt !== null && now < startAt) {
+      return { conflict: "Workday has not started." };
     }
 
     const workdayEndsAt = resolveWorkdayEnd(runtime, config, now);

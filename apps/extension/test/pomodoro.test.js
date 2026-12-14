@@ -4,6 +4,7 @@ import {
   clampPhaseEnd,
   completionKey,
   extendEndTime,
+  isBeforeWorkday,
   isCycleDone,
   isValidConfig,
   isWorkdayOver,
@@ -136,6 +137,13 @@ test("isWorkdayOver re-enables Start on the next local date", () => {
     isWorkdayOver(new Date(2026, 0, 6, 8, 0).getTime(), "17:00"),
     false
   );
+});
+
+test("isBeforeWorkday blocks Start before the local start time", () => {
+  assert.equal(isBeforeWorkday(at(8, 59), "09:00"), true);
+  assert.equal(isBeforeWorkday(at(9, 0), "09:00"), false);
+  assert.equal(isBeforeWorkday(at(12, 0), "09:00"), false);
+  assert.equal(isBeforeWorkday(at(8, 0), "nope"), false);
 });
 
 test("remainingMs never goes negative", () => {

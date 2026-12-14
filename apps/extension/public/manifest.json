@@ -30,7 +30,8 @@
     }
   ],
   "action": {
-    "default_title": "Toggle Terrarium"
+    "default_title": "Toggle Terrarium",
+    "default_popup": "popup.html"
   },
   "options_ui": {
     "page": "options.html",

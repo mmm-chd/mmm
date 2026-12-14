@@ -100,6 +100,18 @@ test("start creates a focus session and clamps it to the workday", () => {
   assert.deepEqual(IDLE, snapshot);
 });
 
+test("start rejects before the workday begins", () => {
+  assert.equal(
+    applyCommand({
+      config: CONFIG,
+      runtime: IDLE,
+      command: command({}),
+      now: NOW - 1
+    }).conflict,
+    "Workday has not started."
+  );
+});
+
 test("start rejects a running session or an ended workday", () => {
   assert.equal(
     applyCommand({

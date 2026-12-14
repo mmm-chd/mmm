@@ -13,7 +13,32 @@
   box-sizing: border-box;
 }
 
+.terrarium-surface--animated {
+  transition:
+    left 280ms ease-out,
+    width 280ms ease-out,
+    height 280ms ease-out,
+    bottom 280ms ease-out,
+    border-radius 280ms ease-out;
+}
+
+/* The inactive slide stays visible during the 200ms translate, then stops
+   painting so its edge cannot bleed into the active slide. */
+.terrarium-slide {
+  visibility: hidden;
+  transition: visibility 0s linear 200ms;
+}
+
+.terrarium-slide--active {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .terrarium-surface--animated {
+    transition: none;
+  }
+
   *,
   *::before,
   *::after {
