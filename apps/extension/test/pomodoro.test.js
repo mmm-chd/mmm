@@ -174,6 +174,18 @@ test("workday math follows the configured timezone", () => {
   );
 });
 
+test("workdayEnd follows DST in the configured timezone", () => {
+  // 17:00 in New York: UTC-5 in January, UTC-4 in July.
+  assert.equal(
+    workdayEnd(Date.UTC(2026, 0, 6, 12, 0), "17:00", "America/New_York"),
+    Date.UTC(2026, 0, 6, 22, 0)
+  );
+  assert.equal(
+    workdayEnd(Date.UTC(2026, 6, 6, 12, 0), "17:00", "America/New_York"),
+    Date.UTC(2026, 6, 6, 21, 0)
+  );
+});
+
 test("sanitizeConfig keeps a valid timezone and drops a blank one", () => {
   assert.equal(
     sanitizeConfig({ timezone: "Asia/Jakarta" }).timezone,
