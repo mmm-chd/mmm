@@ -58,7 +58,8 @@ function normalizeView(view) {
 
   return {
     mode,
-    height: [40, 60, 100].includes(view?.height) ? view.height : 40
+    height: [40, 60, 100].includes(view?.height) ? view.height : 40,
+    slide: view?.slide === 0 ? 0 : 1
   };
 }
 

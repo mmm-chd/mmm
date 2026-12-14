@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WORK_STATE } from "@techcom/shared";
 import App from "./App";
 import { onWebReady, publishWorkState } from "./bridge";
@@ -34,15 +34,36 @@ function Overlay() {
   const [state, setState] = useState(null);
   const [now, setNow] = useState(() => Date.now());
   const [auth, setAuth] = useState(undefined);
+  const [offline, setOffline] = useState(() => !navigator.onLine);
   const [notice, setNotice] = useState(null);
   const stateRef = useRef(null);
+  const dismissedRef = useRef(new Set());
+
+  // A dismissed notice stays hidden for this page session, even if the same
+  // failure repeats.
+  const showNotice = useCallback((next) => {
+    const key = `${next.title}|${next.detail ?? ""}`;
+
+    if (dismissedRef.current.has(key)) return;
+
+    setNotice({ ...next, key });
+  }, []);
+
+  const dismissNotice = useCallback(() => {
+    setNotice((current) => {
+      if (current?.key) dismissedRef.current.add(current.key);
+
+      return null;
+    });
+  }, []);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
   useEffect(() => {
-    if (!notice) return;
+    // Errors wait for an explicit dismiss; transient info clears itself.
+    if (!notice || notice.error) return undefined;
 
     const timer = setTimeout(
       () => setNotice(null),
@@ -52,20 +73,35 @@ function Overlay() {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    function handleConnection() {
+      setOffline(!navigator.onLine);
+    }
+
+    window.addEventListener("online", handleConnection);
+    window.addEventListener("offline", handleConnection);
+
+    return () => {
+      window.removeEventListener("online", handleConnection);
+      window.removeEventListener("offline", handleConnection);
+    };
+  }, []);
+
   const running = state?.work.state === WORK_STATE.WORKING;
   const widgetOpen = state?.view.mode === "expanded";
 
   function refreshConfig() {
     syncConfig().then((result) => {
       if (result === "invalid") {
-        setNotice({
-          message: "Invalid configuration from the server.",
+        showNotice({
+          title: "Sync needs attention",
+          detail: "The server sent an invalid configuration.",
           error: true
         });
       } else if (result === "unavailable") {
-        setNotice({
-          message: "Sync unavailable. Using the last configuration.",
-          persistent: true,
+        showNotice({
+          title: "No internet connection",
+          detail: "Using the last saved settings.",
           error: true
         });
       }
@@ -138,14 +174,16 @@ function Overlay() {
         if (message.auth === false) setAuth(null);
 
         if (message.error?.retryable) {
-          setNotice({
-            message: "Sync unavailable. Timer continues locally.",
+          setOffline(true);
+          showNotice({
+            title: "No internet connection",
             persistent: true,
             error: true
           });
         }
 
         if (message.snapshot) {
+          setOffline(false);
           setNotice(null);
           setNow(Date.now());
         }
@@ -179,41 +217,49 @@ function Overlay() {
     const result = await sendTerrariumCommand(type);
 
     if (result?.offline) {
-      setNotice({
-        message: "Offline. Using the local timer.",
+      setOffline(true);
+      showNotice({
+        title: "No internet connection",
         persistent: true
       });
       return local();
     }
 
     if (result?.queued) {
-      setNotice({
-        message: "Sync unavailable. Action queued.",
-        persistent: true,
+      setOffline(true);
+      showNotice({
+        title: "No internet connection",
+        detail: "Action queued and sent when you are back online.",
         error: true
       });
       return local();
     }
 
     if (result?.conflict) {
-      setNotice({ message: "Updated from another source." });
+      showNotice({ title: "Updated from another source" });
       return result;
     }
 
     if (result?.auth === false) {
-      setNotice({ message: "Session expired. Sign in again.", error: true });
+      showNotice({
+        title: "Session expired",
+        detail: "Sign in again from the extension popup.",
+        error: true
+      });
       return result;
     }
 
     if (result?.ok === false) {
-      setNotice({
-        message: result.error || "Unable to apply the action.",
+      showNotice({
+        title: "Action failed",
+        detail: result.error || "Unable to complete the action.",
         error: true
       });
       return result;
     }
 
     setNotice(null);
+    setOffline(false);
     setNow(Date.now());
     return result;
   }
@@ -221,22 +267,76 @@ function Overlay() {
   if (!state || !auth) return null;
 
   return (
-    <App
-      state={state}
-      now={now}
-      notice={notice}
-      actions={{
-        commitHeight: (height) => setView({ height }),
-        expand: () => setView({ mode: "expanded" }),
-        minimize: () => setView({ mode: "minimized" }),
-        start: () => runCommand("start", startSession),
-        end: () => runCommand("end", endSession),
-        addTask,
-        updateTask,
-        deleteTask,
-        toggleTask
-      }}
-    />
+    <>
+      <App
+        state={state}
+        now={now}
+        offline={offline}
+        actions={{
+          commitHeight: (height) => setView({ height }),
+          commitSlide: (slide) => setView({ slide }),
+          expand: () => setView({ mode: "expanded" }),
+          minimize: () => setView({ mode: "minimized" }),
+          start: () => runCommand("start", startSession),
+          end: () => runCommand("end", endSession),
+          addTask,
+          updateTask,
+          deleteTask,
+          toggleTask
+        }}
+      />
+      {notice ? <NoticeDialog notice={notice} onDismiss={dismissNotice} /> : null}
+    </>
+  );
+}
+
+function NoticeDialog({ notice, onDismiss }) {
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") onDismiss();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onDismiss]);
+
+  return (
+    <div
+      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-[16px]"
+      onClick={onDismiss}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Terrarium notice"
+        onClick={(event) => event.stopPropagation()}
+        className={`terrarium-dialog w-[min(420px,100%)] rounded-[16px] border bg-[#fdfbf6] p-[16px] text-center shadow-2xl ${
+          notice.error ? "border-[#e7c9c4]" : "border-[#d8dfd2]"
+        }`}
+      >
+        <p
+          className={`text-[13px] font-medium ${
+            notice.error ? "text-[#8f4f47]" : "text-[#526c50]"
+          }`}
+        >
+          {notice.title}
+        </p>
+        {notice.detail ? (
+          <p className="mt-[4px] text-[11px] leading-relaxed text-[#879080]">
+            {notice.detail}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          autoFocus
+          onClick={onDismiss}
+          className="mt-[12px] rounded-[8px] border border-[#e6e8db] bg-[#f5f5ed] px-[12px] py-[4px] text-[11px] font-medium text-[#526c50] transition-opacity duration-[120ms] hover:opacity-80"
+        >
+          Close
+        </button>
+      </div>
+    </div>
   );
 }
 

@@ -37,7 +37,7 @@ function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
         event.preventDefault();
         onSave();
       }}
-      className="rounded-xl border border-[#e6e8db] bg-[#fffef9] p-2"
+      className="rounded-[12px] border border-[#e6e8db] bg-[#fffef9] p-[8px]"
     >
       <input
         autoFocus
@@ -45,20 +45,20 @@ function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full rounded-lg border border-[#e6e8db] bg-[#fffef9] px-2 py-1.5 text-xs outline-none focus:border-[#607c5a]"
+        className="w-full rounded-[8px] border border-[#e6e8db] bg-[#fffef9] px-[8px] py-[6px] text-[12px] outline-none focus:border-[#607c5a]"
       />
-      <div className="mt-2 flex justify-end gap-2">
+      <div className="mt-[8px] flex justify-end gap-[8px]">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg px-2 py-1 text-[10px] text-[#879080]"
+          className="rounded-[8px] px-[8px] py-[4px] text-[10px] text-[#879080]"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={!value.trim()}
-          className="rounded-lg bg-[#607c5a] px-2.5 py-1 text-[10px] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:opacity-40"
+          className="rounded-[8px] bg-[#607c5a] px-[10px] py-[4px] text-[10px] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:opacity-40"
         >
           Save
         </button>
@@ -81,7 +81,7 @@ function CornerHandle({ corner, className = "" }) {
       onPointerUp={(event) => corner.finish(event, true)}
       onPointerCancel={(event) => corner.finish(event, false)}
       onClick={corner.click}
-      className={`absolute z-10 h-8 w-8 cursor-nwse-resize touch-none select-none ${className}`}
+      className={`absolute z-10 h-[32px] w-[32px] cursor-nwse-resize touch-none select-none ${className}`}
     />
   );
 }
@@ -139,17 +139,17 @@ function TodoSlide({ todo, corner, actions }) {
   }
 
   return (
-    <div className="pointer-events-auto touch-pan-y relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#e6e8db] bg-[#fffef9] px-[clamp(16px,1.5vw,24px)] py-4">
+    <div className="pointer-events-auto touch-pan-y relative flex h-full min-h-0 flex-col overflow-hidden rounded-[16px] border border-[#e6e8db] bg-[#fffef9] px-[clamp(16px,1.5vw,24px)] py-[16px]">
       <CornerHandle corner={corner} className="left-0 top-0" />
       <div className="flex shrink-0 items-baseline justify-between">
-        <h2 className="text-sm font-semibold">Today's tasks</h2>
-        <span className="text-xs text-[#879080]">
+        <h2 className="text-[14px] font-semibold">Today's tasks</h2>
+        <span className="text-[12px] text-[#879080]">
           {doneCount} / {todo.length}
         </span>
       </div>
 
       {adding && (
-        <div className="mt-3 shrink-0">
+        <div className="mt-[12px] shrink-0">
           <TodoEditor
             value={draft}
             onChange={setDraft}
@@ -163,15 +163,15 @@ function TodoSlide({ todo, corner, actions }) {
         </div>
       )}
 
-      <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+      <div className="mt-[12px] min-h-0 flex-1 overflow-y-auto">
         {todo.length === 0 ? (
           !adding && (
-            <p className="mt-10 text-center text-xs text-[#879080]">
+            <p className="mt-[40px] text-center text-[12px] text-[#879080]">
               No tasks today
             </p>
           )
         ) : (
-          <div className="grid gap-2">
+          <div className="grid gap-[8px]">
             {todo.map((task) => {
               if (editingId === task.id) {
                 return (
@@ -194,9 +194,9 @@ function TodoSlide({ todo, corner, actions }) {
               return (
                 <div
                   key={task.id}
-                  className="rounded-xl border border-[#e6e8db] bg-[#fffef9] px-3 py-2"
+                  className="rounded-[12px] border border-[#e6e8db] bg-[#fffef9] px-[12px] py-[8px]"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-[12px]">
                     <input
                       type="checkbox"
                       checked={task.done}
@@ -207,14 +207,14 @@ function TodoSlide({ todo, corner, actions }) {
                     <button
                       type="button"
                       onClick={() => startEdit(task)}
-                      className={`min-w-0 flex-1 truncate text-left text-xs ${
+                      className={`min-w-0 flex-1 truncate text-left text-[12px] ${
                         task.done ? "text-[#a2a99b] line-through" : ""
                       }`}
                     >
                       {task.title}
                     </button>
                     {!confirming && (
-                      <div className="flex shrink-0 gap-2 text-[10px] text-[#879080]">
+                      <div className="flex shrink-0 gap-[8px] text-[10px] text-[#879080]">
                         <button type="button" onClick={() => startEdit(task)}>
                           Edit
                         </button>
@@ -229,7 +229,7 @@ function TodoSlide({ todo, corner, actions }) {
                   </div>
 
                   {confirming && (
-                    <div className="mt-2 flex items-center justify-end gap-2 text-[10px]">
+                    <div className="mt-[8px] flex items-center justify-end gap-[8px] text-[10px]">
                       <span className="text-[#879080]">
                         Delete this task?
                       </span>
@@ -259,7 +259,7 @@ function TodoSlide({ todo, corner, actions }) {
         <button
           type="button"
           onClick={startAdd}
-          className="mt-3 shrink-0 rounded-xl border border-[#d8dfd2] px-3 py-2 text-xs font-semibold text-[#526c50]"
+          className="mt-[12px] shrink-0 rounded-[12px] border border-[#d8dfd2] px-[12px] py-[8px] text-[12px] font-semibold text-[#526c50]"
         >
           + Add task
         </button>
@@ -268,7 +268,7 @@ function TodoSlide({ todo, corner, actions }) {
   );
 }
 
-function PomodoroSlide({ state, now, corner, actions, active }) {
+function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline }) {
   const { work, pomodoro, config } = state;
   const remaining = pomodoro.phase
     ? remainingMs(pomodoro, now)
@@ -292,10 +292,11 @@ function PomodoroSlide({ state, now, corner, actions, active }) {
 
   return (
     <div
-      className="flex h-full w-full items-center justify-center overflow-hidden p-1"
+      className="flex h-full w-full items-center justify-center overflow-hidden p-[4px]"
       style={{ containerType: "size" }}
     >
       <div
+        ref={circleRef}
         className="pointer-events-auto touch-pan-y relative isolate flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-center shadow-sm"
         style={{ width: "min(100%, 100cqh)", padding: "7cqmin" }}
       >
@@ -307,7 +308,7 @@ function PomodoroSlide({ state, now, corner, actions, active }) {
         <p
           className="font-semibold text-[#607c5a]"
           style={{
-            fontSize: "clamp(0.55rem, 3cqmin, 0.8rem)",
+            fontSize: "clamp(9px, 3cqmin, 13px)",
             letterSpacing: "0.16em"
           }}
         >
@@ -316,21 +317,30 @@ function PomodoroSlide({ state, now, corner, actions, active }) {
         <p
           className="font-serif tracking-wider"
           style={{
-            fontSize: "clamp(1.9rem, 16cqmin, 4.5rem)",
+            fontSize: "clamp(30px, 16cqmin, 72px)",
             lineHeight: 1
           }}
         >
           {formatClock(remaining)}
         </p>
         <p
-          className="mt-1 text-[#879080]"
-          style={{ fontSize: "clamp(0.6rem, 3.4cqmin, 0.85rem)" }}
+          className="mt-[4px] text-[#879080]"
+          style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
         >
           Set {pomodoro.setIndex} / {pomodoro.totalSets}
         </p>
+        {offline ? (
+          <p
+            className="mt-[4px] flex items-center gap-[4px] text-[#b4675e]"
+            style={{ fontSize: "clamp(9px, 2.8cqmin, 12px)" }}
+          >
+            <span className="inline-block h-[6px] w-[6px] rounded-full bg-current" />
+            Offline mode
+          </p>
+        ) : null}
         <p
           className="text-[#879080]"
-          style={{ fontSize: "clamp(0.6rem, 3.4cqmin, 0.85rem)" }}
+          style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
         >
           {workdayOver
             ? "Workday has ended"
@@ -342,10 +352,10 @@ function PomodoroSlide({ state, now, corner, actions, active }) {
         {work.state === "working" ? (
           <button
             onClick={actions.end}
-            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
+            className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
             style={{
               padding: "2.2cqmin 5cqmin",
-              fontSize: "clamp(0.6rem, 3.2cqmin, 0.8rem)"
+              fontSize: "clamp(10px, 3.2cqmin, 13px)"
             }}
           >
             End session
@@ -354,10 +364,10 @@ function PomodoroSlide({ state, now, corner, actions, active }) {
           <button
             onClick={actions.start}
             disabled={startDisabled}
-            className="mt-2 rounded-xl bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
+            className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
             style={{
               padding: "2.2cqmin 5cqmin",
-              fontSize: "clamp(0.6rem, 3.2cqmin, 0.8rem)"
+              fontSize: "clamp(10px, 3.2cqmin, 13px)"
             }}
           >
             Start
@@ -372,7 +382,7 @@ function CarouselNav({ slide, onChange }) {
   return (
     <nav
       aria-label="Slides"
-      className="flex shrink-0 items-center justify-center gap-1 px-4 pb-4 pt-2"
+      className="flex shrink-0 items-center justify-center gap-[4px] px-[16px] pb-[16px] pt-[8px]"
     >
       {SLIDES.map((name, index) => (
         <button
@@ -381,10 +391,10 @@ function CarouselNav({ slide, onChange }) {
           onClick={() => onChange(index)}
           aria-label={name === "todo" ? "Go to To-do" : "Go to Pomodoro"}
           aria-current={slide === index ? "true" : undefined}
-          className="pointer-events-auto flex h-8 w-8 items-center justify-center"
+          className="pointer-events-auto flex h-[32px] w-[32px] items-center justify-center"
         >
           <span
-            className={`h-2 w-2 rounded-full ${
+            className={`h-[8px] w-[8px] rounded-full ${
               slide === index ? "bg-[#607c5a]" : "bg-[#c9d1c3]"
             }`}
           />
@@ -398,6 +408,8 @@ const MINIMIZED_MARGIN = 16;
 // TBD: provisional until the corner threshold is approved.
 const CORNER_THRESHOLD = 0.6;
 const MIN_EXPANDED_HEIGHT = 30;
+// Matches the surface geometry transition in styles.css.
+const MORPH_MS = 280;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -407,12 +419,14 @@ function lerp(from, to, progress) {
   return from + (to - from) * progress;
 }
 
-export default function App({ state, now, notice, actions }) {
+export default function App({ state, now, offline, actions }) {
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState(null);
   const [cornering, setCornering] = useState(false);
   const [cornerProgress, setCornerProgress] = useState(null);
-  const [slide, setSlide] = useState(1);
+  // The Pomodoro slide morphs its own circle instead of the rectangular panel.
+  const [circleMorph, setCircleMorph] = useState(false);
+  const [snap, setSnap] = useState(false);
   const [viewport, setViewport] = useState(() => ({
     width: window.innerWidth,
     height: window.innerHeight
@@ -427,8 +441,14 @@ export default function App({ state, now, notice, actions }) {
   const swipeRef = useRef(null);
   const cornerRef = useRef(null);
   const suppressCornerClickRef = useRef(false);
+  const morphTimerRef = useRef(null);
+  const circleBoxRef = useRef(null);
+  const circleRef = useRef(null);
 
   const { view } = state;
+  // The active slide lives in shared state so every tab shows the same slide.
+  const slide = view.slide;
+  const setSlide = actions.commitSlide;
   const expanded = view.mode === "expanded";
   const height = preview ?? view.height;
   const expandedHeight = Math.min(
@@ -471,13 +491,36 @@ export default function App({ state, now, notice, actions }) {
     if (!expanded) setCornerProgress(null);
   }, [expanded]);
 
+  // The circle layout survives one transition after the finger lifts, then
+  // snaps back to the panel box, which is invisible at rest.
+  useEffect(() => {
+    if (!snap) return undefined;
+
+    const id = setTimeout(() => setSnap(false), 50);
+
+    return () => clearTimeout(id);
+  }, [snap]);
+
+  useEffect(() => () => clearTimeout(morphTimerRef.current), []);
+
   const progress = cornerProgress ?? (expanded ? 0 : 1);
+  const base = (circleMorph && circleBoxRef.current) || {
+    left: 0,
+    bottom: 0,
+    width: containerWidth,
+    height: expandedHeight,
+    radius: 16
+  };
   const geometry = {
-    left: lerp(0, containerWidth - minimizedSize - MINIMIZED_MARGIN, progress),
-    width: lerp(containerWidth, minimizedSize, progress),
-    height: lerp(expandedHeight, minimizedSize, progress),
-    bottom: lerp(0, MINIMIZED_MARGIN, progress),
-    radius: lerp(16, minimizedSize / 2, progress)
+    left: lerp(
+      base.left,
+      containerWidth - minimizedSize - MINIMIZED_MARGIN,
+      progress
+    ),
+    width: lerp(base.width, minimizedSize, progress),
+    height: lerp(base.height, minimizedSize, progress),
+    bottom: lerp(base.bottom, MINIMIZED_MARGIN, progress),
+    radius: lerp(base.radius, minimizedSize / 2, progress)
   };
 
   function handleDragDown(event) {
@@ -542,6 +585,23 @@ export default function App({ state, now, notice, actions }) {
 
   function handleCornerDown(event) {
     const rect = event.currentTarget.getBoundingClientRect();
+    const host = rootRef.current?.getBoundingClientRect();
+    const circle =
+      host && slide === SLIDES.indexOf("pomodoro")
+        ? circleRef.current?.getBoundingClientRect()
+        : null;
+
+    // Slide padding is 4px per side, so the surface box is 8px larger than the
+    // circle it holds.
+    circleBoxRef.current = circle
+      ? {
+          left: circle.left - host.left - 4,
+          bottom: host.bottom - circle.bottom - 4,
+          width: circle.width + 8,
+          height: circle.width + 8,
+          radius: (circle.width + 8) / 2
+        }
+      : null;
 
     cornerRef.current = {
       pointerId: event.pointerId,
@@ -567,6 +627,9 @@ export default function App({ state, now, notice, actions }) {
 
       corner.active = true;
       setCornering(true);
+
+      if (circleBoxRef.current) setCircleMorph(true);
+
       event.currentTarget.setPointerCapture(event.pointerId);
     }
 
@@ -597,11 +660,23 @@ export default function App({ state, now, notice, actions }) {
     if (corner.active) {
       suppressCornerClickRef.current = true;
 
-      if (commit && corner.progress >= CORNER_THRESHOLD) {
+      const minimized = commit && corner.progress >= CORNER_THRESHOLD;
+
+      if (minimized) {
         setCornerProgress(1);
         actions.minimize();
       } else {
         setCornerProgress(null);
+      }
+
+      if (circleBoxRef.current) {
+        clearTimeout(morphTimerRef.current);
+        morphTimerRef.current = setTimeout(() => {
+          // A canceled morph has to snap back to the panel layout; a committed
+          // one already lands on the minimized box.
+          if (!minimized) setSnap(true);
+          setCircleMorph(false);
+        }, MORPH_MS);
       }
     }
 
@@ -667,8 +742,8 @@ export default function App({ state, now, notice, actions }) {
 
     if (Math.abs(dx) < 40) return;
 
-    setSlide((current) =>
-      dx < 0 ? Math.max(0, current - 1) : Math.min(1, current + 1)
+    setSlide(
+      clamp(slide + (dx < 0 ? -1 : 1), 0, SLIDES.length - 1)
     );
   }
 
@@ -686,7 +761,7 @@ export default function App({ state, now, notice, actions }) {
     >
       <section
         className={`terrarium-surface absolute overflow-hidden ${
-          dragging || cornering ? "" : "terrarium-surface--animated"
+          dragging || cornering || snap ? "" : "terrarium-surface--animated"
         }`}
         style={{
           left: `${geometry.left}px`,
@@ -708,7 +783,9 @@ export default function App({ state, now, notice, actions }) {
           }`}
         >
           <div
-            className="flex shrink-0 justify-center py-3 transition-opacity duration-300 ease-out motion-reduce:transition-none"
+            className={`${
+              circleMorph ? "hidden" : "flex"
+            } shrink-0 justify-center py-[12px] transition-opacity duration-300 ease-out motion-reduce:transition-none`}
             style={{ opacity: 1 - progress }}
           >
             <div
@@ -716,7 +793,7 @@ export default function App({ state, now, notice, actions }) {
               onPointerMove={handleDragMove}
               onPointerUp={(event) => finishDrag(event, true)}
               onPointerCancel={(event) => finishDrag(event, false)}
-              className="pointer-events-auto relative h-1 w-10 cursor-ns-resize touch-none select-none rounded-full bg-[#b9c4b1] before:absolute before:-inset-3 before:content-['']"
+              className="pointer-events-auto relative h-[4px] w-[40px] cursor-ns-resize touch-none select-none rounded-full bg-[#b9c4b1] before:absolute before:-inset-[12px] before:content-['']"
             />
           </div>
 
@@ -755,6 +832,8 @@ export default function App({ state, now, notice, actions }) {
                   now={now}
                   corner={corner}
                   actions={actions}
+                  circleRef={circleRef}
+                  offline={offline}
                   active={expanded && slide === SLIDES.indexOf("pomodoro")}
                 />
               </div>
@@ -762,7 +841,7 @@ export default function App({ state, now, notice, actions }) {
           </div>
 
           <div
-            className={`shrink-0 ${
+            className={`shrink-0 ${circleMorph ? "hidden" : ""} ${
               dragging || cornering
                 ? ""
                 : "transition-opacity duration-100 ease-out delay-[180ms] motion-reduce:transition-none"
@@ -771,19 +850,6 @@ export default function App({ state, now, notice, actions }) {
           >
             <CarouselNav slide={slide} onChange={setSlide} />
           </div>
-
-          {notice ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className={`shrink-0 px-4 pb-3 text-center text-[10px] transition-opacity duration-300 ease-out motion-reduce:transition-none ${
-                notice.error ? "text-[#b4675e]" : "text-[#879080]"
-              }`}
-              style={{ opacity: 1 - progress }}
-            >
-              {notice.message}
-            </p>
-          ) : null}
         </div>
 
         <button

@@ -85,6 +85,20 @@ test("migrateState clamps a legacy session that crosses the end time", () => {
   assert.equal(state.pomodoro.endsAt, at(17, 0));
 });
 
+test("migrateState keeps the active slide and defaults older views", () => {
+  const kept = migrateState(
+    { version: 3, view: { mode: "expanded", height: 60, slide: 0 } },
+    at(9)
+  );
+  const legacy = migrateState(
+    { version: 3, view: { mode: "expanded", height: 60 } },
+    at(9)
+  );
+
+  assert.equal(kept.view.slide, 0);
+  assert.equal(legacy.view.slide, 1);
+});
+
 test("migrateState upgrades v2 settings to a pair-based config", () => {
   const state = migrateState({
     version: 2,
