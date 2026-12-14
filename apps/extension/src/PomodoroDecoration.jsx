@@ -138,6 +138,15 @@ export default function PomodoroDecoration({ active = true }) {
         if (cat?.tail) cat.tail.rotation = 0;
         if (cat?.body) cat.body.y = 0;
       }
+
+      // Reduced motion shows the static decoration; no need to keep ticking.
+      if (app?.ticker) {
+        if (reduceMotion || document.visibilityState === "hidden") {
+          app.ticker.stop();
+        } else {
+          app.ticker.start();
+        }
+      }
     }
 
     function layout() {
@@ -187,7 +196,7 @@ export default function PomodoroDecoration({ active = true }) {
     function handleVisibility() {
       if (!app?.ticker) return;
 
-      if (document.visibilityState === "hidden") {
+      if (document.visibilityState === "hidden" || reduceMotion) {
         app.ticker.stop();
       } else {
         app.ticker.start();
@@ -243,7 +252,9 @@ export default function PomodoroDecoration({ active = true }) {
       app.ticker.add(tick);
       ready = true;
 
-      if (document.visibilityState === "hidden") app.ticker.stop();
+      if (document.visibilityState === "hidden" || reduceMotion) {
+        app.ticker.stop();
+      }
     }
 
     setup().catch((error) => {
