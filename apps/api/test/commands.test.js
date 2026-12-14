@@ -39,7 +39,7 @@ const WORKING = {
   workdayEndsAt: WORKDAY_END
 };
 
-function command(overrides) {
+function parse(overrides) {
   return parseCommand({
     actionId: "action-1",
     expectedRevision: 1,
@@ -47,6 +47,10 @@ function command(overrides) {
     payload: {},
     ...overrides
   });
+}
+
+function command(overrides) {
+  return parse(overrides).command;
 }
 
 test("parseCommand validates each command payload", () => {
@@ -75,6 +79,25 @@ test("parseCommand validates each command payload", () => {
   assert.equal(command({ type: "addSets", payload: { sets: 2 } }), null);
   assert.equal(
     command({ type: "extendWorkday", payload: { minutes: 0 } }),
+    null
+  );
+});
+
+test("parseCommand separates malformed requests from invalid payloads", () => {
+  assert.equal(parse({ actionId: " " }).error.status, 400);
+  assert.equal(parse({ expectedRevision: 0 }).error.status, 400);
+  assert.equal(parse({ expectedRevision: "nope" }).error.status, 400);
+  assert.equal(parse({ type: 42 }).error.status, 400);
+  assert.equal(parse({ payload: [] }).error.status, 400);
+
+  assert.equal(parse({ type: "pause" }).error.status, 422);
+  assert.equal(parse({ type: "addSets", payload: { sets: 2 } }).error.status, 422);
+  assert.equal(
+    parse({ type: "extendWorkday", payload: { minutes: 721 } }).error.status,
+    422
+  );
+  assert.equal(
+    parse({ type: "extendWorkday", payload: { minutes: 30 } }).error,
     null
   );
 });

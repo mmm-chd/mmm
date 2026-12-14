@@ -13,43 +13,74 @@ const MINUTE = 60 * 1000;
 const MAX_TOTAL_SETS = 24;
 const MAX_ACTION_ID_LENGTH = 200;
 
-function payloadObject(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-
 export function parseCommand(body) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return invalidCommand(400);
+  }
 
   const actionId = typeof body.actionId === "string" ? body.actionId.trim() : "";
   const expectedRevision = Number(body.expectedRevision);
-  const payload = payloadObject(body.payload);
+  const payload = body.payload;
 
-  if (!actionId || actionId.length > MAX_ACTION_ID_LENGTH) return null;
-  if (!Number.isInteger(expectedRevision) || expectedRevision < 1) return null;
-  if (!TYPES.has(body.type)) return null;
-
-  if (body.type === "addSets") {
-    const sets = Number(payload.sets);
-
-    if (sets !== 1 && sets !== 3) return null;
-
-    return { actionId, expectedRevision, type: body.type, payload: { sets } };
+  if (!actionId || actionId.length > MAX_ACTION_ID_LENGTH) {
+    return invalidCommand(400);
   }
 
-  if (body.type === "extendWorkday") {
-    const minutes = Number(payload.minutes);
+  if (!Number.isInteger(expectedRevision) || expectedRevision < 1) {
+    return invalidCommand(400);
+  }
 
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 720) return null;
+  if (typeof body.type !== "string") return invalidCommand(400);
+
+  if (
+    payload !== undefined &&
+    payload !== null &&
+    (typeof payload !== "object" || Array.isArray(payload))
+  ) {
+    return invalidCommand(400);
+  }
+
+  if (!TYPES.has(body.type)) return invalidCommand(422);
+
+  const values = payload ?? {};
+
+  if (body.type === "addSets") {
+    const sets = Number(values.sets);
+
+    if (sets !== 1 && sets !== 3) return invalidCommand(422);
 
     return {
-      actionId,
-      expectedRevision,
-      type: body.type,
-      payload: { minutes }
+      command: { actionId, expectedRevision, type: body.type, payload: { sets } },
+      error: null
     };
   }
 
-  return { actionId, expectedRevision, type: body.type, payload: {} };
+  if (body.type === "extendWorkday") {
+    const minutes = Number(values.minutes);
+
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 720) {
+      return invalidCommand(422);
+    }
+
+    return {
+      command: {
+        actionId,
+        expectedRevision,
+        type: body.type,
+        payload: { minutes }
+      },
+      error: null
+    };
+  }
+
+  return {
+    command: { actionId, expectedRevision, type: body.type, payload: {} },
+    error: null
+  };
+}
+
+function invalidCommand(status) {
+  return { command: null, error: { status, message: "Invalid command." } };
 }
 
 function resolveWorkdayEnd(runtime, config, now) {
