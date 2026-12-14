@@ -7,11 +7,24 @@ export const DEFAULT_CONFIG = {
   breakSets: 4,
   startTime: "09:00",
   endTime: "17:00",
-  timezone: null
+  timezone: "Asia/Jakarta"
 };
 
 const MINUTES = 60 * 1000;
 const LAST_MINUTE = 23 * 60 + 59;
+
+function validTimeZone(value) {
+  if (typeof value !== "string" || value.trim() === "") return null;
+
+  const timezone = value.trim();
+
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
+    return timezone;
+  } catch {
+    return null;
+  }
+}
 
 function toInt(value, fallback) {
   const number = Number(value);
@@ -109,10 +122,7 @@ export function sanitizeConfig(raw) {
     breakSets: workSets,
     startTime: formatTime(startMinutes),
     endTime: formatTime(endMinutes),
-    timezone:
-      typeof source.timezone === "string" && source.timezone.trim() !== ""
-        ? source.timezone.trim()
-        : null
+    timezone: validTimeZone(source.timezone) ?? DEFAULT_CONFIG.timezone
   };
 }
 
@@ -199,12 +209,29 @@ export function isCycleDone(session) {
   return !session?.phase || nextStep(session) === null;
 }
 
-export function localDateKey(now = Date.now()) {
+export function localDateKey(now = Date.now(), timeZone = DEFAULT_CONFIG.timezone) {
   const date = new Date(now);
+  const zone = validTimeZone(timeZone);
 
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate()
-  ).padStart(2, "0")}`;
+  if (!zone) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+      date.getDate()
+    ).padStart(2, "0")}`;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const values = {};
+
+  for (const part of parts) {
+    if (part.type !== "literal") values[part.type] = part.value;
+  }
+
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 export function completionKey(sessionId, totalSets) {

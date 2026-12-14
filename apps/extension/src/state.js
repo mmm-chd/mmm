@@ -131,9 +131,9 @@ function normalizePomodoro(pomodoro, config) {
   };
 }
 
-function normalizeWorkday(workday, now) {
+function normalizeWorkday(workday, now, timeZone) {
   const source = workday && typeof workday === "object" ? workday : {};
-  const today = localDateKey(now);
+  const today = localDateKey(now, timeZone);
 
   if (source.date !== today) return { date: null, extraMinutes: 0 };
 
@@ -165,7 +165,7 @@ function normalizeVersion3(source, now = Date.now()) {
     config,
     work: normalizeWork(source.work),
     pomodoro: normalizePomodoro(source.pomodoro, config),
-    workday: normalizeWorkday(source.workday, now),
+    workday: normalizeWorkday(source.workday, now, config.timezone),
     notices: normalizeNotices(source.notices),
     todo: normalizeTodo(source.todo)
   };
@@ -217,7 +217,7 @@ export function snapshotToState(snapshot, state, now = Date.now()) {
       },
       config
     ),
-    workday: { date: localDateKey(now), extraMinutes },
+    workday: { date: localDateKey(now, config.timezone), extraMinutes },
     notices: state.notices
   };
 }
@@ -261,7 +261,7 @@ function migrateLegacy(source, now) {
     config,
     work: normalizeWork(source.work),
     pomodoro,
-    workday: normalizeWorkday(null, now),
+    workday: normalizeWorkday(null, now, config.timezone),
     notices: normalizeNotices(null),
     todo: normalizeTodo(source.todo)
   };
@@ -323,7 +323,9 @@ export function setView(patch) {
 
 function todayEndTime(state, now) {
   const extra =
-    state.workday.date === localDateKey(now) ? state.workday.extraMinutes : 0;
+    state.workday.date === localDateKey(now, state.config.timezone)
+      ? state.workday.extraMinutes
+      : 0;
 
   return extra > 0 ? extendEndTime(state.config.endTime, extra) : state.config.endTime;
 }
@@ -333,7 +335,7 @@ export function setConfig(raw, now = Date.now()) {
     if (state.work.state === WORK_STATE.WORKING) return null;
 
     const config = sanitizeConfig(raw);
-    const workday = normalizeWorkday(state.workday, now);
+    const workday = normalizeWorkday(state.workday, now, config.timezone);
 
     return {
       ...state,
@@ -529,7 +531,7 @@ export function addSets(count, now = Date.now()) {
 
 export function extendWorkday(now = Date.now(), minutes = 30) {
   return updateState((state) => {
-    const date = localDateKey(now);
+    const date = localDateKey(now, state.config.timezone);
     const extra =
       state.workday.date === date ? state.workday.extraMinutes : 0;
     const workday = { date, extraMinutes: extra + minutes };

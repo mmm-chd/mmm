@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_CONFIG,
   clampPhaseEnd,
   completionKey,
   extendEndTime,
@@ -8,6 +9,7 @@ import {
   isCycleDone,
   isValidConfig,
   isWorkdayOver,
+  localDateKey,
   nextStep,
   parseTime,
   phaseDurationMs,
@@ -186,13 +188,23 @@ test("workdayEnd follows DST in the configured timezone", () => {
   );
 });
 
-test("sanitizeConfig keeps a valid timezone and drops a blank one", () => {
+test("sanitizeConfig keeps a valid timezone and falls back to Jakarta", () => {
   assert.equal(
-    sanitizeConfig({ timezone: "Asia/Jakarta" }).timezone,
-    "Asia/Jakarta"
+    sanitizeConfig({ timezone: "Asia/Tokyo" }).timezone,
+    "Asia/Tokyo"
   );
-  assert.equal(sanitizeConfig({ timezone: "  " }).timezone, null);
-  assert.equal(sanitizeConfig({}).timezone, null);
+  assert.equal(sanitizeConfig({ timezone: "  " }).timezone, "Asia/Jakarta");
+  assert.equal(sanitizeConfig({}).timezone, "Asia/Jakarta");
+  assert.equal(sanitizeConfig({ timezone: "Not/AZone" }).timezone, "Asia/Jakarta");
+  assert.equal(DEFAULT_CONFIG.timezone, "Asia/Jakarta");
+});
+
+test("localDateKey uses the configured timezone", () => {
+  const now = Date.UTC(2026, 0, 5, 20, 0);
+
+  assert.equal(localDateKey(now, "UTC"), "2026-01-05");
+  assert.equal(localDateKey(now, "Asia/Jakarta"), "2026-01-06");
+  assert.equal(localDateKey(now, "America/New_York"), "2026-01-05");
 });
 
 test("extendEndTime adds minutes and caps at the last minute", () => {

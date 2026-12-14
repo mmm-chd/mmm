@@ -187,6 +187,16 @@ function Overlay() {
           setNotice(null);
           setNow(Date.now());
         }
+
+        return;
+      }
+
+      if (message.type === "TERRARIUM_NOTICE") {
+        showNotice({
+          title: message.title || "Terrarium",
+          detail: message.detail,
+          error: false
+        });
       }
     }
 

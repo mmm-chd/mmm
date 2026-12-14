@@ -23,7 +23,9 @@ function formatClock(ms) {
 
 function effectiveEndTime(state, now) {
   const extra =
-    state.workday.date === localDateKey(now) ? state.workday.extraMinutes : 0;
+    state.workday.date === localDateKey(now, state.config.timezone)
+      ? state.workday.extraMinutes
+      : 0;
 
   return extra > 0
     ? extendEndTime(state.config.endTime, extra)
