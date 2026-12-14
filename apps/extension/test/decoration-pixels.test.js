@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ringLayout } from "../src/decoration-pixels.js";
+import {
+  SILHOUETTE_SIZE,
+  ringLayout,
+  silhouetteCells
+} from "../src/decoration-pixels.js";
 
 function radius(cell) {
   return Math.hypot(cell.x, cell.y);
@@ -60,4 +64,79 @@ test("patternCells skips transparent pixels", () => {
     .filter((cell) => cell.tone === ".");
 
   assert.equal(empty.length, 0);
+});
+
+test("silhouette fills the circle with a one-cell outline", () => {
+  const { fill, outline, step } = silhouetteCells();
+  const index = (cell) =>
+    `${Math.round(cell.x / step)},${Math.round(cell.y / step)}`;
+  const inside = new Set([...fill, ...outline].map(index));
+  const neighbors = (cell) => {
+    const x = Math.round(cell.x / step);
+    const y = Math.round(cell.y / step);
+
+    return [`${x - 1},${y}`, `${x + 1},${y}`, `${x},${y - 1}`, `${x},${y + 1}`];
+  };
+
+  assert.ok(outline.length > 0, "silhouette has no outline");
+  assert.ok(fill.length > outline.length, "outline should be the thin band");
+  assert.equal(step, 100 / SILHOUETTE_SIZE);
+
+  for (const cell of outline) {
+    assert.ok(
+      neighbors(cell).some((key) => !inside.has(key)),
+      `outline cell ${index(cell)} is not on the edge`
+    );
+  }
+
+  for (const cell of fill) {
+    assert.ok(
+      neighbors(cell).every((key) => inside.has(key)),
+      `fill cell ${index(cell)} touches the edge`
+    );
+  }
+});
+
+test("silhouette steps mirror on both axes", () => {
+  const { fill, outline, step } = silhouetteCells();
+  const last = SILHOUETTE_SIZE - 1;
+  const keys = (list, map = (x, y) => [x, y]) =>
+    new Set(
+      list.map((cell) => {
+        const [x, y] = map(
+          Math.round(cell.x / step),
+          Math.round(cell.y / step)
+        );
+
+        return `${x},${y}`;
+      })
+    );
+
+  for (const list of [fill, outline]) {
+    assert.deepEqual(keys(list), keys(list, (x, y) => [last - x, y]));
+    assert.deepEqual(keys(list), keys(list, (x, y) => [x, last - y]));
+  }
+});
+
+test("silhouette touches the box edges once per side", () => {
+  const { fill, outline, step } = silhouetteCells();
+  const columns = new Map();
+  const rows = new Map();
+
+  for (const cell of [...fill, ...outline]) {
+    const x = Math.round(cell.x / step);
+    const y = Math.round(cell.y / step);
+
+    columns.set(x, (columns.get(x) ?? 0) + 1);
+    rows.set(y, (rows.get(y) ?? 0) + 1);
+  }
+
+  assert.deepEqual(
+    [Math.min(...columns.keys()), Math.max(...columns.keys())],
+    [0, SILHOUETTE_SIZE - 1]
+  );
+  assert.deepEqual(
+    [Math.min(...rows.keys()), Math.max(...rows.keys())],
+    [0, SILHOUETTE_SIZE - 1]
+  );
 });

@@ -275,11 +275,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
     : work.state === "working"
       ? 0
       : phaseDurationMs("work", config);
-  const phaseLabel =
-    pomodoro.phase === "break" ||
-    (work.state === "working" && !pomodoro.phase)
-      ? "Break"
-      : "Focus";
+  const phaseLabel = pomodoro.phase === "break" ? "Break" : "Focus";
   const endTime =
     work.state === "working" || pomodoro.phase
       ? pomodoro.endTime
@@ -297,82 +293,87 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
     >
       <div
         ref={circleRef}
-        className="pointer-events-auto touch-pan-y relative isolate flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full border border-[#e6e8db] bg-[#f5f5ed] text-center shadow-sm"
-        style={{ width: "min(100%, 100cqh)", padding: "7cqmin" }}
+        className="pointer-events-auto touch-pan-y relative isolate flex aspect-square items-center justify-center"
+        style={{ width: "min(100%, 100cqh)" }}
       >
         <PomodoroDecoration active={active} />
-        <CornerHandle
-          corner={corner}
-          className="left-[18%] top-[18%] -translate-x-1/2 -translate-y-1/2"
-        />
-        <p
-          className="font-semibold text-[#607c5a]"
-          style={{
-            fontSize: "clamp(9px, 3cqmin, 13px)",
-            letterSpacing: "0.16em"
-          }}
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden rounded-full text-center"
+          style={{ padding: "7cqmin" }}
         >
-          {phaseLabel}
-        </p>
-        <p
-          className="font-serif tracking-wider"
-          style={{
-            fontSize: "clamp(30px, 16cqmin, 72px)",
-            lineHeight: 1
-          }}
-        >
-          {formatClock(remaining)}
-        </p>
-        <p
-          className="mt-[4px] text-[#879080]"
-          style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
-        >
-          Set {pomodoro.setIndex} / {pomodoro.totalSets}
-        </p>
-        {offline ? (
+          <CornerHandle
+            corner={corner}
+            className="left-[18%] top-[18%] -translate-x-1/2 -translate-y-1/2"
+          />
           <p
-            className="mt-[4px] flex items-center gap-[4px] text-[#b4675e]"
-            style={{ fontSize: "clamp(9px, 2.8cqmin, 12px)" }}
+            className="font-semibold text-[#607c5a]"
+            style={{
+              fontSize: "clamp(9px, 3cqmin, 13px)",
+              letterSpacing: "0.16em"
+            }}
           >
-            <span className="inline-block h-[6px] w-[6px] rounded-full bg-current" />
-            Offline mode
+            {phaseLabel}
           </p>
-        ) : null}
-        <p
-          className="text-[#879080]"
-          style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
-        >
-          {workdayOver
-            ? "Workday has ended"
-            : beforeWorkday
-              ? `Workday starts at ${config.startTime}`
-              : `Ends at ${endTime}`}
-        </p>
+          <p
+            className="font-serif tracking-wider"
+            style={{
+              fontSize: "clamp(30px, 16cqmin, 72px)",
+              lineHeight: 1
+            }}
+          >
+            {formatClock(remaining)}
+          </p>
+          <p
+            className="mt-[4px] text-[#879080]"
+            style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
+          >
+            Set {pomodoro.setIndex} / {pomodoro.totalSets}
+          </p>
+          {offline ? (
+            <p
+              className="mt-[4px] flex items-center gap-[4px] text-[#b4675e]"
+              style={{ fontSize: "clamp(9px, 2.8cqmin, 12px)" }}
+            >
+              <span className="inline-block h-[6px] w-[6px] rounded-full bg-current" />
+              Offline mode
+            </p>
+          ) : null}
+          <p
+            className="text-[#879080]"
+            style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
+          >
+            {workdayOver
+              ? "Workday has ended"
+              : beforeWorkday
+                ? `Workday starts at ${config.startTime}`
+                : `Ends at ${endTime}`}
+          </p>
 
-        {work.state === "working" ? (
-          <button
-            onClick={actions.end}
-            className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
-            style={{
-              padding: "2.2cqmin 5cqmin",
-              fontSize: "clamp(10px, 3.2cqmin, 13px)"
-            }}
-          >
-            End session
-          </button>
-        ) : (
-          <button
-            onClick={actions.start}
-            disabled={startDisabled}
-            className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
-            style={{
-              padding: "2.2cqmin 5cqmin",
-              fontSize: "clamp(10px, 3.2cqmin, 13px)"
-            }}
-          >
-            Start
-          </button>
-        )}
+          {work.state === "working" ? (
+            <button
+              onClick={actions.end}
+              className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
+              style={{
+                padding: "2.2cqmin 5cqmin",
+                fontSize: "clamp(10px, 3.2cqmin, 13px)"
+              }}
+            >
+              End session
+            </button>
+          ) : (
+            <button
+              onClick={actions.start}
+              disabled={startDisabled}
+              className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
+              style={{
+                padding: "2.2cqmin 5cqmin",
+                fontSize: "clamp(10px, 3.2cqmin, 13px)"
+              }}
+            >
+              Start
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

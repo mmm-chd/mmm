@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 import { Application, Container, Graphics } from "pixi.js";
-import { ringLayout } from "./decoration-pixels.js";
+import { ringLayout, silhouetteCells } from "./decoration-pixels.js";
 
 const DESIGN_SIZE = 100;
+const SILHOUETTE_FILL = 0xf5f5ed;
+const SILHOUETTE_OUTLINE = 0x2f3b2c;
 const LEAF_COLORS = [0x6e956b, 0x9db094, 0x607c5a];
 const FLOWER_COLORS = [0xd8c9a8, 0xc9a7a0];
 
@@ -31,9 +33,23 @@ function createPattern(cells, palette) {
   return graphic;
 }
 
+function createSilhouette() {
+  const { fill, outline, step } = silhouetteCells();
+  const graphic = new Graphics();
+
+  for (const cell of fill) graphic.rect(cell.x, cell.y, step, step);
+  graphic.fill(SILHOUETTE_FILL);
+
+  for (const cell of outline) graphic.rect(cell.x, cell.y, step, step);
+  graphic.fill(SILHOUETTE_OUTLINE);
+
+  return graphic;
+}
+
 function createRing() {
   const ring = new Container();
   const layout = ringLayout();
+  const leaves = [];
 
   for (const leaf of layout.leaves) {
     const graphic = createPattern(leaf.cells, {
@@ -42,8 +58,11 @@ function createRing() {
 
     graphic.rotation = leaf.angle;
     graphic.alpha = leaf.alpha;
+    leaves.push({ graphic, baseAngle: leaf.angle });
     ring.addChild(graphic);
   }
+
+  const flowerGroup = new Container();
 
   for (const flower of layout.flowers) {
     const graphic = createPattern(flower.cells, {
@@ -52,8 +71,10 @@ function createRing() {
     });
 
     graphic.rotation = flower.angle;
-    ring.addChild(graphic);
+    flowerGroup.addChild(graphic);
   }
+
+  ring.addChild(flowerGroup);
 
   const catLayout = layout.cat;
   const catContainer = new Container();
@@ -79,6 +100,8 @@ function createRing() {
 
   return {
     ring,
+    leaves,
+    flowerGroup,
     cat: { container: catContainer, body: catBody, tail: catTail }
   };
 }
@@ -96,16 +119,21 @@ export default function PomodoroDecoration({ active = true }) {
     let app;
     let ring;
     let cat;
+    let leaves = [];
+    let flowerGroup;
     let observer;
     let ready = false;
     let destroyed = false;
     let reduceMotion = motionQuery.matches;
+    let compact = false;
 
     function handleMotion(event) {
       reduceMotion = event.matches;
 
       if (reduceMotion && ring) {
         ring.rotation = 0;
+
+        for (const leaf of leaves) leaf.graphic.rotation = leaf.baseAngle;
 
         if (cat?.tail) cat.tail.rotation = 0;
         if (cat?.body) cat.body.y = 0;
@@ -124,6 +152,19 @@ export default function PomodoroDecoration({ active = true }) {
         (width - DESIGN_SIZE * scale) / 2,
         (height - DESIGN_SIZE * scale) / 2
       );
+
+      // LOD: small circles drop flowers, then thin the foliage.
+      const diameter = Math.min(width, height);
+
+      compact = diameter < 200;
+
+      if (flowerGroup) flowerGroup.visible = diameter >= 260;
+
+      leaves.forEach((leaf, index) => {
+        leaf.graphic.visible = !compact || index % 3 === 0;
+
+        if (reduceMotion) leaf.graphic.rotation = leaf.baseAngle;
+      });
     }
 
     function tick(ticker) {
@@ -133,7 +174,13 @@ export default function PomodoroDecoration({ active = true }) {
 
       ring.rotation = Math.sin(time * 0.35) * 0.02;
 
-      if (cat?.tail) cat.tail.rotation = Math.sin(time * 1.4) * 0.12;
+      // Phase offset keeps the leaves from swaying in unison.
+      leaves.forEach((leaf, index) => {
+        leaf.graphic.rotation =
+          leaf.baseAngle + Math.sin(time * 0.55 + index * 0.7) * 0.02;
+      });
+
+      if (cat?.tail && !compact) cat.tail.rotation = Math.sin(time * 1.4) * 0.12;
       if (cat?.body) cat.body.y = Math.sin(time * 1.1) * 0.15;
     }
 
@@ -145,6 +192,12 @@ export default function PomodoroDecoration({ active = true }) {
       } else {
         app.ticker.start();
       }
+    }
+
+    function handleContextLost(event) {
+      // Keep the page stable; Pixi restores the context or the canvas stays blank.
+      event.preventDefault();
+      app?.ticker?.stop();
     }
 
     motionQuery.addEventListener("change", handleMotion);
@@ -170,15 +223,18 @@ export default function PomodoroDecoration({ active = true }) {
       }
 
       app.canvas.style.pointerEvents = "none";
+      app.canvas.addEventListener("webglcontextlost", handleContextLost);
       app.ticker.maxFPS = 30;
       host.appendChild(app.canvas);
 
       const decoration = createRing();
       ring = decoration.ring;
+      leaves = decoration.leaves;
+      flowerGroup = decoration.flowerGroup;
       ring.position.set(50, 50);
       cat = decoration.cat;
 
-      scene.addChild(ring);
+      scene.addChild(createSilhouette(), ring);
       app.stage.addChild(scene);
 
       layout();
@@ -211,6 +267,7 @@ export default function PomodoroDecoration({ active = true }) {
       document.removeEventListener("visibilitychange", handleVisibility);
 
       if (app && ready) {
+        app.canvas.removeEventListener("webglcontextlost", handleContextLost);
         app.ticker.remove(tick);
         app.destroy(
           { removeView: true },
