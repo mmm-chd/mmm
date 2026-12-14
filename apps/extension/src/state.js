@@ -178,7 +178,7 @@ export function snapshotToState(snapshot, state, now = Date.now()) {
 
   const config = sanitizeConfig(snapshot?.config);
   const workdayEndsAt = timestampOrNull(runtime.workdayEndsAt);
-  const endAt = workdayEndAt(now, config.endTime, snapshot?.config?.timezone);
+  const endAt = workdayEndAt(now, config.endTime, config.timezone);
   const extraMinutes =
     workdayEndsAt !== null && endAt !== null
       ? Math.max(0, Math.min(720, Math.round((workdayEndsAt - endAt) / 60000)))
@@ -250,7 +250,8 @@ function migrateLegacy(source, now) {
           endsAt: clampPhaseEnd(
             startedAt,
             phaseDurationMs("work", config),
-            config.endTime
+            config.endTime,
+            config.timezone
           )
         };
 
@@ -363,7 +364,8 @@ function startCycle(state, now) {
     endsAt: clampPhaseEnd(
       now,
       state.config.workMinutes * 60 * 1000,
-      endTime
+      endTime,
+      state.config.timezone
     )
   };
 
@@ -436,7 +438,8 @@ function advanceOnce(state, now) {
       endsAt: clampPhaseEnd(
         pomodoro.endsAt,
         phaseDurationMs(next.phase, pomodoro),
-        pomodoro.endTime
+        pomodoro.endTime,
+        state.config.timezone
       )
     }
   };
@@ -454,7 +457,7 @@ export function syncPomodoro(now = Date.now()) {
   return updateState((state) => {
     if (state.work.state !== WORK_STATE.WORKING) return null;
 
-    const endAt = workdayEnd(now, state.pomodoro.endTime);
+    const endAt = workdayEnd(now, state.pomodoro.endTime, state.config.timezone);
 
     if (endAt !== null && now >= endAt) {
       return endAtWorkday(state, endAt);
@@ -492,7 +495,7 @@ export function addSets(count, now = Date.now()) {
     if (state.work.state !== WORK_STATE.WORKING) return null;
 
     const session = state.pomodoro;
-    const endAt = workdayEnd(now, session.endTime);
+    const endAt = workdayEnd(now, session.endTime, state.config.timezone);
 
     if (endAt !== null && now >= endAt) return null;
 
@@ -516,7 +519,8 @@ export function addSets(count, now = Date.now()) {
     next.endsAt = clampPhaseEnd(
       now,
       phaseDurationMs("work", next),
-      next.endTime
+      next.endTime,
+      state.config.timezone
     );
 
     return { ...state, pomodoro: next };
@@ -535,12 +539,12 @@ export function extendWorkday(now = Date.now(), minutes = 30) {
     }
 
     const session = state.pomodoro;
-    const oldEnd = workdayEnd(now, session.endTime);
+    const oldEnd = workdayEnd(now, session.endTime, state.config.timezone);
     const endTime = extendEndTime(session.endTime, minutes);
     let endsAt = session.endsAt;
 
     if (session.phase && endsAt !== null && oldEnd !== null && endsAt === oldEnd) {
-      endsAt = workdayEnd(endsAt, endTime);
+      endsAt = workdayEnd(endsAt, endTime, state.config.timezone);
     }
 
     return {

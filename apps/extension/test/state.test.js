@@ -530,6 +530,29 @@ test("a remote snapshot continues through local phase advancement", async () => 
   assert.equal(store.terrarium.work.focusSessions, 1);
 });
 
+test("a remote snapshot keeps the account timezone", () => {
+  const store = installStorage(null);
+  const now = Date.UTC(2026, 0, 6, 12, 0);
+  const state = migrateState(store.terrarium, now);
+  const next = snapshotToState(
+    {
+      config: {
+        workMinutes: 25,
+        breakMinutes: 5,
+        workSets: 4,
+        startTime: "09:00",
+        endTime: "17:00",
+        timezone: "Asia/Jakarta"
+      },
+      runtime: { state: "idle" }
+    },
+    state,
+    now
+  );
+
+  assert.equal(next.config.timezone, "Asia/Jakarta");
+});
+
 test("migrateState falls back safely from a corrupt stored shape", () => {
   const state = migrateState(
     {

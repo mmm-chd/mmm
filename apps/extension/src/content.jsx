@@ -198,7 +198,7 @@ function Overlay() {
   useEffect(() => {
     if (!state || state.work.state !== WORK_STATE.WORKING) return;
 
-    const endAt = workdayEnd(now, state.pomodoro.endTime);
+    const endAt = workdayEnd(now, state.pomodoro.endTime, state.config.timezone);
     const phaseDue = state.pomodoro.endsAt !== null && now >= state.pomodoro.endsAt;
     const dayDue = endAt !== null && now >= endAt;
 

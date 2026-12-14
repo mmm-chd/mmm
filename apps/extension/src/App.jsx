@@ -281,9 +281,10 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
       ? pomodoro.endTime
       : effectiveEndTime(state, now);
   const workdayOver =
-    work.state !== "working" && isWorkdayOver(now, endTime);
+    work.state !== "working" && isWorkdayOver(now, endTime, config.timezone);
   const beforeWorkday =
-    work.state !== "working" && isBeforeWorkday(now, config.startTime);
+    work.state !== "working" &&
+    isBeforeWorkday(now, config.startTime, config.timezone);
   const startDisabled = workdayOver || beforeWorkday;
 
   return (

@@ -1,10 +1,13 @@
+import { workdayEndAt, workdayStartAt } from "@techcom/shared";
+
 export const DEFAULT_CONFIG = {
   workMinutes: 25,
   breakMinutes: 5,
   workSets: 4,
   breakSets: 4,
   startTime: "09:00",
-  endTime: "17:00"
+  endTime: "17:00",
+  timezone: null
 };
 
 const MINUTES = 60 * 1000;
@@ -105,7 +108,11 @@ export function sanitizeConfig(raw) {
     // one set = work + break, so the counts always match
     breakSets: workSets,
     startTime: formatTime(startMinutes),
-    endTime: formatTime(endMinutes)
+    endTime: formatTime(endMinutes),
+    timezone:
+      typeof source.timezone === "string" && source.timezone.trim() !== ""
+        ? source.timezone.trim()
+        : null
   };
 }
 
@@ -122,24 +129,33 @@ export function phaseDurationMs(phase, session) {
   return 0;
 }
 
-export function workdayEnd(now, endTime) {
+export function workdayEnd(now, endTime, timeZone) {
   const endMinutes = parseTime(endTime);
 
   if (endMinutes === null) return null;
 
+  // The account timezone wins over the browser timezone when both are known.
+  if (timeZone) return workdayEndAt(now, endTime, timeZone);
+
   return atMinutes(now, endMinutes);
 }
 
-export function isWorkdayOver(now, endTime) {
-  const endAt = workdayEnd(now, endTime);
+export function isWorkdayOver(now, endTime, timeZone) {
+  const endAt = workdayEnd(now, endTime, timeZone);
 
   return endAt !== null && now >= endAt;
 }
 
-export function isBeforeWorkday(now, startTime) {
+export function isBeforeWorkday(now, startTime, timeZone) {
   const startMinutes = parseTime(startTime);
 
   if (startMinutes === null) return false;
+
+  if (timeZone) {
+    const startAt = workdayStartAt(now, startTime, timeZone);
+
+    return startAt !== null && now < startAt;
+  }
 
   const date = new Date(now);
 
@@ -170,11 +186,11 @@ export function remainingMs(session, now) {
   return Math.max(0, session.endsAt - now);
 }
 
-export function clampPhaseEnd(startedAt, durationMs, endTime) {
+export function clampPhaseEnd(startedAt, durationMs, endTime, timeZone) {
   const planned = startedAt + durationMs;
 
   // shortcut: phases are same-day, so the end time is resolved on the start date
-  const end = workdayEnd(startedAt, endTime);
+  const end = workdayEnd(startedAt, endTime, timeZone);
 
   return end === null ? planned : Math.min(planned, end);
 }

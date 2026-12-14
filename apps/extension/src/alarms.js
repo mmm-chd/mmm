@@ -11,7 +11,7 @@ export function currentEndTime(state, now) {
 }
 
 export function workdayEndForState(state, now) {
-  return workdayEnd(now, currentEndTime(state, now));
+  return workdayEnd(now, currentEndTime(state, now), state.config.timezone);
 }
 
 export function alarmSchedule(state, now) {

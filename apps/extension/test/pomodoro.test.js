@@ -12,7 +12,8 @@ import {
   parseTime,
   phaseDurationMs,
   remainingMs,
-  sanitizeConfig
+  sanitizeConfig,
+  workdayEnd
 } from "../src/pomodoro.js";
 
 const at = (hour, minute = 0) =>
@@ -155,6 +156,31 @@ test("remainingMs never goes negative", () => {
 test("clampPhaseEnd never crosses the workday end", () => {
   assert.equal(clampPhaseEnd(at(16, 50), 25 * 60 * 1000, "17:00"), at(17, 0));
   assert.equal(clampPhaseEnd(at(9, 0), 25 * 60 * 1000, "17:00"), at(9, 25));
+});
+
+test("workday math follows the configured timezone", () => {
+  const now = Date.UTC(2026, 0, 6, 12, 0);
+  const jakartaEnd = Date.UTC(2026, 0, 6, 10, 0);
+
+  assert.equal(workdayEnd(now, "17:00", "Asia/Jakarta"), jakartaEnd);
+  assert.equal(isWorkdayOver(now, "17:00", "Asia/Jakarta"), true);
+  assert.equal(
+    isBeforeWorkday(Date.UTC(2026, 0, 6, 1, 0), "09:00", "Asia/Jakarta"),
+    true
+  );
+  assert.equal(
+    clampPhaseEnd(Date.UTC(2026, 0, 6, 9, 50), 25 * 60 * 1000, "17:00", "Asia/Jakarta"),
+    jakartaEnd
+  );
+});
+
+test("sanitizeConfig keeps a valid timezone and drops a blank one", () => {
+  assert.equal(
+    sanitizeConfig({ timezone: "Asia/Jakarta" }).timezone,
+    "Asia/Jakarta"
+  );
+  assert.equal(sanitizeConfig({ timezone: "  " }).timezone, null);
+  assert.equal(sanitizeConfig({}).timezone, null);
 });
 
 test("extendEndTime adds minutes and caps at the last minute", () => {
