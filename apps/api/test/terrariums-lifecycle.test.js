@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   advance,
   complete,
-  ensureActive
+  ensureActive,
+  getArchive,
+  getCurrent
 } from "../src/modules/terrariums/service.js";
 
 // Example values only; product gacha values are undecided.
@@ -31,6 +33,19 @@ function createFakeRepository() {
       state.terrariums.find(
         (row) => row.userId === userId && row.status === "active"
       ) ?? null,
+    findArchive: async (userId, { take = 20, cursorId } = {}) => {
+      const rows = state.terrariums
+        .filter((row) => row.userId === userId && row.status === "completed")
+        .sort(
+          (a, b) =>
+            b.completedAt - a.completedAt || (a.id < b.id ? 1 : -1)
+        );
+      const start = cursorId
+        ? rows.findIndex((row) => row.id === cursorId) + 1
+        : 0;
+
+      return rows.slice(start, start + take);
+    },
     createTerrarium: async (data) => {
       const row = { id: `terrarium-${++id}`, ...data };
       state.terrariums.push(row);
@@ -49,8 +64,7 @@ function createFakeRepository() {
       Object.assign(row, data);
       return { count: 1 };
     },
-    findPity: async (userId) => state.pity.get(userId) ?? null,
-    savePity: async (userId, data) => {
+    findPity: async (userId) => state.pity.get(userId) ?? null,    savePity: async (userId, data) => {
       state.pity.set(userId, { ...(state.pity.get(userId) ?? {}), ...data });
     },
     findAssignments: async (userId) =>
@@ -201,4 +215,61 @@ test("complete cannot archive again after the replacement exists", async () => {
     repository.state.terrariums.filter((row) => row.status === "completed").length,
     1
   );
+});
+
+test("getCurrent returns the public Terrarium with elements", async () => {
+  const repository = createFakeRepository();
+  const active = await createActive(repository);
+  const current = await getCurrent(USER, { repository });
+
+  assert.equal(current.terrarium.id, active.id);
+  assert.equal(current.terrarium.userId, undefined);
+  assert.equal(current.terrarium.status, "active");
+  assert.equal(current.formation.events.length, 27);
+  assert.equal(current.elements.length, 19);
+  assert.ok(current.elements.every((element) => element.stage === 0));
+  assert.equal(
+    current.manifest.assets.tree,
+    `${current.terrarium.biomeId}_tree`
+  );
+});
+
+test("getCurrent is null without an active Terrarium", async () => {
+  const repository = createFakeRepository();
+
+  assert.equal(await getCurrent(USER, { repository }), null);
+});
+
+test("getArchive paginates completed Terrariums", async () => {
+  const repository = createFakeRepository();
+
+  for (let index = 0; index < 3; index += 1) {
+    repository.state.terrariums.push({
+      id: `old-${index}`,
+      userId: USER,
+      biomeId: "forest",
+      biomeVersion: 1,
+      manifestVersion: 1,
+      formationVersion: 1,
+      status: "completed",
+      formationStep: 27,
+      elementState: {},
+      completedAt: new Date(Date.UTC(2026, 0, index + 1))
+    });
+  }
+
+  const first = await getArchive(USER, { limit: 2 }, { repository });
+
+  assert.deepEqual(first.items.map((item) => item.id), ["old-2", "old-1"]);
+  assert.equal(first.nextCursor, "old-1");
+  assert.equal(first.items[0].userId, undefined);
+
+  const second = await getArchive(
+    USER,
+    { limit: 2, cursor: first.nextCursor },
+    { repository }
+  );
+
+  assert.deepEqual(second.items.map((item) => item.id), ["old-0"]);
+  assert.equal(second.nextCursor, null);
 });

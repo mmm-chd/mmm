@@ -34,6 +34,72 @@ function progressOf(terrarium, formation) {
   );
 }
 
+function publicTerrarium(terrarium) {
+  return {
+    id: terrarium.id,
+    biomeId: terrarium.biomeId,
+    versions: versionsOf(terrarium),
+    status: terrarium.status,
+    formationStep: terrarium.formationStep,
+    startedAt: terrarium.startedAt,
+    completedAt: terrarium.completedAt ?? null
+  };
+}
+
+/** Active Terrarium with its resolved definitions and element stages. */
+export async function getCurrent(userId, options = {}) {
+  const { repository = prismaRepository } = options;
+  const terrarium = await repository.findActive(userId);
+
+  if (!terrarium) return null;
+
+  const definitions = resolveDefinitions({
+    biomeId: terrarium.biomeId,
+    versions: versionsOf(terrarium)
+  });
+
+  if (!definitions) {
+    throw new Error("Terrarium definition version is unavailable.");
+  }
+
+  const progress = progressOf(terrarium, definitions.formation);
+
+  return {
+    terrarium: publicTerrarium(terrarium),
+    formation: definitions.formation,
+    manifest: definitions.manifest,
+    elements: definitions.formation.elements.map((element) => ({
+      id: element.id,
+      type: element.type,
+      required: element.required,
+      stage: progress.elements[element.id],
+      maxStage: element.maxStage
+    }))
+  };
+}
+
+/** Completed Terrariums, newest first, with cursor pagination. */
+export async function getArchive(userId, query = {}, options = {}) {
+  const { repository = prismaRepository } = options;
+  const limit = Math.min(
+    50,
+    Math.max(1, Math.trunc(Number(query.limit)) || 20)
+  );
+  const cursor = typeof query.cursor === "string" && query.cursor !== ""
+    ? query.cursor
+    : undefined;
+  const rows = await repository.findArchive(userId, {
+    take: limit + 1,
+    cursorId: cursor
+  });
+  const items = rows.slice(0, limit).map(publicTerrarium);
+
+  return {
+    items,
+    nextCursor: rows.length > limit ? items[items.length - 1].id : null
+  };
+}
+
 async function createNext(userId, options) {
   const {
     repository,

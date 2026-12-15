@@ -10,6 +10,19 @@ export function findActive(userId, tx = getPrisma()) {
   });
 }
 
+export function findArchive(
+  userId,
+  { take = 20, cursorId } = {},
+  tx = getPrisma()
+) {
+  return tx.terrarium.findMany({
+    where: { userId, status: "completed" },
+    orderBy: [{ completedAt: "desc" }, { id: "desc" }],
+    take,
+    ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {})
+  });
+}
+
 export function createTerrarium(data, tx = getPrisma()) {
   return tx.terrarium.create({ data });
 }
