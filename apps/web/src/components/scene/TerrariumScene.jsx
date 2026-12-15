@@ -47,7 +47,7 @@ function createRoomLayer() {
   const room = new Container();
 
   // Background
-  rect(room, 0, 0, WORLD_WIDTH, WORLD_HEIGHT, 0xc9c2a8);
+  rect(room, 0, 0, WORLD_WIDTH, WORLD_HEIGHT, 0xA8B5A0);
 
   // Wall shading
   rect(room, 0, 0, WORLD_WIDTH, 20, 0xb6ae94, 0.45);
