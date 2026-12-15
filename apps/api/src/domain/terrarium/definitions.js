@@ -93,8 +93,12 @@ export const FORMATIONS = Object.freeze(
   Object.fromEntries(BIOME_IDS.map((id) => [id, buildFormation(id)]))
 );
 
-export function getFormation(biomeId) {
-  return Object.hasOwn(FORMATIONS, biomeId) ? FORMATIONS[biomeId] : null;
+export function getFormation(biomeId, version = FORMATION_VERSION) {
+  const formation = Object.hasOwn(FORMATIONS, biomeId)
+    ? FORMATIONS[biomeId]
+    : null;
+
+  return formation && formation.version === version ? formation : null;
 }
 
 export const STRUCTURAL_EVENT_COUNT = STRUCTURAL_EVENTS.length;
