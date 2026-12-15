@@ -290,50 +290,99 @@ async function flushPending(auth, generation) {
     await flushing.promise.catch(() => {});
   }
 
+  const accountId = auth.user?.id ?? "";
+
   const promise = (async () => {
     let queue = await loadPending();
-    let entries = pendingForAccount(queue, auth.user?.id ?? "");
+    let entries = pendingForAccount(queue, accountId);
+
+    if (entries.length === 0) return;
+
+    // Always reconcile against a fresh server snapshot before replaying.
+    const { snapshot } = await fetchSnapshot(auth);
+
+    if (!snapshot || generation !== syncGeneration) return;
+
+    lastSnapshot = snapshot;
+    await publishSnapshot(snapshot, true);
+
+    const base = entries[0].expectedRevision ?? snapshot.runtime.revision;
+
+    async function discard(remaining, detail) {
+      for (const entry of remaining) {
+        queue = removePending(queue, entry.actionId);
+      }
+
+      await savePending(queue);
+      await broadcast({
+        type: "TERRARIUM_NOTICE",
+        title: "Queued action discarded",
+        detail
+      });
+    }
+
+    // The server moved on while offline: never force an old intent onto it.
+    if (snapshot.runtime.revision !== base) {
+      await discard(
+        entries,
+        "The session changed elsewhere, so your offline action was not applied."
+      );
+      return;
+    }
+
+    let expected = base;
 
     while (entries.length > 0 && generation === syncGeneration) {
       const entry = entries[0];
-
-      if (!lastSnapshot) {
-        const { snapshot } = await fetchSnapshot(auth);
-
-        if (!snapshot || generation !== syncGeneration) break;
-
-        lastSnapshot = snapshot;
-        await publishSnapshot(snapshot, true);
-      }
-
       const result = await sendCommandRequest(auth, {
         ...entry,
-        expectedRevision: lastSnapshot.runtime.revision
+        expectedRevision: expected
       });
-
-      if (result.ok || result.conflict || result.auth === false) {
-        queue = removePending(queue, entry.actionId);
-        await savePending(queue);
-        entries = pendingForAccount(queue, auth.user?.id ?? "");
-      }
-
-      if (result.ok && result.snapshot) {
-        lastSnapshot = result.snapshot;
-        await publishSnapshot(result.snapshot, true);
-        continue;
-      }
-
-      if (result.conflict && result.snapshot) {
-        lastSnapshot = result.snapshot;
-        await publishSnapshot(result.snapshot, true);
-        continue;
-      }
 
       if (result.offline || result.retryable || result.auth === false) break;
 
+      if (result.ok) {
+        queue = removePending(queue, entry.actionId);
+        await savePending(queue);
+        entries = pendingForAccount(queue, accountId);
+
+        if (result.snapshot) {
+          lastSnapshot = result.snapshot;
+          await publishSnapshot(result.snapshot, true);
+
+          if (result.snapshot.runtime.revision !== expected + 1) {
+            await discard(
+              entries,
+              "The session changed elsewhere, so the remaining actions were not applied."
+            );
+            return;
+          }
+
+          expected = result.snapshot.runtime.revision;
+        } else {
+          expected += 1;
+        }
+
+        continue;
+      }
+
+      if (result.conflict) {
+        if (result.snapshot) {
+          lastSnapshot = result.snapshot;
+          await publishSnapshot(result.snapshot, true);
+        }
+
+        await discard(
+          entries,
+          "The session changed elsewhere, so your offline action was not applied."
+        );
+        return;
+      }
+
+      // Non-retryable failure (400/422): drop the entry, keep the chain.
       queue = removePending(queue, entry.actionId);
       await savePending(queue);
-      entries = pendingForAccount(queue, auth.user?.id ?? "");
+      entries = pendingForAccount(queue, accountId);
     }
   })();
 
@@ -664,12 +713,13 @@ async function clearStaleNotifications(state, now) {
   }
 
   const endAt = workdayEndForState(state, now);
+  const today = localDateKey(now, state.config.timezone);
 
   if (
     active[NOTIFICATION_WARNING] &&
     (endAt === null ||
       now >= endAt ||
-      state.notices.workdayWarningDate !== localDateKey(now))
+      state.notices.workdayWarningDate !== today)
   ) {
     await chrome.notifications.clear(NOTIFICATION_WARNING);
   }
@@ -710,7 +760,9 @@ async function showWorkdayWarning() {
   const { state, now, open } = await workdayOpen();
 
   if (!open) return;
-  if (state.notices.workdayWarningDate === localDateKey(now)) return;
+  if (state.notices.workdayWarningDate === localDateKey(now, state.config.timezone)) {
+    return;
+  }
 
   try {
     await chrome.notifications.create(NOTIFICATION_WARNING, {
@@ -725,7 +777,7 @@ async function showWorkdayWarning() {
     return;
   }
 
-  await markWorkdayWarning(localDateKey(now));
+  await markWorkdayWarning(localDateKey(now, state.config.timezone));
   await scheduleAlarms();
 }
 

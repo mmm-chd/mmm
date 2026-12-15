@@ -1,14 +1,30 @@
+import { workdayEndAt, workdayStartAt } from "@techcom/shared";
+
 export const DEFAULT_CONFIG = {
   workMinutes: 25,
   breakMinutes: 5,
   workSets: 4,
   breakSets: 4,
   startTime: "09:00",
-  endTime: "17:00"
+  endTime: "17:00",
+  timezone: "Asia/Jakarta"
 };
 
 const MINUTES = 60 * 1000;
 const LAST_MINUTE = 23 * 60 + 59;
+
+function validTimeZone(value) {
+  if (typeof value !== "string" || value.trim() === "") return null;
+
+  const timezone = value.trim();
+
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
+    return timezone;
+  } catch {
+    return null;
+  }
+}
 
 function toInt(value, fallback) {
   const number = Number(value);
@@ -105,7 +121,8 @@ export function sanitizeConfig(raw) {
     // one set = work + break, so the counts always match
     breakSets: workSets,
     startTime: formatTime(startMinutes),
-    endTime: formatTime(endMinutes)
+    endTime: formatTime(endMinutes),
+    timezone: validTimeZone(source.timezone) ?? DEFAULT_CONFIG.timezone
   };
 }
 
@@ -122,24 +139,33 @@ export function phaseDurationMs(phase, session) {
   return 0;
 }
 
-export function workdayEnd(now, endTime) {
+export function workdayEnd(now, endTime, timeZone) {
   const endMinutes = parseTime(endTime);
 
   if (endMinutes === null) return null;
 
+  // The account timezone wins over the browser timezone when both are known.
+  if (timeZone) return workdayEndAt(now, endTime, timeZone);
+
   return atMinutes(now, endMinutes);
 }
 
-export function isWorkdayOver(now, endTime) {
-  const endAt = workdayEnd(now, endTime);
+export function isWorkdayOver(now, endTime, timeZone) {
+  const endAt = workdayEnd(now, endTime, timeZone);
 
   return endAt !== null && now >= endAt;
 }
 
-export function isBeforeWorkday(now, startTime) {
+export function isBeforeWorkday(now, startTime, timeZone) {
   const startMinutes = parseTime(startTime);
 
   if (startMinutes === null) return false;
+
+  if (timeZone) {
+    const startAt = workdayStartAt(now, startTime, timeZone);
+
+    return startAt !== null && now < startAt;
+  }
 
   const date = new Date(now);
 
@@ -170,11 +196,11 @@ export function remainingMs(session, now) {
   return Math.max(0, session.endsAt - now);
 }
 
-export function clampPhaseEnd(startedAt, durationMs, endTime) {
+export function clampPhaseEnd(startedAt, durationMs, endTime, timeZone) {
   const planned = startedAt + durationMs;
 
   // shortcut: phases are same-day, so the end time is resolved on the start date
-  const end = workdayEnd(startedAt, endTime);
+  const end = workdayEnd(startedAt, endTime, timeZone);
 
   return end === null ? planned : Math.min(planned, end);
 }
@@ -183,12 +209,29 @@ export function isCycleDone(session) {
   return !session?.phase || nextStep(session) === null;
 }
 
-export function localDateKey(now = Date.now()) {
+export function localDateKey(now = Date.now(), timeZone = DEFAULT_CONFIG.timezone) {
   const date = new Date(now);
+  const zone = validTimeZone(timeZone);
 
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate()
-  ).padStart(2, "0")}`;
+  if (!zone) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+      date.getDate()
+    ).padStart(2, "0")}`;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const values = {};
+
+  for (const part of parts) {
+    if (part.type !== "literal") values[part.type] = part.value;
+  }
+
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 export function completionKey(sessionId, totalSets) {

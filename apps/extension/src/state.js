@@ -58,7 +58,8 @@ function normalizeView(view) {
 
   return {
     mode,
-    height: [40, 60, 100].includes(view?.height) ? view.height : 40
+    height: [40, 60, 100].includes(view?.height) ? view.height : 40,
+    slide: view?.slide === 0 ? 0 : 1
   };
 }
 
@@ -130,9 +131,9 @@ function normalizePomodoro(pomodoro, config) {
   };
 }
 
-function normalizeWorkday(workday, now) {
+function normalizeWorkday(workday, now, timeZone) {
   const source = workday && typeof workday === "object" ? workday : {};
-  const today = localDateKey(now);
+  const today = localDateKey(now, timeZone);
 
   if (source.date !== today) return { date: null, extraMinutes: 0 };
 
@@ -164,7 +165,7 @@ function normalizeVersion3(source, now = Date.now()) {
     config,
     work: normalizeWork(source.work),
     pomodoro: normalizePomodoro(source.pomodoro, config),
-    workday: normalizeWorkday(source.workday, now),
+    workday: normalizeWorkday(source.workday, now, config.timezone),
     notices: normalizeNotices(source.notices),
     todo: normalizeTodo(source.todo)
   };
@@ -177,7 +178,7 @@ export function snapshotToState(snapshot, state, now = Date.now()) {
 
   const config = sanitizeConfig(snapshot?.config);
   const workdayEndsAt = timestampOrNull(runtime.workdayEndsAt);
-  const endAt = workdayEndAt(now, config.endTime, snapshot?.config?.timezone);
+  const endAt = workdayEndAt(now, config.endTime, config.timezone);
   const extraMinutes =
     workdayEndsAt !== null && endAt !== null
       ? Math.max(0, Math.min(720, Math.round((workdayEndsAt - endAt) / 60000)))
@@ -216,7 +217,7 @@ export function snapshotToState(snapshot, state, now = Date.now()) {
       },
       config
     ),
-    workday: { date: localDateKey(now), extraMinutes },
+    workday: { date: localDateKey(now, config.timezone), extraMinutes },
     notices: state.notices
   };
 }
@@ -249,7 +250,8 @@ function migrateLegacy(source, now) {
           endsAt: clampPhaseEnd(
             startedAt,
             phaseDurationMs("work", config),
-            config.endTime
+            config.endTime,
+            config.timezone
           )
         };
 
@@ -259,7 +261,7 @@ function migrateLegacy(source, now) {
     config,
     work: normalizeWork(source.work),
     pomodoro,
-    workday: normalizeWorkday(null, now),
+    workday: normalizeWorkday(null, now, config.timezone),
     notices: normalizeNotices(null),
     todo: normalizeTodo(source.todo)
   };
@@ -321,7 +323,9 @@ export function setView(patch) {
 
 function todayEndTime(state, now) {
   const extra =
-    state.workday.date === localDateKey(now) ? state.workday.extraMinutes : 0;
+    state.workday.date === localDateKey(now, state.config.timezone)
+      ? state.workday.extraMinutes
+      : 0;
 
   return extra > 0 ? extendEndTime(state.config.endTime, extra) : state.config.endTime;
 }
@@ -331,7 +335,7 @@ export function setConfig(raw, now = Date.now()) {
     if (state.work.state === WORK_STATE.WORKING) return null;
 
     const config = sanitizeConfig(raw);
-    const workday = normalizeWorkday(state.workday, now);
+    const workday = normalizeWorkday(state.workday, now, config.timezone);
 
     return {
       ...state,
@@ -362,7 +366,8 @@ function startCycle(state, now) {
     endsAt: clampPhaseEnd(
       now,
       state.config.workMinutes * 60 * 1000,
-      endTime
+      endTime,
+      state.config.timezone
     )
   };
 
@@ -435,7 +440,8 @@ function advanceOnce(state, now) {
       endsAt: clampPhaseEnd(
         pomodoro.endsAt,
         phaseDurationMs(next.phase, pomodoro),
-        pomodoro.endTime
+        pomodoro.endTime,
+        state.config.timezone
       )
     }
   };
@@ -453,7 +459,7 @@ export function syncPomodoro(now = Date.now()) {
   return updateState((state) => {
     if (state.work.state !== WORK_STATE.WORKING) return null;
 
-    const endAt = workdayEnd(now, state.pomodoro.endTime);
+    const endAt = workdayEnd(now, state.pomodoro.endTime, state.config.timezone);
 
     if (endAt !== null && now >= endAt) {
       return endAtWorkday(state, endAt);
@@ -491,7 +497,7 @@ export function addSets(count, now = Date.now()) {
     if (state.work.state !== WORK_STATE.WORKING) return null;
 
     const session = state.pomodoro;
-    const endAt = workdayEnd(now, session.endTime);
+    const endAt = workdayEnd(now, session.endTime, state.config.timezone);
 
     if (endAt !== null && now >= endAt) return null;
 
@@ -515,7 +521,8 @@ export function addSets(count, now = Date.now()) {
     next.endsAt = clampPhaseEnd(
       now,
       phaseDurationMs("work", next),
-      next.endTime
+      next.endTime,
+      state.config.timezone
     );
 
     return { ...state, pomodoro: next };
@@ -524,7 +531,7 @@ export function addSets(count, now = Date.now()) {
 
 export function extendWorkday(now = Date.now(), minutes = 30) {
   return updateState((state) => {
-    const date = localDateKey(now);
+    const date = localDateKey(now, state.config.timezone);
     const extra =
       state.workday.date === date ? state.workday.extraMinutes : 0;
     const workday = { date, extraMinutes: extra + minutes };
@@ -534,12 +541,12 @@ export function extendWorkday(now = Date.now(), minutes = 30) {
     }
 
     const session = state.pomodoro;
-    const oldEnd = workdayEnd(now, session.endTime);
+    const oldEnd = workdayEnd(now, session.endTime, state.config.timezone);
     const endTime = extendEndTime(session.endTime, minutes);
     let endsAt = session.endsAt;
 
     if (session.phase && endsAt !== null && oldEnd !== null && endsAt === oldEnd) {
-      endsAt = workdayEnd(endsAt, endTime);
+      endsAt = workdayEnd(endsAt, endTime, state.config.timezone);
     }
 
     return {

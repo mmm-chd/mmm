@@ -11,9 +11,11 @@ const CONFIG = {
   workMinutes: 25,
   breakMinutes: 5,
   workSets: 2,
+  breakSets: 2,
   startTime: "09:00",
   endTime: "17:00",
-  timezone: "UTC"
+  timezone: "UTC",
+  revision: 3
 };
 const STORED = {
   id: "runtime-1",
@@ -73,5 +75,20 @@ test("createSnapshot includes serverTime and derived runtime", () => {
     snapshot.runtime.phaseEndsAt,
     new Date(START + 30 * 60 * 1000).toISOString()
   );
-  assert.equal(snapshot.config, CONFIG);
+  assert.deepEqual(snapshot.config, {
+    workMinutes: 25,
+    breakMinutes: 5,
+    workSets: 2,
+    breakSets: 2,
+    startTime: "09:00",
+    endTime: "17:00",
+    timezone: "UTC",
+    revision: 3
+  });
+  assert.equal(snapshot.runtime.revision, 1);
+  assert.equal("id" in snapshot.config, false);
+  assert.equal("userId" in snapshot.config, false);
+  assert.equal("id" in snapshot.runtime, false);
+  assert.equal("userId" in snapshot.runtime, false);
+  assert.equal("updatedAt" in snapshot.runtime, false);
 });

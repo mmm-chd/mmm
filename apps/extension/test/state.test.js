@@ -85,6 +85,20 @@ test("migrateState clamps a legacy session that crosses the end time", () => {
   assert.equal(state.pomodoro.endsAt, at(17, 0));
 });
 
+test("migrateState keeps the active slide and defaults older views", () => {
+  const kept = migrateState(
+    { version: 3, view: { mode: "expanded", height: 60, slide: 0 } },
+    at(9)
+  );
+  const legacy = migrateState(
+    { version: 3, view: { mode: "expanded", height: 60 } },
+    at(9)
+  );
+
+  assert.equal(kept.view.slide, 0);
+  assert.equal(legacy.view.slide, 1);
+});
+
 test("migrateState upgrades v2 settings to a pair-based config", () => {
   const state = migrateState({
     version: 2,
@@ -514,6 +528,29 @@ test("a remote snapshot continues through local phase advancement", async () => 
 
   assert.equal(store.terrarium.pomodoro.phase, "break");
   assert.equal(store.terrarium.work.focusSessions, 1);
+});
+
+test("a remote snapshot keeps the account timezone", () => {
+  const store = installStorage(null);
+  const now = Date.UTC(2026, 0, 6, 12, 0);
+  const state = migrateState(store.terrarium, now);
+  const next = snapshotToState(
+    {
+      config: {
+        workMinutes: 25,
+        breakMinutes: 5,
+        workSets: 4,
+        startTime: "09:00",
+        endTime: "17:00",
+        timezone: "Asia/Jakarta"
+      },
+      runtime: { state: "idle" }
+    },
+    state,
+    now
+  );
+
+  assert.equal(next.config.timezone, "Asia/Jakarta");
 });
 
 test("migrateState falls back safely from a corrupt stored shape", () => {

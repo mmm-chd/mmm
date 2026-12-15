@@ -263,7 +263,6 @@ function createScene(
       log,
       house,
       leaf,
-      flowers,
       glassFog
     },
   };

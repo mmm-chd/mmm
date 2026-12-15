@@ -134,7 +134,20 @@
           },
           "payload": {
             "type": "object",
-            "description": "Payload sesuai command: start/end `{}`, addSets `{ sets: 1 | 3 }`, extendWorkday `{ minutes: 1..720 }`."
+            "description": "Payload sesuai command: start/end `{}`, addSets `{ sets: 1 | 3 }`, extendWorkday `{ minutes: 1..720 }`.",
+            "properties": {
+              "sets": {
+                "type": "integer",
+                "enum": [1, 3],
+                "description": "Jumlah pasangan set untuk addSets: 1 atau 3."
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 720,
+                "description": "Menit perpanjangan workday untuk extendWorkday."
+              }
+            }
           }
         }
       },
@@ -146,7 +159,8 @@
           "breakMinutes",
           "workSets",
           "startTime",
-          "endTime"
+          "endTime",
+          "expectedRevision"
         ],
         "properties": {
           "workMinutes": {
@@ -185,7 +199,7 @@
           "expectedRevision": {
             "type": "integer",
             "minimum": 1,
-            "description": "Revision config yang diharapkan client. Jika diisi dan tidak cocok, API mengembalikan 409 beserta snapshot."
+            "description": "Wajib. Revision config yang diharapkan client. Jika tidak cocok, API mengembalikan 409 beserta snapshot."
           }
         }
       },
@@ -193,8 +207,6 @@
         "type": "object",
         "description": "Konfigurasi Pomodoro dan jam kerja milik user.",
         "required": [
-          "id",
-          "userId",
           "workMinutes",
           "breakMinutes",
           "workSets",
@@ -205,14 +217,6 @@
           "revision"
         ],
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "ID unik row config."
-          },
-          "userId": {
-            "type": "string",
-            "description": "ID user pemilik config."
-          },
           "workMinutes": {
             "type": "integer",
             "description": "Durasi sesi fokus dalam menit."
@@ -244,26 +248,29 @@
           "revision": {
             "type": "integer",
             "description": "Versi config. Naik satu setiap update valid dan dipakai untuk expectedRevision."
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Waktu terakhir config diubah dalam ISO 8601."
           }
         }
       },
       "TerrariumRuntime": {
         "type": "object",
         "description": "Runtime Pomodoro turunan dari config, snapshot command terakhir, dan waktu server.",
+        "required": [
+          "state",
+          "phase",
+          "sessionId",
+          "setIndex",
+          "totalSets",
+          "startedAt",
+          "phaseStartedAt",
+          "phaseEndsAt",
+          "workdayEndsAt",
+          "focusSessions",
+          "cycleCompletedAt",
+          "endedAt",
+          "endedReason",
+          "revision"
+        ],
         "properties": {
-          "id": {
-            "type": "string",
-            "description": "ID unik row runtime."
-          },
-          "userId": {
-            "type": "string",
-            "description": "ID user pemilik runtime."
-          },
           "state": {
             "type": "string",
             "enum": ["idle", "working", "ended"],
@@ -331,11 +338,6 @@
           "revision": {
             "type": "integer",
             "description": "Versi runtime. Naik satu setiap command valid."
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Waktu terakhir runtime berubah dalam ISO 8601."
           }
         }
       },
@@ -343,6 +345,35 @@
         "type": "object",
         "description": "Snapshot lengkap yang dipakai Extension dan Website untuk menyamakan state.",
         "required": ["config", "runtime", "serverTime"],
+        "example": {
+          "config": {
+            "workMinutes": 25,
+            "breakMinutes": 5,
+            "workSets": 4,
+            "breakSets": 4,
+            "startTime": "09:00",
+            "endTime": "17:00",
+            "timezone": "Asia/Jakarta",
+            "revision": 3
+          },
+          "runtime": {
+            "state": "working",
+            "phase": "focus",
+            "sessionId": "1b4e9c0a-6f2d-4f7e-9a51-0d3c2f8e7a10",
+            "setIndex": 1,
+            "totalSets": 4,
+            "startedAt": "2026-12-14T02:00:00.000Z",
+            "phaseStartedAt": "2026-12-14T02:00:00.000Z",
+            "phaseEndsAt": "2026-12-14T02:25:00.000Z",
+            "workdayEndsAt": "2026-12-14T10:00:00.000Z",
+            "focusSessions": 0,
+            "cycleCompletedAt": null,
+            "endedAt": null,
+            "endedReason": null,
+            "revision": 7
+          },
+          "serverTime": "2026-12-14T02:03:12.000Z"
+        },
         "properties": {
           "config": {
             "$ref": "#/components/schemas/TerrariumConfig",
@@ -426,6 +457,14 @@
                 "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
+          },
+          "500": {
+            "description": "Akun gagal dibuat.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
           }
         }
       }
@@ -460,6 +499,14 @@
                 "schema": { "$ref": "#/components/schemas/Error" }
               }
             }
+          },
+          "500": {
+            "description": "Login gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
           }
         }
       }
@@ -474,7 +521,15 @@
         "responses": {
           "204": { "description": "Session berhasil dihapus." },
           "401": {
-            "description": "Token tidak ada atau tidak valid.",
+            "description": "Header Authorization tidak ada atau bukan Bearer token.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Logout gagal diproses.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
@@ -502,6 +557,14 @@
           },
           "401": {
             "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Session gagal dimuat.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
@@ -556,7 +619,7 @@
       "get": {
         "tags": ["Terrarium"],
         "summary": "Get terrarium snapshot",
-        "description": "Mengembalikan config, runtime turunan, dan waktu server tanpa menulis ke database.",
+        "description": "Mengembalikan config, runtime turunan, dan waktu server. GET tidak mengubah revision; row default hanya dibuat sekali saat belum ada.",
         "operationId": "getTerrarium",
         "security": [{ "bearerAuth": [] }],
         "responses": {
@@ -619,6 +682,14 @@
               }
             }
           },
+          "422": {
+            "description": "Payload valid secara struktur tetapi tidak valid secara semantik (tipe command, sets, atau minutes).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
           "401": {
             "description": "Session tidak valid.",
             "content": {
@@ -650,7 +721,7 @@
       "put": {
         "tags": ["Terrarium"],
         "summary": "Update terrarium config",
-        "description": "Memperbarui config Pomodoro dan jam kerja user dengan pengecekan revision opsional.",
+        "description": "Memperbarui config Pomodoro dan jam kerja user. expectedRevision wajib dan dibandingkan dengan revision config.",
         "operationId": "updateTerrariumConfig",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
@@ -663,24 +734,23 @@
         },
         "responses": {
           "200": {
-            "description": "Config berhasil diperbarui.",
+            "description": "Config berhasil diperbarui. Response berisi snapshot terbaru.",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["config"],
-                  "properties": {
-                    "config": {
-                      "$ref": "#/components/schemas/TerrariumConfig",
-                      "description": "Config setelah revision dinaikkan."
-                    }
-                  }
-                }
+                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
               }
             }
           },
           "400": {
-            "description": "Config atau timezone tidak valid.",
+            "description": "Config tidak valid secara struktur atau expectedRevision tidak ada.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload valid secara struktur tetapi nilai config atau timezone tidak valid.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }

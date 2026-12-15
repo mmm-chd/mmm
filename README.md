@@ -135,15 +135,3 @@ pnpm --filter @techcom/extension dev
 | `pnpm build` | Build all workspaces |
 | `pnpm lint` | Lint all workspaces |
 | `pnpm typecheck` | Placeholder; the applications are JavaScript |
-
-## Development Roadmap
-
-> Planned milestones will be added here once confirmed.
-
-<!--
-When plans are confirmed, replace the placeholder above with a table:
-
-| Phase | Scope | Status |
-| :--- | :--- | :--- |
-| 1 | ... | Planned |
--->

@@ -35,14 +35,36 @@ function integer(value, min, max) {
     : null;
 }
 
-export function normalizeConfig(raw) {
-  const source = raw && typeof raw === "object" ? raw : {};
+export function parseConfigPayload(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return invalidConfig(400);
+  }
 
-  const workMinutes = integer(source.workMinutes, 1, 180);
-  const breakMinutes = integer(source.breakMinutes, 1, 60);
-  const workSets = integer(source.workSets, 1, 24);
-  const startMinutes = parseTime(source.startTime);
-  const endMinutes = parseTime(source.endTime);
+  for (const field of [
+    "workMinutes",
+    "breakMinutes",
+    "workSets",
+    "startTime",
+    "endTime"
+  ]) {
+    if (raw[field] === undefined) return invalidConfig(400);
+  }
+
+  if (
+    typeof raw.workMinutes !== "number" ||
+    typeof raw.breakMinutes !== "number" ||
+    typeof raw.workSets !== "number" ||
+    typeof raw.startTime !== "string" ||
+    typeof raw.endTime !== "string"
+  ) {
+    return invalidConfig(400);
+  }
+
+  const workMinutes = integer(raw.workMinutes, 1, 180);
+  const breakMinutes = integer(raw.breakMinutes, 1, 60);
+  const workSets = integer(raw.workSets, 1, 24);
+  const startMinutes = parseTime(raw.startTime);
+  const endMinutes = parseTime(raw.endTime);
 
   if (
     workMinutes === null ||
@@ -52,17 +74,30 @@ export function normalizeConfig(raw) {
     endMinutes === null ||
     endMinutes <= startMinutes
   ) {
-    return null;
+    return invalidConfig(422);
   }
 
   return {
-    workMinutes,
-    breakMinutes,
-    workSets,
-    breakSets: workSets,
-    startTime: formatTime(startMinutes),
-    endTime: formatTime(endMinutes)
+    config: {
+      workMinutes,
+      breakMinutes,
+      workSets,
+      breakSets: workSets,
+      startTime: formatTime(startMinutes),
+      endTime: formatTime(endMinutes)
+    },
+    error: null
   };
+}
+
+function invalidConfig(status) {
+  return { config: null, error: { status, message: "Invalid configuration." } };
+}
+
+export function normalizeConfig(raw) {
+  const { config, error } = parseConfigPayload(raw);
+
+  return error ? null : config;
 }
 
 export function normalizeTimezone(value, fallback = "Asia/Jakarta") {
