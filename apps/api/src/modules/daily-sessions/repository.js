@@ -1,11 +1,15 @@
 import { getPrisma } from "../../lib/prisma.js";
 
-export function findSession(userId, date, tx = getPrisma()) {
+export function findSessionWithAssignments(userId, date, tx = getPrisma()) {
   return tx.dailySession.findUnique({
-    where: { userId_date: { userId, date } }
+    where: { userId_date: { userId, date } },
+    include: { assignments: { orderBy: { position: "asc" } } }
   });
 }
 
 export function createSession(userId, date, tx = getPrisma()) {
-  return tx.dailySession.create({ data: { userId, date } });
+  return tx.dailySession.create({
+    data: { userId, date },
+    include: { assignments: true }
+  });
 }
