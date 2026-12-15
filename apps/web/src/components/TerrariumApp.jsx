@@ -1,10 +1,14 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { ActivityPanel, PixelTabs } from "@/components/activities/ActivityPanel";
 import { AppShell } from "@/components/layout/AppShell";
 import { useTerrarium } from "@/store/useTerrarium";
 import { TerrariumScene } from "@/components/scene/TerrariumScene";
+import { ActivityList } from "@/components/activities/ActivityList";
+import { ACTIVITY_TABS, ACTIVITIES } from "@/config/activities";
+import { PomodoroPanel } from "@/components/panels/PomodoroPanel";
 
 const JAR_SHAPES = ["wide", "horizontal"];
 
@@ -24,9 +28,32 @@ export function TerrariumApp() {
   const [leafStep, setLeafStep] = useState(0);  
   const [flowerStep, setFlowerStep] = useState(0);
   const [glassStep, setGlassStep] = useState(0);
+  const [activeTab, setActiveTab] = useState(ACTIVITY_TABS[0].id);
+  const [doneIds, setDoneIds] = useState([]);
+  const [activityNotes, setActivityNotes] = useState({});
+  const [open, setOpen] = useState(true);
+  const toggle = () => setOpen((value) => !value);
 
   const selectedJarShape = JAR_SHAPES[jarShapeIndex];
   const foundationComplete = foundationStep >= 4;
+
+  const remaining = Math.max(0, ACTIVITIES.length - doneIds.length);
+
+  const canDo = (activityId) => {
+    return remaining > 0 && !doneIds.includes(activityId);
+  };
+
+  const handleCompleteActivity = (activityId, note) => {
+    if (doneIds.includes(activityId)) return;
+    if (remaining <= 0) return;
+
+    setDoneIds((current) => [...current, activityId]);
+
+    setActivityNotes((current) => ({
+      ...current,
+      [activityId]: note,
+    }));
+  };
 
   if (!terrarium.hydrated) {
     return (
@@ -390,42 +417,28 @@ export function TerrariumApp() {
             ))}
           </div>
         </div>
-
-        {/* Jar Shape */}
-        {/*
-        <div className="flex items-center justify-between gap-5">
-          <span className="min-w-24 text-sm">Jar Shape</span>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() =>
-                setJarShapeIndex((index) => Math.max(0, index - 1))
-              }
-              disabled={jarShapeIndex === 0}
-              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
-            >
-              −
-            </button>
-
-            <span className="min-w-28 text-center text-sm">
-              {selectedJarShape === "wide" ? "Wide" : "Horizontal"}
-            </span>
-
-            <button
-              onClick={() =>
-                setJarShapeIndex((index) =>
-                  Math.min(JAR_SHAPES.length - 1, index + 1)
-                )
-              }
-              disabled={jarShapeIndex === JAR_SHAPES.length - 1}
-              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
-            >
-              +
-            </button>
-          </div>
-        </div>
-        */}
+        
       </div>
+      
+      <PomodoroPanel />
+      <ActivityPanel
+        open={open}
+        onToggle={toggle}
+        tabs={
+          <PixelTabs
+            tabs={ACTIVITY_TABS}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
+        }
+      >
+        <ActivityList
+          activeTab={activeTab}
+          doneIds={doneIds}
+          canDo={canDo}
+          onComplete={handleCompleteActivity}
+        />
+      </ActivityPanel>
     </AppShell>
   );
 }
