@@ -79,11 +79,11 @@ export async function completeActivity(
 
       if (locked) return replay(locked);
 
-      if (
-        !daily.assignments.some(
-          (assignment) => assignment.activityId === activity.id
-        )
-      ) {
+      const assignment = daily.assignments.find(
+        (item) => item.activityId === activity.id
+      );
+
+      if (!assignment) {
         return {
           status: 409,
           error: "Activity is not assigned to today's session."
@@ -148,6 +148,7 @@ export async function completeActivity(
           userId,
           dailySessionId: daily.id,
           activityId: activity.id,
+          assignmentId: assignment.id,
           actionId: key
         },
         tx
@@ -175,6 +176,14 @@ export async function completeActivity(
           replayed: true
         };
       }
+    }
+
+    // The assignment was completed by a concurrent request.
+    if (
+      error?.code === "P2002" &&
+      String(error.meta?.target).includes("assignmentId")
+    ) {
+      return { status: 409, error: "Activity already completed today." };
     }
 
     throw error;

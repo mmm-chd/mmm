@@ -274,3 +274,60 @@ test("the same Idempotency-Key in parallel is applied once", { skip }, async (t)
 
   assert.equal(terrarium.formationStep, 1);
 });
+
+test("two accounts stay isolated", { skip }, async (t) => {
+  const prisma = getPrisma();
+  const alice = await withUser(t);
+  const bob = await withUser(t);
+
+  const aliceTerrarium = await openCurrent(alice.id, {
+    gachaConfig: GACHA_CONFIG
+  });
+  const bobTerrarium = await openCurrent(bob.id, { gachaConfig: GACHA_CONFIG });
+
+  assert.notEqual(aliceTerrarium.terrarium.id, bobTerrarium.terrarium.id);
+  assert.equal(
+    (await getCurrent(alice.id)).terrarium.id,
+    aliceTerrarium.terrarium.id
+  );
+  assert.equal((await getCurrent(bob.id)).terrarium.id, bobTerrarium.terrarium.id);
+
+  const aliceSession = await currentSessionView(alice.id);
+  const completion = await completeActivity(
+    alice.id,
+    {
+      activityId: aliceSession.activities[0].activityId,
+      actionId: "alice-1"
+    },
+    { gachaConfig: GACHA_CONFIG }
+  );
+
+  assert.ok(completion.completion);
+
+  // Bob's Terrarium and history must not change because Alice completed one.
+  assert.equal((await getCurrent(bob.id)).terrarium.formationStep, 0);
+  assert.equal((await getArchive(alice.id)).items.length, 0);
+  assert.equal((await getArchive(bob.id)).items.length, 0);
+  assert.equal((await getCollection(alice.id)).pity.totalPulls, 1);
+  assert.equal((await getCollection(bob.id)).pity.totalPulls, 1);
+
+  const bobSession = await currentSessionView(bob.id);
+  const bobCompletion = await completeActivity(
+    bob.id,
+    {
+      activityId: bobSession.activities[0].activityId,
+      actionId: "bob-1"
+    },
+    { gachaConfig: GACHA_CONFIG }
+  );
+
+  assert.ok(bobCompletion.completion);
+  assert.equal(
+    await prisma.activityCompletion.count({ where: { userId: alice.id } }),
+    1
+  );
+  assert.equal(
+    await prisma.activityCompletion.count({ where: { userId: bob.id } }),
+    1
+  );
+});

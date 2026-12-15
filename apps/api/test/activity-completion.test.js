@@ -166,6 +166,7 @@ function seedSession(
     userId: USER,
     date: logicalDate(EARLY),
     assignments: activityIds.map((activityId, position) => ({
+      id: `assignment-${position}`,
       dailySessionId: "session-1",
       activityId,
       position

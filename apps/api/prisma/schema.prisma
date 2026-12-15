@@ -181,8 +181,10 @@ model ActivityAssignment {
   createdAt      DateTime @default(now())
 
   dailySession DailySession @relation(fields: [dailySessionId], references: [id], onDelete: Cascade)
+  completion    ActivityCompletion?
 
   @@unique([dailySessionId, activityId])
+  @@unique([id, dailySessionId])
 }
 
 model ActivityCompletion {
@@ -190,13 +192,16 @@ model ActivityCompletion {
   userId         String
   dailySessionId String
   activityId     String
+  assignmentId   String
   actionId       String
   note           String?
   completedAt    DateTime @default(now())
 
-  dailySession DailySession @relation(fields: [dailySessionId, userId], references: [id, userId], onDelete: Cascade)
+  dailySession DailySession      @relation(fields: [dailySessionId, userId], references: [id, userId], onDelete: Cascade)
+  assignment   ActivityAssignment @relation(fields: [assignmentId, dailySessionId], references: [id, dailySessionId], onDelete: Cascade)
 
   @@unique([userId, actionId])
+  @@unique([assignmentId, dailySessionId])
   @@index([userId, completedAt])
   @@index([dailySessionId])
 }
