@@ -1,0 +1,238 @@
+import { randomBytes } from "node:crypto";
+import { BIOME_IDS } from "../../domain/biome/catalog.js";
+import { selectBiome } from "../../domain/biome/gacha.js";
+import { resolveDefinitions } from "../../domain/terrarium/registry.js";
+import {
+  applyFormationEvent,
+  isFullyFormed,
+  normalizeProgress
+} from "../../domain/terrarium/progression.js";
+import * as prismaRepository from "./repository.js";
+
+function secureRandom() {
+  return randomBytes(6).readUIntBE(0, 6) / 2 ** 48;
+}
+
+function initialElementState(formation) {
+  return Object.fromEntries(
+    formation.elements.map((element) => [element.id, 0])
+  );
+}
+
+function versionsOf(terrarium) {
+  return {
+    biome: terrarium.biomeVersion,
+    manifest: terrarium.manifestVersion,
+    formation: terrarium.formationVersion
+  };
+}
+
+function progressOf(terrarium, formation) {
+  return normalizeProgress(
+    { formationStep: terrarium.formationStep, elements: terrarium.elementState },
+    formation
+  );
+}
+
+async function createNext(userId, options) {
+  const {
+    repository,
+    tx,
+    gachaConfig,
+    random = secureRandom,
+    now = Date.now
+  } = options;
+
+  if (!gachaConfig) {
+    throw new TypeError("gachaConfig is required to create a Terrarium.");
+  }
+
+  const pity = await repository.findPity(userId, tx);
+  const assignments = await repository.findAssignments(userId, tx);
+  const discovered = [...new Set(assignments.map((entry) => entry.biomeId))];
+  const pullsSinceNew = pity?.pullsSinceNew ?? 0;
+  const result = selectBiome({
+    biomes: BIOME_IDS,
+    discovered,
+    pullsSinceNew,
+    config: gachaConfig,
+    random
+  });
+  const definitions = resolveDefinitions({ biomeId: result.biomeId });
+
+  if (!definitions) {
+    throw new Error(`No definitions available for biome ${result.biomeId}.`);
+  }
+
+  const terrarium = await repository.createTerrarium(
+    {
+      userId,
+      biomeId: result.biomeId,
+      biomeVersion: definitions.versions.biome,
+      manifestVersion: definitions.versions.manifest,
+      formationVersion: definitions.versions.formation,
+      status: "active",
+      formationStep: 0,
+      elementState: initialElementState(definitions.formation),
+      startedAt: new Date(now())
+    },
+    tx
+  );
+
+  await repository.createAssignment(
+    { userId, terrariumId: terrarium.id, biomeId: result.biomeId, source: "gacha" },
+    tx
+  );
+  await repository.createGachaRoll(
+    {
+      userId,
+      terrariumId: terrarium.id,
+      resultBiomeId: result.biomeId,
+      roll: result.roll,
+      weights: result.weights,
+      pityBefore: pullsSinceNew,
+      pityAfter: result.pityAfter,
+      hardPity: result.hardPity
+    },
+    tx
+  );
+  await repository.savePity(
+    userId,
+    {
+      pullsSinceNew: result.pityAfter,
+      totalPulls: (pity?.totalPulls ?? 0) + 1,
+      lastNewBiomeAt: result.isNew
+        ? new Date(now())
+        : pity?.lastNewBiomeAt ?? null
+    },
+    tx
+  );
+
+  return terrarium;
+}
+
+/**
+ * The active Terrarium, created through gacha when the user has none.
+ * The partial unique index makes concurrent creation safe.
+ */
+export async function ensureActive(userId, options = {}) {
+  const { repository = prismaRepository, ...rest } = options;
+
+  try {
+    return await repository.transaction(async (tx) => {
+      const existing = await repository.findActive(userId, tx);
+
+      if (existing) return existing;
+
+      return createNext(userId, { repository, tx, ...rest });
+    });
+  } catch (error) {
+    if (error?.code === "P2002") {
+      const active = await repository.findActive(userId);
+
+      if (active) return active;
+    }
+
+    throw error;
+  }
+}
+
+/** Advance exactly one formation event. */
+export async function advance(userId, options = {}) {
+  const { repository = prismaRepository, now = Date.now } = options;
+
+  return repository.transaction(async (tx) => {
+    const terrarium = await repository.findActive(userId, tx);
+
+    if (!terrarium) {
+      return { status: 404, error: "No active Terrarium." };
+    }
+
+    const definitions = resolveDefinitions({
+      biomeId: terrarium.biomeId,
+      versions: versionsOf(terrarium)
+    });
+
+    if (!definitions) {
+      return { status: 500, error: "Terrarium definition version is unavailable." };
+    }
+
+    const result = applyFormationEvent(
+      progressOf(terrarium, definitions.formation),
+      definitions.formation
+    );
+
+    if (!result.event) {
+      return { terrarium, completed: true, changed: false };
+    }
+
+    const updated = await repository.updateActive(
+      terrarium.id,
+      userId,
+      {
+        formationStep: result.progress.formationStep,
+        elementState: result.progress.elements
+      },
+      tx
+    );
+
+    if (updated.count === 0) {
+      return { status: 409, error: "Terrarium changed concurrently." };
+    }
+
+    return {
+      terrarium: {
+        ...terrarium,
+        formationStep: result.progress.formationStep,
+        elementState: result.progress.elements
+      },
+      completed: result.completed,
+      changed: true,
+      updatedAt: now()
+    };
+  });
+}
+
+/** Archive a fully formed Terrarium and create the next one. */
+export async function complete(userId, options = {}) {
+  const { repository = prismaRepository, now = Date.now, ...rest } = options;
+
+  return repository.transaction(async (tx) => {
+    const terrarium = await repository.findActive(userId, tx);
+
+    if (!terrarium) {
+      return { status: 404, error: "No active Terrarium." };
+    }
+
+    const definitions = resolveDefinitions({
+      biomeId: terrarium.biomeId,
+      versions: versionsOf(terrarium)
+    });
+
+    if (!definitions) {
+      return { status: 500, error: "Terrarium definition version is unavailable." };
+    }
+
+    if (!isFullyFormed(progressOf(terrarium, definitions.formation), definitions.formation)) {
+      return { status: 409, error: "Terrarium is not fully formed." };
+    }
+
+    const archived = await repository.updateActive(
+      terrarium.id,
+      userId,
+      { status: "completed", completedAt: new Date(now()) },
+      tx
+    );
+
+    if (archived.count === 0) {
+      return { status: 409, error: "Terrarium changed concurrently." };
+    }
+
+    const next = await createNext(userId, { repository, tx, ...rest });
+
+    return {
+      archived: { ...terrarium, status: "completed" },
+      terrarium: next
+    };
+  });
+}

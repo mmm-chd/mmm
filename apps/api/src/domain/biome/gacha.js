@@ -64,9 +64,9 @@ export function gachaWeights({
   return { entries, undiscovered, hardPity, config: normalized };
 }
 
-function draw(entries, random) {
+function draw(entries, value) {
   const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
-  let target = random() * total;
+  let target = value * total;
 
   for (const entry of entries) {
     target -= entry.weight;
@@ -97,10 +97,12 @@ export function selectBiome({
   const pool = hardPity
     ? entries.filter((entry) => undiscovered.includes(entry.id))
     : entries;
-  const biomeId = draw(pool, random);
+  const roll = random();
+  const biomeId = draw(pool, roll);
 
   return {
     biomeId,
+    roll,
     hardPity,
     isNew: !discovered.includes(biomeId),
     pityAfter: discovered.includes(biomeId) ? pullsSinceNew + 1 : 0,
