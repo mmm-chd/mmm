@@ -3,7 +3,7 @@ import { logicalDate } from "../../domain/time/logical-date.js";
 import * as prismaRepository from "./repository.js";
 import * as prismaSessions from "../daily-sessions/repository.js";
 import * as prismaTerrariums from "../terrariums/repository.js";
-import { advanceInTransaction, replaceInTransaction } from "../terrariums/service.js";
+import { advanceInTransaction, replaceInTransaction, toPublicTerrarium } from "../terrariums/service.js";
 
 // Matches the current Website daily cap.
 export const DAILY_ACTIVITY_CAP = 3;
@@ -48,7 +48,7 @@ export async function completeActivity(
     if (existing) {
       return {
         completion: existing,
-        terrarium: await terrariums.findActive(userId, tx),
+        terrarium: toPublicTerrarium(await terrariums.findActive(userId, tx)),
         replayed: true
       };
     }
@@ -121,7 +121,7 @@ export async function completeActivity(
 
     return {
       completion,
-      terrarium,
+      terrarium: toPublicTerrarium(terrarium),
       completed: advanced.completed,
       ...(archivedTerrariumId ? { archivedTerrariumId } : {})
     };

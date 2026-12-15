@@ -17,6 +17,22 @@
       "description": "Snapshot, konfigurasi, dan command timer Pomodoro."
     },
     {
+      "name": "Terrariums",
+      "description": "Instance Terrarium, archive, dan progression."
+    },
+    {
+      "name": "Biomes",
+      "description": "Katalog biome dan koleksi user."
+    },
+    {
+      "name": "Activities",
+      "description": "Katalog aktivitas dan completion."
+    },
+    {
+      "name": "Daily Sessions",
+      "description": "Sesi harian dan aktivitas yang di-assign."
+    },
+    {
       "name": "Realtime",
       "description": "Token JWT berumur pendek untuk Supabase Realtime."
     }
@@ -417,6 +433,459 @@
           "error": {
             "type": "string",
             "description": "Pesan error yang aman ditampilkan ke client."
+          }
+        }
+      },
+      "Activity": {
+        "type": "object",
+        "description": "Satu aktivitas dari katalog.",
+        "required": ["id", "label", "kind"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID stabil aktivitas."
+          },
+          "label": {
+            "type": "string",
+            "description": "Label tampilan aktivitas."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["body", "social", "calm", "creative"],
+            "description": "Kategori aktivitas."
+          }
+        }
+      },
+      "ActivityList": {
+        "type": "object",
+        "description": "Daftar aktivitas dari katalog.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Activity" },
+            "description": "Aktivitas yang cocok dengan filter."
+          }
+        }
+      },
+      "Biome": {
+        "type": "object",
+        "description": "Definisi biome dari katalog backend.",
+        "required": ["id", "label", "plants"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID biome, misalnya forest."
+          },
+          "label": {
+            "type": "string",
+            "description": "Nama tampilan biome."
+          },
+          "plants": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Species tanaman milik biome."
+          }
+        }
+      },
+      "BiomeList": {
+        "type": "object",
+        "description": "Katalog biome statis.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Biome" },
+            "description": "Seluruh biome aktif."
+          }
+        }
+      },
+      "BiomeCollectionItem": {
+        "type": "object",
+        "description": "Ringkasan satu biome yang pernah diperoleh user.",
+        "required": ["biomeId", "obtainedCount", "firstObtainedAt"],
+        "properties": {
+          "biomeId": {
+            "type": "string",
+            "description": "ID biome yang diperoleh."
+          },
+          "obtainedCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Berapa kali biome ini diperoleh."
+          },
+          "firstObtainedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu pertama kali diperoleh."
+          }
+        }
+      },
+      "PityState": {
+        "type": "object",
+        "description": "Counter pity gacha milik user.",
+        "required": ["pullsSinceNew", "totalPulls"],
+        "properties": {
+          "pullsSinceNew": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jumlah pull sejak biome baru terakhir."
+          },
+          "totalPulls": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Total pull sepanjang masa."
+          }
+        }
+      },
+      "BiomeCollection": {
+        "type": "object",
+        "description": "Koleksi biome user beserta pity.",
+        "required": ["items", "pity"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BiomeCollectionItem" },
+            "description": "Biome yang pernah diperoleh."
+          },
+          "pity": {
+            "$ref": "#/components/schemas/PityState",
+            "description": "Counter pity saat ini."
+          }
+        }
+      },
+      "FormationElement": {
+        "type": "object",
+        "description": "Elemen dalam definisi formasi.",
+        "required": ["id", "type", "maxStage", "required"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID elemen yang stabil."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["growth", "one-time", "transient"],
+            "description": "Klasifikasi elemen."
+          },
+          "maxStage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Stage maksimum elemen."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah elemen wajib untuk fully formed."
+          }
+        }
+      },
+      "FormationEvent": {
+        "type": "object",
+        "description": "Satu langkah progression berurutan.",
+        "required": ["eventId", "elementId", "action", "stage"],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "description": "ID unik event."
+          },
+          "elementId": {
+            "type": "string",
+            "description": "Elemen yang berubah."
+          },
+          "action": {
+            "type": "string",
+            "enum": ["grow", "reveal"],
+            "description": "Jenis perubahan visual."
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Target stage absolut setelah event."
+          }
+        }
+      },
+      "FormationDefinition": {
+        "type": "object",
+        "description": "Progression script untuk satu biome.",
+        "required": ["biomeId", "version", "elements", "events"],
+        "properties": {
+          "biomeId": {
+            "type": "string",
+            "description": "Biome pemilik definisi."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi definisi formasi."
+          },
+          "elements": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FormationElement" },
+            "description": "Elemen yang terlibat."
+          },
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FormationEvent" },
+            "description": "Urutan event formasi."
+          }
+        }
+      },
+      "AssetManifest": {
+        "type": "object",
+        "description": "Pemetaan elemen biome ke Asset ID stabil; tanpa path fisik.",
+        "required": ["biomeId", "version", "assets"],
+        "properties": {
+          "biomeId": {
+            "type": "string",
+            "description": "Biome pemilik manifest."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi manifest aset."
+          },
+          "assets": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Element ID ke Asset ID."
+          }
+        }
+      },
+      "DefinitionVersions": {
+        "type": "object",
+        "description": "Versi definisi yang terikat pada satu Terrarium.",
+        "required": ["biome", "manifest", "formation"],
+        "properties": {
+          "biome": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi definisi biome."
+          },
+          "manifest": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi asset manifest."
+          },
+          "formation": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi formation definition."
+          }
+        }
+      },
+      "TerrariumSummary": {
+        "type": "object",
+        "description": "Bentuk publik satu instance Terrarium.",
+        "required": [
+          "id",
+          "biomeId",
+          "versions",
+          "status",
+          "formationStep",
+          "startedAt",
+          "completedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID instance Terrarium."
+          },
+          "biomeId": {
+            "type": "string",
+            "description": "Biome yang di-assign."
+          },
+          "versions": {
+            "$ref": "#/components/schemas/DefinitionVersions",
+            "description": "Versi definisi saat instance dibuat."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "completed"],
+            "description": "Status lifecycle."
+          },
+          "formationStep": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jumlah event formasi yang selesai."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu instance dibuat."
+          },
+          "completedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu fully formed dan diarsipkan."
+          }
+        }
+      },
+      "TerrariumElementState": {
+        "type": "object",
+        "description": "Stage satu elemen pada Terrarium aktif.",
+        "required": ["id", "type", "required", "stage", "maxStage"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID elemen."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["growth", "one-time", "transient"],
+            "description": "Klasifikasi elemen."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah elemen wajib."
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Stage saat ini."
+          },
+          "maxStage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Stage maksimum."
+          }
+        }
+      },
+      "TerrariumCurrent": {
+        "type": "object",
+        "description": "Terrarium aktif beserta definisi dan stage elemennya.",
+        "required": ["terrarium", "formation", "manifest", "elements"],
+        "properties": {
+          "terrarium": {
+            "$ref": "#/components/schemas/TerrariumSummary",
+            "description": "Instance aktif."
+          },
+          "formation": {
+            "$ref": "#/components/schemas/FormationDefinition",
+            "description": "Definisi formasi yang berlaku."
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/AssetManifest",
+            "description": "Manifest aset yang berlaku."
+          },
+          "elements": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TerrariumElementState" },
+            "description": "Stage setiap elemen."
+          }
+        }
+      },
+      "TerrariumArchive": {
+        "type": "object",
+        "description": "Halaman archive Terrarium selesai.",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TerrariumSummary" },
+            "description": "Terrarium selesai, terbaru dulu."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Cursor halaman berikutnya atau null."
+          }
+        }
+      },
+      "DailyActivity": {
+        "type": "object",
+        "description": "Aktivitas yang di-assign ke sesi harian.",
+        "required": ["activityId", "position"],
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "description": "ID aktivitas dari katalog."
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Urutan tampil."
+          }
+        }
+      },
+      "DailySession": {
+        "type": "object",
+        "description": "Sesi aktivitas untuk satu tanggal logis.",
+        "required": ["id", "date", "activities"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID sesi."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Tanggal logis YYYY-MM-DD (batas 04:00, Asia/Jakarta)."
+          },
+          "activities": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/DailyActivity" },
+            "description": "Aktivitas yang di-assign."
+          }
+        }
+      },
+      "CompletionInput": {
+        "type": "object",
+        "description": "Body untuk mencatat satu completion.",
+        "required": ["activityId"],
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "description": "ID aktivitas dari katalog."
+          }
+        }
+      },
+      "ActivityCompletionRecord": {
+        "type": "object",
+        "description": "Completion yang tersimpan.",
+        "required": ["id", "activityId", "dailySessionId", "completedAt"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID completion."
+          },
+          "activityId": {
+            "type": "string",
+            "description": "Aktivitas yang diselesaikan."
+          },
+          "dailySessionId": {
+            "type": "string",
+            "description": "Sesi harian tempat completion dicatat."
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu completion dicatat."
+          }
+        }
+      },
+      "CompletionResult": {
+        "type": "object",
+        "description": "Hasil completion beserta Terrarium terbaru.",
+        "required": ["completion", "terrarium"],
+        "properties": {
+          "completion": {
+            "$ref": "#/components/schemas/ActivityCompletionRecord",
+            "description": "Completion yang tersimpan atau di-replay."
+          },
+          "terrarium": {
+            "$ref": "#/components/schemas/TerrariumSummary",
+            "description": "Terrarium aktif setelah progression."
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "True bila event terakhir selesai pada request ini."
+          },
+          "archivedTerrariumId": {
+            "type": "string",
+            "description": "ID Terrarium yang diarsipkan bila siklus selesai."
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True bila Idempotency-Key yang sama diputar ulang."
           }
         }
       }
@@ -951,6 +1420,345 @@
           },
           "500": {
             "description": "Command gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activities": {
+      "get": {
+        "tags": ["Activities"],
+        "summary": "List activities",
+        "description": "Mengembalikan katalog aktivitas. Filter opsional dengan kind.",
+        "operationId": "listActivities",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["body", "social", "calm", "creative"]
+            },
+            "description": "Filter kategori aktivitas."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar aktivitas.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ActivityList" }
+              }
+            }
+          },
+          "422": {
+            "description": "Kind tidak dikenal.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/biomes": {
+      "get": {
+        "tags": ["Biomes"],
+        "summary": "List biomes",
+        "description": "Katalog biome statis milik backend.",
+        "operationId": "listBiomes",
+        "responses": {
+          "200": {
+            "description": "Daftar biome.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BiomeList" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/biomes/collection": {
+      "get": {
+        "tags": ["Biomes"],
+        "summary": "Get biome collection",
+        "description": "Biome yang pernah diperoleh user beserta counter pity.",
+        "operationId": "getBiomeCollection",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Koleksi biome user.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BiomeCollection" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat koleksi biome.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/daily-sessions/current": {
+      "get": {
+        "tags": ["Daily Sessions"],
+        "summary": "Get the current daily session",
+        "description": "Sesi untuk tanggal logis server (batas 04:00, Asia/Jakarta), dibuat bila belum ada.",
+        "operationId": "getCurrentDailySession",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Sesi hari ini.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DailySession" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat sesi harian.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activity-completions": {
+      "post": {
+        "tags": ["Activities"],
+        "summary": "Complete an activity",
+        "description": "Mencatat satu completion dan memajukan Terrarium tepat satu event. Idempotent lewat header Idempotency-Key.",
+        "operationId": "completeActivity",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "ID unik request. Retry memakai nilai yang sama agar tidak diterapkan dua kali."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CompletionInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Completion tersimpan atau di-replay.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CompletionResult" }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key atau activityId tidak ada.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Belum ada Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Cap harian, aktivitas ganda, konflik revision, atau Terrarium sudah fully formed.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": {
+            "description": "Aktivitas tidak ada di katalog.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal mencatat completion.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrariums": {
+      "post": {
+        "tags": ["Terrariums"],
+        "summary": "Open the active Terrarium",
+        "description": "Idempotent: membuat Terrarium pertama lewat gacha bila belum ada, lalu mengembalikan Terrarium aktif.",
+        "operationId": "openTerrarium",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumCurrent" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal membuka Terrarium.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrariums/current": {
+      "get": {
+        "tags": ["Terrariums"],
+        "summary": "Get the active Terrarium",
+        "description": "Terrarium aktif beserta definisi teresolusi dan stage elemen. Tidak menulis.",
+        "operationId": "getCurrentTerrarium",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumCurrent" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Belum ada Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat Terrarium.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrariums/archive": {
+      "get": {
+        "tags": ["Terrariums"],
+        "summary": "List archived Terrariums",
+        "description": "Terrarium yang sudah fully formed, terbaru dulu, dengan cursor pagination.",
+        "operationId": "listTerrariumArchive",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 },
+            "description": "Jumlah item per halaman."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "ID Terrarium terakhir dari halaman sebelumnya."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Satu halaman archive.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumArchive" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat archive.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }

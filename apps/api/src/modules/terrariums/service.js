@@ -46,6 +46,10 @@ function publicTerrarium(terrarium) {
   };
 }
 
+export function toPublicTerrarium(terrarium) {
+  return terrarium ? publicTerrarium(terrarium) : null;
+}
+
 /** Active Terrarium with its resolved definitions and element stages. */
 export async function getCurrent(userId, options = {}) {
   const { repository = prismaRepository } = options;
