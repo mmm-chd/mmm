@@ -41,89 +41,124 @@ export async function completeActivity(
     random
   } = options;
   const key = actionId.trim();
+  // Create the day's session before the transaction: an upsert race cannot be
+  // recovered inside an aborted Postgres transaction.
+  let session;
 
-  return repository.transaction(async (tx) => {
-    const existing = await repository.findCompletion(userId, key, tx);
+  try {
+    session = await sessions.ensureSession(userId, logicalDate(now()));
+  } catch (error) {
+    if (error?.code !== "P2002") throw error;
 
-    if (existing) {
-      return {
-        completion: existing,
+    session = await sessions.findSessionWithAssignments(
+      userId,
+      logicalDate(now())
+    );
+  }
+
+  try {
+    return await repository.transaction(async (tx) => {
+      const replay = async (completion) => ({
+        completion,
         terrarium: toPublicTerrarium(await terrariums.findActive(userId, tx)),
         replayed: true
-      };
-    }
+      });
+      const existing = await repository.findCompletion(userId, key, tx);
 
-    const date = logicalDate(now());
-    const session = await sessions.ensureSession(userId, date, tx);
+      if (existing) return replay(existing);
 
-    // One writer at a time per session; keeps the cap and duplicate checks honest.
-    await sessions.lockSession(session.id, tx);
+      // One writer at a time per session; keeps the cap and duplicate checks honest.
+      await sessions.lockSession(session.id, tx);
 
-    if ((await repository.countCompletions(session.id, tx)) >= cap) {
-      return { status: 409, error: "Daily activity limit reached." };
-    }
+      // A concurrent request with the same key may have committed while waiting.
+      const locked = await repository.findCompletion(userId, key, tx);
 
-    if (
-      (await repository.countActivityCompletions(
-        session.id,
-        activity.id,
-        tx
-      )) > 0
-    ) {
-      return { status: 409, error: "Activity already completed today." };
-    }
+      if (locked) return replay(locked);
 
-    const advanced = await advanceInTransaction(userId, {
-      repository: terrariums,
-      tx,
-      now
-    });
+      if ((await repository.countCompletions(session.id, tx)) >= cap) {
+        return { status: 409, error: "Daily activity limit reached." };
+      }
 
-    if (advanced.status) return advanced;
+      if (
+        (await repository.countActivityCompletions(
+          session.id,
+          activity.id,
+          tx
+        )) > 0
+      ) {
+        return { status: 409, error: "Activity already completed today." };
+      }
 
-    if (advanced.changed === false) {
-      return { status: 409, error: "Terrarium is fully formed." };
-    }
-
-    let terrarium = advanced.terrarium;
-    let archivedTerrariumId;
-
-    if (advanced.completed) {
-      const replaced = await replaceInTransaction(userId, {
+      const advanced = await advanceInTransaction(userId, {
         repository: terrariums,
         tx,
-        gachaConfig,
-        random,
         now
       });
 
-      if (replaced.status) {
-        // Roll the whole transaction back instead of committing a half state.
-        const failure = new Error(replaced.error);
+      if (advanced.status) return advanced;
 
-        failure.status = replaced.status;
-        throw failure;
+      if (advanced.changed === false) {
+        return { status: 409, error: "Terrarium is fully formed." };
       }
 
-      terrarium = replaced.terrarium;
-      archivedTerrariumId = replaced.archived.id;
+      let terrarium = advanced.terrarium;
+      let archivedTerrariumId;
+
+      if (advanced.completed) {
+        const replaced = await replaceInTransaction(userId, {
+          repository: terrariums,
+          tx,
+          gachaConfig,
+          random,
+          now
+        });
+
+        if (replaced.status) {
+          // Roll the whole transaction back instead of committing a half state.
+          const failure = new Error(replaced.error);
+
+          failure.status = replaced.status;
+          throw failure;
+        }
+
+        terrarium = replaced.terrarium;
+        archivedTerrariumId = replaced.archived.id;
+      }
+
+      const completion = await repository.createCompletion(
+        {
+          userId,
+          dailySessionId: session.id,
+          activityId: activity.id,
+          actionId: key
+        },
+        tx
+      );
+
+      return {
+        completion,
+        terrarium: toPublicTerrarium(terrarium),
+        completed: advanced.completed,
+        ...(archivedTerrariumId ? { archivedTerrariumId } : {})
+      };
+    });
+  } catch (error) {
+    // Same key committed by a concurrent request: the unique actionId wins.
+    if (
+      error?.code === "P2002" &&
+      String(error.meta?.target).includes("actionId")
+    ) {
+      const completion = await repository.findCompletion(userId, key);
+
+      if (completion) {
+        return {
+          completion,
+          terrarium: toPublicTerrarium(await terrariums.findActive(userId)),
+          replayed: true
+        };
+      }
     }
 
-    const completion = await repository.createCompletion(
-      {
-        userId,
-        dailySessionId: session.id,
-        activityId: activity.id,
-        actionId: key
-      },
-      tx
-    );
-
-    return {
-      completion,
-      terrarium: toPublicTerrarium(terrarium),
-      completed: advanced.completed,
-      ...(archivedTerrariumId ? { archivedTerrariumId } : {})
-    };
-  });
+    throw error;
+  }
 }

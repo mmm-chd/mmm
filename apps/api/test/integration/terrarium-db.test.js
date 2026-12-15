@@ -201,3 +201,62 @@ test("current is null before the first Terrarium", { skip }, async (t) => {
 
   assert.equal(await getCurrent(user.id), null);
 });
+
+test("concurrent completions respect the daily cap", { skip }, async (t) => {
+  const prisma = getPrisma();
+  const user = await withUser(t);
+
+  await openCurrent(user.id, { gachaConfig: GACHA_CONFIG });
+
+  const results = await Promise.all([
+    completeActivity(
+      user.id,
+      { activityId: "walk", actionId: "parallel-1" },
+      { gachaConfig: GACHA_CONFIG, cap: 1 }
+    ),
+    completeActivity(
+      user.id,
+      { activityId: "read", actionId: "parallel-2" },
+      { gachaConfig: GACHA_CONFIG, cap: 1 }
+    )
+  ]);
+
+  assert.equal(results.filter((result) => result.completion).length, 1);
+  assert.equal(results.filter((result) => result.status === 409).length, 1);
+  assert.equal(
+    await prisma.activityCompletion.count({ where: { userId: user.id } }),
+    1
+  );
+});
+
+test("the same Idempotency-Key in parallel is applied once", { skip }, async (t) => {
+  const prisma = getPrisma();
+  const user = await withUser(t);
+
+  await openCurrent(user.id, { gachaConfig: GACHA_CONFIG });
+
+  const results = await Promise.all([
+    completeActivity(
+      user.id,
+      { activityId: "walk", actionId: "same-key" },
+      { gachaConfig: GACHA_CONFIG }
+    ),
+    completeActivity(
+      user.id,
+      { activityId: "walk", actionId: "same-key" },
+      { gachaConfig: GACHA_CONFIG }
+    )
+  ]);
+
+  assert.ok(results.every((result) => result.completion?.id));
+  assert.equal(
+    await prisma.activityCompletion.count({ where: { userId: user.id } }),
+    1
+  );
+
+  const terrarium = await prisma.terrarium.findFirst({
+    where: { userId: user.id, status: "active" }
+  });
+
+  assert.equal(terrarium.formationStep, 1);
+});
