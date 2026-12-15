@@ -1,4 +1,7 @@
 import { useEffect, useRef } from "react";
+// Pixi's default shader/uniform sync uses eval, which page CSP can block.
+// This entry installs the eval-free polyfills instead.
+import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import { ringLayout, silhouetteCells } from "./decoration-pixels.js";
 
