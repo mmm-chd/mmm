@@ -1,23 +1,59 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { ActivityPanel, PixelTabs } from "@/components/activities/ActivityPanel";
 import { AppShell } from "@/components/layout/AppShell";
 import { useTerrarium } from "@/store/useTerrarium";
 import { TerrariumScene } from "@/components/scene/TerrariumScene";
+import { ActivityList } from "@/components/activities/ActivityList";
+import { ACTIVITY_TABS, ACTIVITIES } from "@/config/activities";
+import { PomodoroPanel } from "@/components/panels/PomodoroPanel";
 
 const JAR_SHAPES = ["wide", "horizontal"];
 
 export function TerrariumApp() {
   const terrarium = useTerrarium();
+
   const [foliageStep, setFoliageStep] = useState(0);
   const [foundationStep, setFoundationStep] = useState(0);
   const [grassStep, setGrassStep] = useState(0);
   const [fireflyStep, setFireflyStep] = useState(0);
+  const [treeStep, setTreeStep] = useState(0);
+  const [bambooStep, setBambooStep] = useState(0);
   const [jarShapeIndex, setJarShapeIndex] = useState(0);
+  const [lanternStep, setLanternStep] = useState(0);
+  const [logStep, setLogStep] = useState(0);
+  const [houseStep, setHouseStep] = useState(0);
+  const [leafStep, setLeafStep] = useState(0);  
+  const [flowerStep, setFlowerStep] = useState(0);
+  const [glassStep, setGlassStep] = useState(0);
+  const [activeTab, setActiveTab] = useState(ACTIVITY_TABS[0].id);
+  const [doneIds, setDoneIds] = useState([]);
+  const [activityNotes, setActivityNotes] = useState({});
+  const [open, setOpen] = useState(true);
+  const toggle = () => setOpen((value) => !value);
 
   const selectedJarShape = JAR_SHAPES[jarShapeIndex];
   const foundationComplete = foundationStep >= 4;
+
+  const remaining = Math.max(0, ACTIVITIES.length - doneIds.length);
+
+  const canDo = (activityId) => {
+    return remaining > 0 && !doneIds.includes(activityId);
+  };
+
+  const handleCompleteActivity = (activityId, note) => {
+    if (doneIds.includes(activityId)) return;
+    if (remaining <= 0) return;
+
+    setDoneIds((current) => [...current, activityId]);
+
+    setActivityNotes((current) => ({
+      ...current,
+      [activityId]: note,
+    }));
+  };
 
   if (!terrarium.hydrated) {
     return (
@@ -43,11 +79,19 @@ export function TerrariumApp() {
         foliageStep={foliageStep}
         grassStep={grassStep}
         fireflyStep={fireflyStep}
+        treeStep={treeStep}
         jarShape={terrarium.jarShape}
+        bambooStep={bambooStep}
+        lanternStep={lanternStep}
+        logStep={logStep}
+        houseStep={houseStep}
+        leafStep={leafStep}
+        flowerStep={flowerStep}
+        glassStep={glassStep}
       />
 
       {/* Debug Controllers */}
-      <div className="fixed bottom-5 left-1/2 z-50 flex max-h-[70vh] -translate-x-1/2 flex-col gap-3 overflow-y-auto rounded-xl bg-[#26372c]/95 p-4 text-white shadow-lg">
+      <div className="fixed bottom-5 left-1/2 z-50 flex max-h-[70vh] w-[min(92vw,360px)] -translate-x-1/2 flex-col gap-3 overflow-y-auto rounded-xl bg-[#26372c]/95 p-4 text-white shadow-lg">
 
         {/* Foundation */}
         <div className="flex items-center justify-between gap-5">
@@ -127,7 +171,7 @@ export function TerrariumApp() {
 
         <div className="h-px bg-white/15" />
 
-        {/* Fireflies - tetap independen */}
+        {/* Fireflies */}
         <div className="flex items-center justify-between gap-5">
           <span className="min-w-24 text-sm">Fireflies</span>
 
@@ -160,50 +204,241 @@ export function TerrariumApp() {
 
         <div className="h-px bg-white/15" />
 
-        {/* Jar Shape */}
-        {/* <div className="flex items-center justify-between gap-5">
-          <span className="min-w-24 text-sm">Jar Shape</span>
+        {/* Tree */}
+        <div className="flex items-center justify-between gap-5">
+          <span className="min-w-24 text-sm">Tree</span>
 
           <div className="flex items-center gap-3">
             <button
               onClick={() =>
-                setJarShapeIndex((index) => Math.max(0, index - 1))
+                setTreeStep((step) => Math.max(0, step - 1))
               }
-              disabled={jarShapeIndex === 0}
+              disabled={treeStep === 0}
               className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
             >
               −
             </button>
 
-            <span className="min-w-28 text-center text-sm">
-              {selectedJarShape === "wide" ? "Wide" : "Horizontal"}
+            <span className="min-w-8 text-center text-sm">
+              {treeStep}/2
             </span>
 
             <button
               onClick={() =>
-                setJarShapeIndex((index) =>
-                  Math.min(JAR_SHAPES.length - 1, index + 1)
-                )
+                setTreeStep((step) => Math.min(2, step + 1))
               }
-              disabled={jarShapeIndex === JAR_SHAPES.length - 1}
+              disabled={treeStep === 2}
               className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
             >
               +
             </button>
           </div>
-        </div> */}
-      </div>
-      <div>
-        <p>Foliage</p>
+        </div>
 
-        <button onClick={() => setFoliageStep(0)}>
-          0/1
-        </button>
+        {/* Bamboo */}
+        <div className="flex items-center justify-between gap-5">
+          <span className="min-w-24 text-sm">Bamboo</span>
 
-        <button onClick={() => setFoliageStep(1)}>
-          1/1
-        </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() =>
+                setBambooStep((step) => Math.max(0, step - 1))
+              }
+              disabled={bambooStep === 0}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              −
+            </button>
+
+            <span className="min-w-8 text-center text-sm">
+              {bambooStep}/2
+            </span>
+
+            <button
+              onClick={() =>
+                setBambooStep((step) => Math.min(2, step + 1))
+              }
+              disabled={bambooStep === 2}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="h-px bg-white/15" />
+
+        <div className="flex items-center justify-between gap-5">
+          <span className="min-w-24 text-sm">Lantern</span>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setLanternStep(0)}
+              disabled={lanternStep === 0}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              −
+            </button>
+
+            <span className="min-w-8 text-center text-sm">
+              {lanternStep}/1
+            </span>
+
+            <button
+              onClick={() => setLanternStep(1)}
+              disabled={lanternStep === 1}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="h-px bg-white/15" />
+
+        <div className="flex items-center justify-between gap-5">
+          <span className="min-w-24 text-sm">Log</span>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setLogStep(0)}
+              disabled={logStep === 0}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              −
+            </button>
+
+            <span className="min-w-8 text-center text-sm">
+              {logStep}/1
+            </span>
+
+            <button
+              onClick={() => setLogStep(1)}
+              disabled={logStep === 1}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="h-px bg-white/15" />
+
+        <div className="flex items-center justify-between gap-5">
+          <span className="min-w-24 text-sm">House</span>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setHouseStep(0)}
+              disabled={houseStep === 0}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              −
+            </button>
+
+            <span className="min-w-8 text-center text-sm">
+              {houseStep}/1
+            </span>
+
+            <button
+              onClick={() => setHouseStep(1)}
+              disabled={houseStep === 1}
+              className="rounded-lg bg-white/15 px-4 py-2 disabled:opacity-30"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">Leaf</span>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setLeafStep(0)}
+              className={`rounded px-3 py-1 text-xs ${
+                leafStep === 0
+                  ? "bg-green-700 text-white"
+                  : "bg-stone-200 text-stone-700"
+              }`}
+            >
+              0
+            </button>
+
+            <button
+              onClick={() => setLeafStep(1)}
+              className={`rounded px-3 py-1 text-xs ${
+                leafStep === 1
+                  ? "bg-green-700 text-white"
+                  : "bg-stone-200 text-stone-700"
+              }`}
+            >
+              1
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">Flowers</span>
+
+          <div className="flex items-center gap-2">
+            {[0, 1].map((step) => (
+              <button
+                key={step}
+                onClick={() => setFlowerStep(step)}
+                className={`rounded px-3 py-1 text-xs ${
+                  flowerStep === step
+                    ? "bg-green-700 text-white"
+                    : "bg-stone-200 text-stone-700"
+                }`}
+              >
+                {step}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">Glass</span>
+
+          <div className="flex items-center gap-2">
+            {[0, 1, 2].map((step) => (
+              <button
+                key={step}
+                onClick={() => setGlassStep(step)}
+                className={`rounded px-3 py-1 text-xs ${
+                  glassStep === step
+                    ? "bg-green-700 text-white"
+                    : "bg-stone-200 text-stone-700"
+                }`}
+              >
+                {step}
+              </button>
+            ))}
+          </div>
+        </div>
+        
       </div>
+      
+      <PomodoroPanel />
+      <ActivityPanel
+        open={open}
+        onToggle={toggle}
+        tabs={
+          <PixelTabs
+            tabs={ACTIVITY_TABS}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
+        }
+      >
+        <ActivityList
+          activeTab={activeTab}
+          doneIds={doneIds}
+          canDo={canDo}
+          onComplete={handleCompleteActivity}
+        />
+      </ActivityPanel>
     </AppShell>
   );
 }

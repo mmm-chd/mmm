@@ -1,5 +1,12 @@
-import { TerrariumApp } from "@/components/TerrariumApp";
+
+import { OpeningSequence } from "@/components/opening/OpeningSequence";
+import WorkStateBridge from "./work-state-bridge";
 
 export default function Page() {
-  return <TerrariumApp />;
+  return (
+    <>
+      <WorkStateBridge />
+      <OpeningSequence />
+    </>
+  );
 }
