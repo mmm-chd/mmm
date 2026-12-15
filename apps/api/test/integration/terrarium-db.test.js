@@ -9,7 +9,10 @@ import {
   openCurrent
 } from "../../src/modules/terrariums/service.js";
 import { getCollection } from "../../src/modules/biomes/service.js";
-import { currentSession } from "../../src/modules/daily-sessions/service.js";
+import {
+  currentSession,
+  currentSessionView
+} from "../../src/modules/daily-sessions/service.js";
 import { completeActivity } from "../../src/modules/activities/service.js";
 
 // Runs only through `pnpm test:db`, which points DATABASE_URL at a disposable DB.
@@ -88,18 +91,23 @@ test("completions are capped, deduplicated, and idempotent", { skip }, async (t)
 
   await openCurrent(user.id, { gachaConfig: GACHA_CONFIG });
 
+  const session = await currentSessionView(user.id);
+  const [firstActivity, ...others] = session.activities.map(
+    (assignment) => assignment.activityId
+  );
+
   const first = await completeActivity(
     user.id,
-    { activityId: "walk", actionId: "action-1" },
+    { activityId: firstActivity, actionId: "action-1" },
     { gachaConfig: GACHA_CONFIG }
   );
 
-  assert.equal(first.completion.activityId, "walk");
+  assert.equal(first.completion.activityId, firstActivity);
   assert.equal(first.terrarium.userId, undefined);
 
   const replay = await completeActivity(
     user.id,
-    { activityId: "walk", actionId: "action-1" },
+    { activityId: firstActivity, actionId: "action-1" },
     { gachaConfig: GACHA_CONFIG }
   );
 
@@ -108,26 +116,26 @@ test("completions are capped, deduplicated, and idempotent", { skip }, async (t)
 
   const duplicate = await completeActivity(
     user.id,
-    { activityId: "walk", actionId: "action-2" },
+    { activityId: firstActivity, actionId: "action-2" },
     { gachaConfig: GACHA_CONFIG }
   );
 
   assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.error, "Activity already completed today.");
 
-  await completeActivity(
-    user.id,
-    { activityId: "read", actionId: "action-3" },
-    { gachaConfig: GACHA_CONFIG }
-  );
-  await completeActivity(
-    user.id,
-    { activityId: "doodle", actionId: "action-4" },
-    { gachaConfig: GACHA_CONFIG }
-  );
+  for (const [index, activityId] of others.entries()) {
+    const result = await completeActivity(
+      user.id,
+      { activityId, actionId: `action-${index + 3}` },
+      { gachaConfig: GACHA_CONFIG }
+    );
+
+    assert.ok(result.completion, `completing ${activityId} failed`);
+  }
 
   const capped = await completeActivity(
     user.id,
-    { activityId: "tea", actionId: "action-5" },
+    { activityId: firstActivity, actionId: "action-cap" },
     { gachaConfig: GACHA_CONFIG }
   );
 
@@ -146,9 +154,10 @@ test("the final event archives the Terrarium and starts the next", { skip }, asy
     assert.ok(result.changed, `advance ${index} did not change the Terrarium`);
   }
 
+  const session = await currentSessionView(user.id);
   const final = await completeActivity(
     user.id,
-    { activityId: "walk", actionId: "final-action" },
+    { activityId: session.activities[0].activityId, actionId: "final-action" },
     { gachaConfig: GACHA_CONFIG }
   );
 
@@ -202,22 +211,25 @@ test("current is null before the first Terrarium", { skip }, async (t) => {
   assert.equal(await getCurrent(user.id), null);
 });
 
-test("concurrent completions respect the daily cap", { skip }, async (t) => {
+test("concurrent completions of one assignment apply once", { skip }, async (t) => {
   const prisma = getPrisma();
   const user = await withUser(t);
 
   await openCurrent(user.id, { gachaConfig: GACHA_CONFIG });
 
+  const session = await currentSessionView(user.id);
+  const activityId = session.activities[0].activityId;
+
   const results = await Promise.all([
     completeActivity(
       user.id,
-      { activityId: "walk", actionId: "parallel-1" },
-      { gachaConfig: GACHA_CONFIG, cap: 1 }
+      { activityId, actionId: "parallel-1" },
+      { gachaConfig: GACHA_CONFIG }
     ),
     completeActivity(
       user.id,
-      { activityId: "read", actionId: "parallel-2" },
-      { gachaConfig: GACHA_CONFIG, cap: 1 }
+      { activityId, actionId: "parallel-2" },
+      { gachaConfig: GACHA_CONFIG }
     )
   ]);
 
@@ -235,15 +247,17 @@ test("the same Idempotency-Key in parallel is applied once", { skip }, async (t)
 
   await openCurrent(user.id, { gachaConfig: GACHA_CONFIG });
 
+  const session = await currentSessionView(user.id);
+  const activityId = session.activities[0].activityId;
   const results = await Promise.all([
     completeActivity(
       user.id,
-      { activityId: "walk", actionId: "same-key" },
+      { activityId, actionId: "same-key" },
       { gachaConfig: GACHA_CONFIG }
     ),
     completeActivity(
       user.id,
-      { activityId: "walk", actionId: "same-key" },
+      { activityId, actionId: "same-key" },
       { gachaConfig: GACHA_CONFIG }
     )
   ]);

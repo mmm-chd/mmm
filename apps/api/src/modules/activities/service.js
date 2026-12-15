@@ -2,11 +2,14 @@ import { getActivity } from "../../domain/activity/catalog.js";
 import { logicalDate } from "../../domain/time/logical-date.js";
 import * as prismaRepository from "./repository.js";
 import * as prismaSessions from "../daily-sessions/repository.js";
+import * as prismaPreferences from "../onboarding/repository.js";
 import * as prismaTerrariums from "../terrariums/repository.js";
-import { advanceInTransaction, replaceInTransaction, toPublicTerrarium } from "../terrariums/service.js";
-
-// Matches the current Website daily cap.
-export const DAILY_ACTIVITY_CAP = 3;
+import { ensureAssignmentsInTransaction } from "../daily-sessions/service.js";
+import {
+  advanceInTransaction,
+  replaceInTransaction,
+  toPublicTerrarium
+} from "../terrariums/service.js";
 
 /**
  * Record one activity completion and advance the Terrarium by one event.
@@ -34,26 +37,21 @@ export async function completeActivity(
   const {
     repository = prismaRepository,
     sessions = prismaSessions,
+    preferences = prismaPreferences,
     terrariums = prismaTerrariums,
     now = Date.now,
-    cap = DAILY_ACTIVITY_CAP,
     gachaConfig,
     random
   } = options;
   const key = actionId.trim();
+  const date = logicalDate(now());
+
   // Create the day's session before the transaction: an upsert race cannot be
   // recovered inside an aborted Postgres transaction.
-  let session;
-
   try {
-    session = await sessions.ensureSession(userId, logicalDate(now()));
+    await sessions.ensureSession(userId, date);
   } catch (error) {
     if (error?.code !== "P2002") throw error;
-
-    session = await sessions.findSessionWithAssignments(
-      userId,
-      logicalDate(now())
-    );
   }
 
   try {
@@ -67,21 +65,41 @@ export async function completeActivity(
 
       if (existing) return replay(existing);
 
-      // One writer at a time per session; keeps the cap and duplicate checks honest.
-      await sessions.lockSession(session.id, tx);
+      // Also locks the session row for the rest of this transaction.
+      const daily = await ensureAssignmentsInTransaction(userId, date, {
+        tx,
+        repository: sessions,
+        preferences
+      });
+
+      if (!daily) return { status: 409, error: "No daily session." };
 
       // A concurrent request with the same key may have committed while waiting.
       const locked = await repository.findCompletion(userId, key, tx);
 
       if (locked) return replay(locked);
 
-      if ((await repository.countCompletions(session.id, tx)) >= cap) {
+      if (
+        !daily.assignments.some(
+          (assignment) => assignment.activityId === activity.id
+        )
+      ) {
+        return {
+          status: 409,
+          error: "Activity is not assigned to today's session."
+        };
+      }
+
+      if (
+        (await repository.countCompletions(daily.id, tx)) >=
+        daily.assignments.length
+      ) {
         return { status: 409, error: "Daily activity limit reached." };
       }
 
       if (
         (await repository.countActivityCompletions(
-          session.id,
+          daily.id,
           activity.id,
           tx
         )) > 0
@@ -128,7 +146,7 @@ export async function completeActivity(
       const completion = await repository.createCompletion(
         {
           userId,
-          dailySessionId: session.id,
+          dailySessionId: daily.id,
           activityId: activity.id,
           actionId: key
         },

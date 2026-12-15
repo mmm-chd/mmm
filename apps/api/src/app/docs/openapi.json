@@ -33,6 +33,10 @@
       "description": "Sesi harian dan aktivitas yang di-assign."
     },
     {
+      "name": "Onboarding",
+      "description": "Pertanyaan onboarding dan preferensi user."
+    },
+    {
       "name": "Realtime",
       "description": "Token JWT berumur pendek untuk Supabase Realtime."
     }
@@ -888,6 +892,121 @@
             "description": "True bila Idempotency-Key yang sama diputar ulang."
           }
         }
+      },
+      "OnboardingOption": {
+        "type": "object",
+        "description": "Satu opsi jawaban onboarding.",
+        "required": ["value", "label"],
+        "properties": {
+          "value": {
+            "oneOf": [{ "type": "string" }, { "type": "integer" }],
+            "description": "Nilai yang dikirim client."
+          },
+          "label": {
+            "type": "string",
+            "description": "Label tampilan opsi."
+          }
+        }
+      },
+      "OnboardingQuestion": {
+        "type": "object",
+        "description": "Satu pertanyaan onboarding.",
+        "required": ["id", "title", "type", "required", "order", "options"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID pertanyaan yang stabil."
+          },
+          "title": {
+            "type": "string",
+            "description": "Judul pertanyaan."
+          },
+          "description": {
+            "type": "string",
+            "description": "Penjelasan opsional."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["single_select", "multi_select", "text"],
+            "description": "Jenis input."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah pertanyaan wajib dijawab."
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Urutan tampil."
+          },
+          "options": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OnboardingOption" },
+            "description": "Opsi jawaban yang tersedia."
+          }
+        }
+      },
+      "OnboardingQuestionnaire": {
+        "type": "object",
+        "description": "Katalog pertanyaan onboarding yang aktif.",
+        "required": ["version", "items"],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi questionnaire."
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OnboardingQuestion" },
+            "description": "Pertanyaan aktif berurutan."
+          }
+        }
+      },
+      "OnboardingAnswers": {
+        "type": "object",
+        "description": "Jawaban per ID pertanyaan.",
+        "additionalProperties": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "integer" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        }
+      },
+      "OnboardingPreferences": {
+        "type": "object",
+        "description": "Preferensi onboarding user.",
+        "required": ["completed", "version"],
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "description": "Apakah onboarding sudah disimpan."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi katalog saat jawaban disimpan."
+          },
+          "answers": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/OnboardingAnswers" },
+              { "type": "null" }
+            ],
+            "description": "Jawaban tersimpan atau null bila belum onboarding."
+          }
+        }
+      },
+      "OnboardingPreferencesInput": {
+        "type": "object",
+        "description": "Body untuk menyimpan preferensi onboarding.",
+        "required": ["answers"],
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/OnboardingAnswers",
+            "description": "Jawaban yang divalidasi terhadap katalog aktif."
+          }
+        }
       }
     }
   },
@@ -1559,7 +1678,7 @@
       "post": {
         "tags": ["Activities"],
         "summary": "Complete an activity",
-        "description": "Mencatat satu completion dan memajukan Terrarium tepat satu event. Idempotent lewat header Idempotency-Key.",
+        "description": "Mencatat satu completion dan memajukan Terrarium tepat satu event. Aktivitas harus di-assign ke sesi hari ini; cap harian sama dengan jumlah assignment. Idempotent lewat header Idempotency-Key.",
         "operationId": "completeActivity",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
@@ -1759,6 +1878,116 @@
           },
           "500": {
             "description": "Gagal memuat archive.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/onboarding/questions": {
+      "get": {
+        "tags": ["Onboarding"],
+        "summary": "List onboarding questions",
+        "description": "Katalog pertanyaan onboarding yang aktif. Data statis milik backend.",
+        "operationId": "listOnboardingQuestions",
+        "responses": {
+          "200": {
+            "description": "Katalog pertanyaan aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OnboardingQuestionnaire" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/onboarding/preferences": {
+      "get": {
+        "tags": ["Onboarding"],
+        "summary": "Get onboarding preferences",
+        "description": "Preferensi user yang sedang login. completed=false bila belum onboarding.",
+        "operationId": "getOnboardingPreferences",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Preferensi user.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OnboardingPreferences" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat preferensi.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Onboarding"],
+        "summary": "Save onboarding preferences",
+        "description": "Memvalidasi jawaban terhadap katalog aktif lalu menyimpan. Onboarding opsional dan bisa diubah kapan saja.",
+        "operationId": "saveOnboardingPreferences",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/OnboardingPreferencesInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preferensi tersimpan.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OnboardingPreferences" }
+              }
+            }
+          },
+          "400": {
+            "description": "answers tidak ada atau bukan object.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": {
+            "description": "Jawaban tidak valid terhadap katalog aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal menyimpan preferensi.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }

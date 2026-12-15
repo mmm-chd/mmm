@@ -1,16 +1,13 @@
 import { getPrisma } from "../../lib/prisma.js";
 
+export function transaction(work) {
+  return getPrisma().$transaction(work);
+}
+
 export function findSessionWithAssignments(userId, date, tx = getPrisma()) {
   return tx.dailySession.findUnique({
     where: { userId_date: { userId, date } },
     include: { assignments: { orderBy: { position: "asc" } } }
-  });
-}
-
-export function createSession(userId, date, tx = getPrisma()) {
-  return tx.dailySession.create({
-    data: { userId, date },
-    include: { assignments: true }
   });
 }
 
@@ -23,7 +20,15 @@ export function ensureSession(userId, date, tx = getPrisma()) {
   });
 }
 
-// Serializes completions of one session so the daily cap cannot be raced.
+// Serializes writes of one session so the daily cap cannot be raced.
 export function lockSession(dailySessionId, tx = getPrisma()) {
   return tx.$queryRaw`SELECT "id" FROM "DailySession" WHERE "id" = ${dailySessionId} FOR UPDATE`;
+}
+
+export function deleteAssignments(dailySessionId, tx = getPrisma()) {
+  return tx.activityAssignment.deleteMany({ where: { dailySessionId } });
+}
+
+export function createAssignments(data, tx = getPrisma()) {
+  return tx.activityAssignment.createMany({ data });
 }

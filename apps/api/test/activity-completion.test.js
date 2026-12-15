@@ -6,10 +6,7 @@ import {
   applyFormationEvent,
   normalizeProgress
 } from "../src/domain/terrarium/progression.js";
-import {
-  DAILY_ACTIVITY_CAP,
-  completeActivity
-} from "../src/modules/activities/service.js";
+import { completeActivity } from "../src/modules/activities/service.js";
 
 const USER = "user-1";
 // 2026-12-16 02:00 Asia/Jakarta -> logical date 2026-12-15.
@@ -60,13 +57,37 @@ function createFake() {
       );
 
       if (!session) {
-        session = { id: `session-${++id}`, userId, date, assignments: [] };
+        session = {
+          id: `session-${++id}`,
+          userId,
+          date,
+          assignments: []
+        };
         state.sessions.push(session);
       }
 
       return session;
     },
+    findSessionWithAssignments: async (userId, date) =>
+      state.sessions.find(
+        (row) => row.userId === userId && row.date.getTime() === date.getTime()
+      ) ?? null,
     lockSession: async () => {},
+    deleteAssignments: async (dailySessionId) => {
+      const session = state.sessions.find((row) => row.id === dailySessionId);
+
+      if (session) session.assignments = [];
+    },
+    createAssignments: async (rows) => {
+      for (const row of rows) {
+        const session = state.sessions.find(
+          (item) => item.id === row.dailySessionId
+        );
+
+        if (session) session.assignments.push(row);
+      }
+    },
+    findPreference: async () => null,
     findActive: async (userId) =>
       state.terrariums.find(
         (row) => row.userId === userId && row.status === "active"
@@ -122,45 +143,6 @@ function seedTerrarium(fake, overrides = {}) {
   return row;
 }
 
-function seedSession(fake, completions = 0) {
-  const session = {
-    id: "session-1",
-    userId: USER,
-    date: logicalDate(EARLY),
-    assignments: []
-  };
-
-  fake.state.sessions.push(session);
-
-  for (let index = 0; index < completions; index += 1) {
-    fake.state.completions.push({
-      id: `seeded-${index}`,
-      userId: USER,
-      dailySessionId: session.id,
-      activityId: `seeded-activity-${index}`,
-      actionId: `seeded-action-${index}`,
-      completedAt: new Date()
-    });
-  }
-
-  return session;
-}
-
-function run(fake, input = {}) {
-  return completeActivity(
-    USER,
-    { activityId: "walk", actionId: "action-1", ...input },
-    {
-      repository: fake,
-      sessions: fake,
-      terrariums: fake,
-      now: () => EARLY,
-      gachaConfig: GACHA_CONFIG,
-      random: () => 0
-    }
-  );
-}
-
 function seedTerrariumAtStep(fake, steps) {
   const formation = getFormation("forest");
   let progress = normalizeProgress(null, formation);
@@ -175,9 +157,46 @@ function seedTerrariumAtStep(fake, steps) {
   });
 }
 
+function seedSession(
+  fake,
+  activityIds = ["walk", "read", "doodle", "journal"]
+) {
+  const session = {
+    id: "session-1",
+    userId: USER,
+    date: logicalDate(EARLY),
+    assignments: activityIds.map((activityId, position) => ({
+      dailySessionId: "session-1",
+      activityId,
+      position
+    }))
+  };
+
+  fake.state.sessions.push(session);
+  return session;
+}
+
+function run(fake, input = {}) {
+  return completeActivity(
+    USER,
+    { activityId: "walk", actionId: "action-1", ...input },
+    {
+      repository: fake,
+      sessions: fake,
+      preferences: fake,
+      terrariums: fake,
+      now: () => EARLY,
+      gachaConfig: GACHA_CONFIG,
+      random: () => 0
+    }
+  );
+}
+
 test("a completion advances the Terrarium by exactly one event", async () => {
   const fake = createFake();
+
   seedTerrarium(fake);
+  seedSession(fake);
 
   const result = await run(fake);
 
@@ -185,12 +204,13 @@ test("a completion advances the Terrarium by exactly one event", async () => {
   assert.equal(result.completion.userId, USER);
   assert.equal(result.terrarium.formationStep, 1);
   assert.equal(fake.state.completions.length, 1);
-  assert.equal(fake.state.sessions.length, 1);
 });
 
 test("the same Idempotency-Key is replayed without a second effect", async () => {
   const fake = createFake();
+
   seedTerrarium(fake);
+  seedSession(fake);
 
   const first = await run(fake);
   const second = await run(fake);
@@ -203,6 +223,7 @@ test("the same Idempotency-Key is replayed without a second effect", async () =>
 
 test("malformed requests and unknown activities are rejected", async () => {
   const fake = createFake();
+
   seedTerrarium(fake);
 
   assert.equal((await run(fake, { actionId: " " })).status, 400);
@@ -211,21 +232,49 @@ test("malformed requests and unknown activities are rejected", async () => {
   assert.equal(fake.state.completions.length, 0);
 });
 
-test("the daily cap is enforced", async () => {
+test("the daily cap equals the assignment count", async () => {
   const fake = createFake();
+
   seedTerrarium(fake);
-  seedSession(fake, DAILY_ACTIVITY_CAP);
+
+  const session = seedSession(fake);
+
+  for (let index = 0; index < session.assignments.length; index += 1) {
+    fake.state.completions.push({
+      id: `seeded-${index}`,
+      userId: USER,
+      dailySessionId: session.id,
+      activityId: session.assignments[index].activityId,
+      actionId: `seeded-action-${index}`,
+      completedAt: new Date()
+    });
+  }
 
   const result = await run(fake);
 
   assert.equal(result.status, 409);
   assert.equal(result.error, "Daily activity limit reached.");
-  assert.equal(fake.state.completions.length, DAILY_ACTIVITY_CAP);
+  assert.equal(fake.state.completions.length, 4);
+});
+
+test("an activity that is not assigned is rejected", async () => {
+  const fake = createFake();
+
+  seedTerrarium(fake);
+  seedSession(fake, ["read", "doodle", "journal", "music"]);
+
+  const result = await run(fake);
+
+  assert.equal(result.status, 409);
+  assert.equal(result.error, "Activity is not assigned to today's session.");
+  assert.equal(fake.state.completions.length, 0);
 });
 
 test("the same activity cannot be completed twice in a day", async () => {
   const fake = createFake();
+
   seedTerrarium(fake);
+  seedSession(fake);
 
   await run(fake, { activityId: "walk", actionId: "action-1" });
 
@@ -238,6 +287,9 @@ test("the same activity cannot be completed twice in a day", async () => {
 
 test("no active Terrarium blocks the completion", async () => {
   const fake = createFake();
+
+  seedSession(fake);
+
   const result = await run(fake);
 
   assert.equal(result.status, 404);
@@ -246,6 +298,7 @@ test("no active Terrarium blocks the completion", async () => {
 
 test("a fully formed Terrarium does not accept more completions", async () => {
   const fake = createFake();
+
   seedTerrarium(fake, {
     formationStep: 27,
     elementState: {
@@ -267,6 +320,7 @@ test("a fully formed Terrarium does not accept more completions", async () => {
       plant_mushroom: 3
     }
   });
+  seedSession(fake);
 
   const result = await run(fake);
 
@@ -278,6 +332,8 @@ test("a fully formed Terrarium does not accept more completions", async () => {
 test("the final completion archives the Terrarium and creates the next", async () => {
   const fake = createFake();
   const first = seedTerrariumAtStep(fake, 26);
+
+  seedSession(fake);
 
   const result = await run(fake);
 

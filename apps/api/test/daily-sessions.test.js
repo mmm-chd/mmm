@@ -4,6 +4,10 @@ import {
   currentSession,
   currentSessionView
 } from "../src/modules/daily-sessions/service.js";
+import {
+  ACTIVITY_KINDS,
+  getActivity
+} from "../src/domain/activity/catalog.js";
 
 const USER = "user-1";
 // 2026-12-16 02:00 Asia/Jakarta -> logical date 2026-12-15.
@@ -11,46 +15,111 @@ const EARLY = Date.UTC(2026, 11, 15, 19, 0);
 
 function createFakeRepository() {
   const sessions = [];
+  const assignments = [];
   let id = 0;
 
   return {
     sessions,
-    findSessionWithAssignments: async (userId, date) =>
-      sessions.find(
-        (session) =>
-          session.userId === userId &&
-          session.date.getTime() === date.getTime()
-      ) ?? null,
-    createSession: async (userId, date) => {
-      const session = {
-        id: `session-${++id}`,
-        userId,
-        date,
-        assignments: []
-      };
+    assignments,
+    transaction: (work) => work(undefined),
+    ensureSession: async (userId, date) => {
+      let session = sessions.find(
+        (row) => row.userId === userId && row.date.getTime() === date.getTime()
+      );
 
-      sessions.push(session);
+      if (!session) {
+        session = { id: `session-${++id}`, userId, date };
+        sessions.push(session);
+      }
+
       return session;
+    },
+    findSessionWithAssignments: async (userId, date) => {
+      const session = sessions.find(
+        (row) => row.userId === userId && row.date.getTime() === date.getTime()
+      );
+
+      if (!session) return null;
+
+      return {
+        ...session,
+        assignments: assignments
+          .filter((row) => row.dailySessionId === session.id)
+          .sort((a, b) => a.position - b.position)
+      };
+    },
+    lockSession: async () => {},
+    deleteAssignments: async (dailySessionId) => {
+      for (let index = assignments.length - 1; index >= 0; index -= 1) {
+        if (assignments[index].dailySessionId === dailySessionId) {
+          assignments.splice(index, 1);
+        }
+      }
+    },
+    createAssignments: async (rows) => {
+      assignments.push(...rows);
     }
   };
 }
 
-test("currentSession creates once per logical day", async () => {
+const preferences = { findPreference: async () => null };
+
+test("currentSession creates once per logical day with four assignments", async () => {
   const repository = createFakeRepository();
-  const first = await currentSession(USER, { now: EARLY, repository });
-  const second = await currentSession(USER, { now: EARLY + 60_000, repository });
+  const first = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+  const second = await currentSession(USER, {
+    now: EARLY + 60_000,
+    repository,
+    preferences
+  });
 
   assert.equal(first.id, second.id);
   assert.equal(repository.sessions.length, 1);
-  assert.equal(first.date.toISOString(), "2026-12-15T00:00:00.000Z");
+  assert.equal(second.assignments.length, 4);
+  assert.deepEqual(
+    second.assignments.map((row) => row.position),
+    [0, 1, 2, 3]
+  );
+});
+
+test("assignments cover one activity per kind and stay stable", async () => {
+  const repository = createFakeRepository();
+  const first = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+  const second = await currentSession(USER, {
+    now: EARLY + 5 * 60_000,
+    repository,
+    preferences
+  });
+  const kinds = first.assignments
+    .map((row) => getActivity(row.activityId).kind)
+    .sort();
+
+  assert.deepEqual(kinds, [...ACTIVITY_KINDS].sort());
+  assert.deepEqual(
+    second.assignments.map((row) => row.activityId),
+    first.assignments.map((row) => row.activityId)
+  );
 });
 
 test("currentSession starts a new session after the 04:00 boundary", async () => {
   const repository = createFakeRepository();
-  const first = await currentSession(USER, { now: EARLY, repository });
+  const first = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
   const next = await currentSession(USER, {
     now: Date.UTC(2026, 11, 15, 21, 0),
-    repository
+    repository,
+    preferences
   });
 
   assert.notEqual(next.id, first.id);
@@ -59,44 +128,40 @@ test("currentSession starts a new session after the 04:00 boundary", async () =>
 
 test("currentSession survives a concurrent create", async () => {
   const repository = createFakeRepository();
-  const existing = {
-    id: "session-1",
-    userId: USER,
-    date: new Date(Date.UTC(2026, 11, 15)),
-    assignments: []
-  };
+  const existing = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
 
-  repository.sessions.push(existing);
-  repository.findSessionWithAssignments = async () => existing;
-  repository.createSession = async () => {
+  repository.ensureSession = async () => {
     const error = new Error("unique");
+
     error.code = "P2002";
     throw error;
   };
 
-  const session = await currentSession(USER, { now: EARLY, repository });
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
 
   assert.equal(session.id, existing.id);
 });
 
 test("currentSessionView exposes the date and assignments", async () => {
   const repository = createFakeRepository();
-  const view = await currentSessionView(USER, { now: EARLY, repository });
+  const view = await currentSessionView(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
 
   assert.equal(view.date, "2026-12-15");
-  assert.deepEqual(view.activities, []);
-
-  repository.sessions[0].assignments.push({
-    activityId: "walk",
-    position: 0
-  });
-
-  const withAssignment = await currentSessionView(USER, {
-    now: EARLY,
-    repository
-  });
-
-  assert.deepEqual(withAssignment.activities, [
-    { activityId: "walk", position: 0 }
-  ]);
+  assert.equal(view.activities.length, 4);
+  assert.deepEqual(
+    view.activities.map((row) => row.position),
+    [0, 1, 2, 3]
+  );
 });
