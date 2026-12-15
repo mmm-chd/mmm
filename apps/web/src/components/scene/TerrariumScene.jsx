@@ -390,7 +390,7 @@ export function TerrariumScene({
     async function initialize() {
       try {
         await pixiApp.init({
-          backgroundColor: 0xc9c2a8,
+          backgroundColor: 0xA8B5A0,
           antialias: false,
           autoDensity: true,
           resolution: Math.min(window.devicePixelRatio || 1, 2),
