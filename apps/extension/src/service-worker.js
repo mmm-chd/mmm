@@ -106,7 +106,7 @@ async function publishSnapshot(snapshot, auth = true) {
 
 async function fetchSnapshot(auth) {
   try {
-    const response = await fetch(`${API_BASE}/api/terrarium`, {
+    const response = await fetch(`${API_BASE}/api/pomodoro/snapshot`, {
       headers: { Authorization: `Bearer ${auth.token}` }
     });
     const data = await response.json().catch(() => null);
@@ -196,7 +196,7 @@ async function sendCommandRequest(auth, command) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE}/api/terrarium/commands`, {
+    response = await fetch(`${API_BASE}/api/pomodoro/commands`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${auth.token}`,

@@ -1,22 +1,14 @@
-import { bearerToken, findSession } from "../../../../lib/auth.js";
 import { jsonError } from "../../../../lib/http.js";
+import { getSessionInfo } from "../../../../modules/account/service.js";
 
 export const runtime = "nodejs";
 
 export async function GET(request) {
-  try {
-    const session = await findSession(bearerToken(request));
+  const result = await getSessionInfo(request);
 
-    if (!session) {
-      return jsonError("Authentication required.", 401);
-    }
-
-    return Response.json({
-      user: session.user,
-      expiresAt: session.expiresAt
-    });
-  } catch (error) {
-    console.error("Unable to restore session.", error);
-    return jsonError("Unable to restore session.", 500);
+  if (!result.ok) {
+    return jsonError(result.error, result.status);
   }
+
+  return Response.json(result.body);
 }
