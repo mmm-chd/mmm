@@ -24,10 +24,10 @@ export async function POST(request) {
 
     userId = session.user.id;
 
-    const command = parseCommand(await readJson(request));
+    const { command, error } = parseCommand(await readJson(request));
 
-    if (!command) {
-      return jsonError("Invalid command.", 400);
+    if (error) {
+      return jsonError(error.message, error.status);
     }
 
     const now = Date.now();

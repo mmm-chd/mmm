@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_CONFIG,
   clampPhaseEnd,
   completionKey,
   extendEndTime,
@@ -8,11 +9,13 @@ import {
   isCycleDone,
   isValidConfig,
   isWorkdayOver,
+  localDateKey,
   nextStep,
   parseTime,
   phaseDurationMs,
   remainingMs,
-  sanitizeConfig
+  sanitizeConfig,
+  workdayEnd
 } from "../src/pomodoro.js";
 
 const at = (hour, minute = 0) =>
@@ -155,6 +158,53 @@ test("remainingMs never goes negative", () => {
 test("clampPhaseEnd never crosses the workday end", () => {
   assert.equal(clampPhaseEnd(at(16, 50), 25 * 60 * 1000, "17:00"), at(17, 0));
   assert.equal(clampPhaseEnd(at(9, 0), 25 * 60 * 1000, "17:00"), at(9, 25));
+});
+
+test("workday math follows the configured timezone", () => {
+  const now = Date.UTC(2026, 0, 6, 12, 0);
+  const jakartaEnd = Date.UTC(2026, 0, 6, 10, 0);
+
+  assert.equal(workdayEnd(now, "17:00", "Asia/Jakarta"), jakartaEnd);
+  assert.equal(isWorkdayOver(now, "17:00", "Asia/Jakarta"), true);
+  assert.equal(
+    isBeforeWorkday(Date.UTC(2026, 0, 6, 1, 0), "09:00", "Asia/Jakarta"),
+    true
+  );
+  assert.equal(
+    clampPhaseEnd(Date.UTC(2026, 0, 6, 9, 50), 25 * 60 * 1000, "17:00", "Asia/Jakarta"),
+    jakartaEnd
+  );
+});
+
+test("workdayEnd follows DST in the configured timezone", () => {
+  // 17:00 in New York: UTC-5 in January, UTC-4 in July.
+  assert.equal(
+    workdayEnd(Date.UTC(2026, 0, 6, 12, 0), "17:00", "America/New_York"),
+    Date.UTC(2026, 0, 6, 22, 0)
+  );
+  assert.equal(
+    workdayEnd(Date.UTC(2026, 6, 6, 12, 0), "17:00", "America/New_York"),
+    Date.UTC(2026, 6, 6, 21, 0)
+  );
+});
+
+test("sanitizeConfig keeps a valid timezone and falls back to Jakarta", () => {
+  assert.equal(
+    sanitizeConfig({ timezone: "Asia/Tokyo" }).timezone,
+    "Asia/Tokyo"
+  );
+  assert.equal(sanitizeConfig({ timezone: "  " }).timezone, "Asia/Jakarta");
+  assert.equal(sanitizeConfig({}).timezone, "Asia/Jakarta");
+  assert.equal(sanitizeConfig({ timezone: "Not/AZone" }).timezone, "Asia/Jakarta");
+  assert.equal(DEFAULT_CONFIG.timezone, "Asia/Jakarta");
+});
+
+test("localDateKey uses the configured timezone", () => {
+  const now = Date.UTC(2026, 0, 5, 20, 0);
+
+  assert.equal(localDateKey(now, "UTC"), "2026-01-05");
+  assert.equal(localDateKey(now, "Asia/Jakarta"), "2026-01-06");
+  assert.equal(localDateKey(now, "America/New_York"), "2026-01-05");
 });
 
 test("extendEndTime adds minutes and caps at the last minute", () => {

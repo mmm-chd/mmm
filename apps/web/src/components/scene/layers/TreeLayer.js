@@ -324,7 +324,7 @@ function drawForest() {
 }
 
 // Tree Layer.
-export function createTreeLayer(config, groups = DEFAULT_TREE_GROUPS) {
+export function createTreeLayer(config, groups) {
   const layer = new Container();
   updateTreeLayer(layer, config, groups);
   return layer;

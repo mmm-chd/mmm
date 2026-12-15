@@ -1,8 +1,8 @@
 import { bearerToken, findSession } from "../../../../lib/auth.js";
 import {
-  normalizeConfig,
   normalizeExpectedRevision,
-  normalizeTimezone
+  normalizeTimezone,
+  parseConfigPayload
 } from "../../../../lib/config.js";
 import { jsonError, readJson } from "../../../../lib/http.js";
 import { getPrisma } from "../../../../lib/prisma.js";
@@ -19,16 +19,20 @@ export async function PUT(request) {
     }
 
     const body = await readJson(request);
-    const config = normalizeConfig(body);
+    const expectedRevision = normalizeExpectedRevision(body?.expectedRevision);
 
-    if (!config) {
+    if (expectedRevision === undefined || expectedRevision === null) {
       return jsonError("Invalid configuration.", 400);
     }
 
-    const expectedRevision = normalizeExpectedRevision(body?.expectedRevision);
-
-    if (expectedRevision === null) {
+    if (body?.timezone !== undefined && typeof body.timezone !== "string") {
       return jsonError("Invalid configuration.", 400);
+    }
+
+    const parsed = parseConfigPayload(body);
+
+    if (parsed.error) {
+      return jsonError(parsed.error.message, parsed.error.status);
     }
 
     const now = Date.now();
@@ -47,7 +51,7 @@ export async function PUT(request) {
       const timezone = normalizeTimezone(body?.timezone, currentConfig.timezone);
 
       if (timezone === null) {
-        return { invalid: true };
+        return { status: 422 };
       }
 
       const snapshot = createSnapshot({
@@ -64,11 +68,12 @@ export async function PUT(request) {
       }
 
       const updated = await tx.terrariumConfig.updateMany({
-        where:
-          expectedRevision === undefined
-            ? { userId: session.user.id }
-            : { userId: session.user.id, revision: expectedRevision },
-        data: { ...config, timezone, revision: { increment: 1 } }
+        where: { userId: session.user.id, revision: expectedRevision },
+        data: {
+          ...parsed.config,
+          timezone,
+          revision: { increment: 1 }
+        }
       });
 
       if (updated.count === 0) {
@@ -92,19 +97,24 @@ export async function PUT(request) {
       const saved = await tx.terrariumConfig.findUnique({
         where: { userId: session.user.id }
       });
+      const latestRuntime = await tx.terrariumRuntime.findUnique({
+        where: { userId: session.user.id }
+      });
 
-      return { config: saved };
+      return {
+        snapshot: createSnapshot({ config: saved, runtime: latestRuntime, now })
+      };
     });
 
-    if (result.invalid) {
-      return jsonError("Invalid configuration.", 400);
+    if (result.status) {
+      return jsonError("Invalid configuration.", result.status);
     }
 
     if (result.conflict) {
       return jsonError(result.conflict, 409, { snapshot: result.snapshot });
     }
 
-    return Response.json({ config: result.config });
+    return Response.json(result.snapshot);
   } catch (error) {
     console.error("Unable to save terrarium configuration.", error);
     return jsonError("Unable to save configuration.", 500);

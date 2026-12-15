@@ -10,6 +10,43 @@ const RUNTIME_TIMESTAMPS = [
   "endedAt"
 ];
 
+// Public snapshot fields only; database ids and bookkeeping stay internal.
+const CONFIG_FIELDS = [
+  "workMinutes",
+  "breakMinutes",
+  "workSets",
+  "breakSets",
+  "startTime",
+  "endTime",
+  "timezone",
+  "revision"
+];
+
+const RUNTIME_FIELDS = [
+  "state",
+  "phase",
+  "sessionId",
+  "setIndex",
+  "totalSets",
+  "startedAt",
+  "phaseStartedAt",
+  "phaseEndsAt",
+  "workdayEndsAt",
+  "focusSessions",
+  "cycleCompletedAt",
+  "endedAt",
+  "endedReason",
+  "revision"
+];
+
+function publicFields(source, fields) {
+  const result = {};
+
+  for (const field of fields) result[field] = source?.[field] ?? null;
+
+  return result;
+}
+
 function toIso(value) {
   if (value === null || value === undefined) return null;
 
@@ -52,8 +89,8 @@ export function deriveTerrarium({ config, runtime, now = Date.now() }) {
   return {
     derived,
     snapshot: {
-      config,
-      runtime: toApiRuntime(runtime, derived),
+      config: publicFields(config, CONFIG_FIELDS),
+      runtime: publicFields(toApiRuntime(runtime, derived), RUNTIME_FIELDS),
       serverTime: serverTime(now)
     }
   };

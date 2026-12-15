@@ -5,7 +5,8 @@ import {
   createDefaultConfig,
   normalizeConfig,
   normalizeExpectedRevision,
-  normalizeTimezone
+  normalizeTimezone,
+  parseConfigPayload
 } from "../src/lib/config.js";
 
 test("createDefaultConfig returns the documented defaults", () => {
@@ -70,6 +71,36 @@ test("normalizeConfig rejects out-of-range and malformed values", () => {
     null
   );
   assert.equal(normalizeConfig(null), null);
+});
+
+test("parseConfigPayload separates structural and semantic errors", () => {
+  assert.equal(parseConfigPayload(null).error.status, 400);
+  assert.equal(parseConfigPayload({}).error.status, 400);
+  assert.equal(
+    parseConfigPayload({ ...DEFAULT_CONFIG, workMinutes: "25" }).error.status,
+    400
+  );
+  assert.equal(
+    parseConfigPayload({ ...DEFAULT_CONFIG, workMinutes: 0 }).error.status,
+    422
+  );
+  assert.equal(
+    parseConfigPayload({ ...DEFAULT_CONFIG, startTime: "25:00" }).error.status,
+    422
+  );
+  assert.equal(
+    parseConfigPayload({
+      ...DEFAULT_CONFIG,
+      startTime: "17:00",
+      endTime: "09:00"
+    }).error.status,
+    422
+  );
+
+  const ok = parseConfigPayload({ ...DEFAULT_CONFIG });
+
+  assert.equal(ok.error, null);
+  assert.equal(ok.config.breakSets, ok.config.workSets);
 });
 
 test("normalizeTimezone accepts IANA names and rejects invalid ones", () => {
