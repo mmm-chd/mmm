@@ -62,3 +62,11 @@ export function getActivity(id) {
 export function activitiesByKind(kind) {
   return ACTIVITIES.filter((activity) => activity.kind === kind);
 }
+
+/** All activities, one kind, or null for an unknown kind. */
+export function listActivities(kind) {
+  if (kind === undefined || kind === null) return ACTIVITIES;
+  if (!isActivityKind(kind)) return null;
+
+  return activitiesByKind(kind);
+}

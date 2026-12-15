@@ -5,7 +5,8 @@ import {
   ACTIVITY_KINDS,
   activitiesByKind,
   getActivity,
-  isActivityKind
+  isActivityKind,
+  listActivities
 } from "../src/domain/activity/catalog.js";
 
 test("the catalog keeps every activity from the current Website list", () => {
@@ -32,4 +33,11 @@ test("getActivity resolves known ids only", () => {
   assert.equal(getActivity("creative-writing").kind, "creative");
   assert.equal(getActivity("unknown"), null);
   assert.equal(getActivity(undefined), null);
+});
+
+test("listActivities filters by kind and rejects unknown kinds", () => {
+  assert.equal(listActivities().length, 32);
+  assert.equal(listActivities("calm").length, 8);
+  assert.equal(listActivities("nope"), null);
+  assert.equal(listActivities(null).length, 32);
 });
