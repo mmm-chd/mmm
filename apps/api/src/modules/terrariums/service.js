@@ -265,46 +265,52 @@ export async function advance(userId, options = {}) {
   );
 }
 
+/** Archive a formed Terrarium and create the next one inside a transaction. */
+export async function replaceInTransaction(userId, options = {}) {
+  const { repository = prismaRepository, tx, now = Date.now } = options;
+  const terrarium = await repository.findActive(userId, tx);
+
+  if (!terrarium) {
+    return { status: 404, error: "No active Terrarium." };
+  }
+
+  const definitions = resolveDefinitions({
+    biomeId: terrarium.biomeId,
+    versions: versionsOf(terrarium)
+  });
+
+  if (!definitions) {
+    return { status: 500, error: "Terrarium definition version is unavailable." };
+  }
+
+  if (!isFullyFormed(progressOf(terrarium, definitions.formation), definitions.formation)) {
+    return { status: 409, error: "Terrarium is not fully formed." };
+  }
+
+  const archived = await repository.updateActive(
+    terrarium.id,
+    userId,
+    { status: "completed", completedAt: new Date(now()) },
+    tx
+  );
+
+  if (archived.count === 0) {
+    return { status: 409, error: "Terrarium changed concurrently." };
+  }
+
+  const next = await createNext(userId, options);
+
+  return {
+    archived: { ...terrarium, status: "completed" },
+    terrarium: next
+  };
+}
+
 /** Archive a fully formed Terrarium and create the next one. */
 export async function complete(userId, options = {}) {
-  const { repository = prismaRepository, now = Date.now, ...rest } = options;
+  const { repository = prismaRepository } = options;
 
-  return repository.transaction(async (tx) => {
-    const terrarium = await repository.findActive(userId, tx);
-
-    if (!terrarium) {
-      return { status: 404, error: "No active Terrarium." };
-    }
-
-    const definitions = resolveDefinitions({
-      biomeId: terrarium.biomeId,
-      versions: versionsOf(terrarium)
-    });
-
-    if (!definitions) {
-      return { status: 500, error: "Terrarium definition version is unavailable." };
-    }
-
-    if (!isFullyFormed(progressOf(terrarium, definitions.formation), definitions.formation)) {
-      return { status: 409, error: "Terrarium is not fully formed." };
-    }
-
-    const archived = await repository.updateActive(
-      terrarium.id,
-      userId,
-      { status: "completed", completedAt: new Date(now()) },
-      tx
-    );
-
-    if (archived.count === 0) {
-      return { status: 409, error: "Terrarium changed concurrently." };
-    }
-
-    const next = await createNext(userId, { repository, tx, ...rest });
-
-    return {
-      archived: { ...terrarium, status: "completed" },
-      terrarium: next
-    };
-  });
+  return repository.transaction((tx) =>
+    replaceInTransaction(userId, { ...options, repository, tx })
+  );
 }

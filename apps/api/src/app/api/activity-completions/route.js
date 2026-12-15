@@ -1,6 +1,7 @@
 import { jsonError, readJson } from "../../../lib/http.js";
 import { authenticate } from "../../../modules/auth/session.js";
 import { completeActivity } from "../../../modules/activities/service.js";
+import { GACHA_CONFIG } from "../../../modules/biomes/config.js";
 
 export const runtime = "nodejs";
 
@@ -13,10 +14,14 @@ export async function POST(request) {
     }
 
     const body = await readJson(request);
-    const result = await completeActivity(session.user.id, {
-      activityId: body?.activityId,
-      actionId: request.headers.get("idempotency-key")
-    });
+    const result = await completeActivity(
+      session.user.id,
+      {
+        activityId: body?.activityId,
+        actionId: request.headers.get("idempotency-key")
+      },
+      { gachaConfig: GACHA_CONFIG }
+    );
 
     if (result.status) {
       return jsonError(result.error, result.status);
@@ -24,6 +29,10 @@ export async function POST(request) {
 
     return Response.json(result);
   } catch (error) {
+    if (error?.status) {
+      return jsonError(error.message, error.status);
+    }
+
     console.error("Unable to complete activity.", error);
     return jsonError("Unable to complete activity.", 500);
   }

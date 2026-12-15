@@ -3,7 +3,7 @@ import { logicalDate } from "../../domain/time/logical-date.js";
 import * as prismaRepository from "./repository.js";
 import * as prismaSessions from "../daily-sessions/repository.js";
 import * as prismaTerrariums from "../terrariums/repository.js";
-import { advanceInTransaction } from "../terrariums/service.js";
+import { advanceInTransaction, replaceInTransaction } from "../terrariums/service.js";
 
 // Matches the current Website daily cap.
 export const DAILY_ACTIVITY_CAP = 3;
@@ -36,7 +36,9 @@ export async function completeActivity(
     sessions = prismaSessions,
     terrariums = prismaTerrariums,
     now = Date.now,
-    cap = DAILY_ACTIVITY_CAP
+    cap = DAILY_ACTIVITY_CAP,
+    gachaConfig,
+    random
   } = options;
   const key = actionId.trim();
 
@@ -83,6 +85,30 @@ export async function completeActivity(
       return { status: 409, error: "Terrarium is fully formed." };
     }
 
+    let terrarium = advanced.terrarium;
+    let archivedTerrariumId;
+
+    if (advanced.completed) {
+      const replaced = await replaceInTransaction(userId, {
+        repository: terrariums,
+        tx,
+        gachaConfig,
+        random,
+        now
+      });
+
+      if (replaced.status) {
+        // Roll the whole transaction back instead of committing a half state.
+        const failure = new Error(replaced.error);
+
+        failure.status = replaced.status;
+        throw failure;
+      }
+
+      terrarium = replaced.terrarium;
+      archivedTerrariumId = replaced.archived.id;
+    }
+
     const completion = await repository.createCompletion(
       {
         userId,
@@ -95,8 +121,9 @@ export async function completeActivity(
 
     return {
       completion,
-      terrarium: advanced.terrarium,
-      completed: advanced.completed
+      terrarium,
+      completed: advanced.completed,
+      ...(archivedTerrariumId ? { archivedTerrariumId } : {})
     };
   });
 }

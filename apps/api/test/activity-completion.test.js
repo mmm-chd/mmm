@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { logicalDate } from "../src/domain/time/logical-date.js";
+import { getFormation } from "../src/domain/terrarium/definitions.js";
+import {
+  applyFormationEvent,
+  normalizeProgress
+} from "../src/domain/terrarium/progression.js";
 import {
   DAILY_ACTIVITY_CAP,
   completeActivity
@@ -9,9 +14,23 @@ import {
 const USER = "user-1";
 // 2026-12-16 02:00 Asia/Jakarta -> logical date 2026-12-15.
 const EARLY = Date.UTC(2026, 11, 15, 19, 0);
+// Example values; product gacha values are configurable.
+const GACHA_CONFIG = {
+  baseWeight: 1,
+  softPityStart: 5,
+  softPityStep: 0.5,
+  hardPity: 15
+};
 
 function createFake() {
-  const state = { terrariums: [], completions: [], sessions: [] };
+  const state = {
+    terrariums: [],
+    completions: [],
+    sessions: [],
+    assignments: [],
+    rolls: [],
+    pity: new Map()
+  };
   let id = 0;
 
   return {
@@ -64,13 +83,30 @@ function createFake() {
 
       Object.assign(row, data);
       return { count: 1 };
+    },
+    findPity: async (userId) => state.pity.get(userId) ?? null,
+    savePity: async (userId, data) => {
+      state.pity.set(userId, { ...(state.pity.get(userId) ?? {}), ...data });
+    },
+    findAssignments: async (userId) =>
+      state.assignments.filter((entry) => entry.userId === userId),
+    createAssignment: async (data) => {
+      state.assignments.push(data);
+    },
+    createGachaRoll: async (data) => {
+      state.rolls.push(data);
+    },
+    createTerrarium: async (data) => {
+      const row = { id: `terrarium-${++id}`, ...data };
+      state.terrariums.push(row);
+      return row;
     }
   };
 }
 
 function seedTerrarium(fake, overrides = {}) {
   const row = {
-    id: "terrarium-1",
+    id: "seeded-terrarium",
     userId: USER,
     biomeId: "forest",
     biomeVersion: 1,
@@ -118,9 +154,25 @@ function run(fake, input = {}) {
       repository: fake,
       sessions: fake,
       terrariums: fake,
-      now: () => EARLY
+      now: () => EARLY,
+      gachaConfig: GACHA_CONFIG,
+      random: () => 0
     }
   );
+}
+
+function seedTerrariumAtStep(fake, steps) {
+  const formation = getFormation("forest");
+  let progress = normalizeProgress(null, formation);
+
+  for (let index = 0; index < steps; index += 1) {
+    progress = applyFormationEvent(progress, formation).progress;
+  }
+
+  return seedTerrarium(fake, {
+    formationStep: progress.formationStep,
+    elementState: progress.elements
+  });
 }
 
 test("a completion advances the Terrarium by exactly one event", async () => {
@@ -221,4 +273,26 @@ test("a fully formed Terrarium does not accept more completions", async () => {
   assert.equal(result.status, 409);
   assert.equal(result.error, "Terrarium is fully formed.");
   assert.equal(fake.state.completions.length, 0);
+});
+
+test("the final completion archives the Terrarium and creates the next", async () => {
+  const fake = createFake();
+  const first = seedTerrariumAtStep(fake, 26);
+
+  const result = await run(fake);
+
+  assert.equal(result.completed, true);
+  assert.equal(result.archivedTerrariumId, first.id);
+  assert.equal(result.terrarium.status, "active");
+  assert.notEqual(result.terrarium.id, first.id);
+  assert.equal(
+    fake.state.terrariums.filter((row) => row.status === "active").length,
+    1
+  );
+  assert.equal(
+    fake.state.terrariums.filter((row) => row.status === "completed").length,
+    1
+  );
+  assert.equal(fake.state.rolls.length, 1);
+  assert.equal(fake.state.completions.length, 1);
 });
