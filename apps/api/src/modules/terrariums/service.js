@@ -203,60 +203,66 @@ export async function ensureActive(userId, options = {}) {
   }
 }
 
+/** Advance exactly one formation event inside an existing transaction. */
+export async function advanceInTransaction(userId, options = {}) {
+  const { repository = prismaRepository, tx, now = Date.now } = options;
+  const terrarium = await repository.findActive(userId, tx);
+
+  if (!terrarium) {
+    return { status: 404, error: "No active Terrarium." };
+  }
+
+  const definitions = resolveDefinitions({
+    biomeId: terrarium.biomeId,
+    versions: versionsOf(terrarium)
+  });
+
+  if (!definitions) {
+    return { status: 500, error: "Terrarium definition version is unavailable." };
+  }
+
+  const result = applyFormationEvent(
+    progressOf(terrarium, definitions.formation),
+    definitions.formation
+  );
+
+  if (!result.event) {
+    return { terrarium, completed: true, changed: false };
+  }
+
+  const updated = await repository.updateActive(
+    terrarium.id,
+    userId,
+    {
+      formationStep: result.progress.formationStep,
+      elementState: result.progress.elements
+    },
+    tx
+  );
+
+  if (updated.count === 0) {
+    return { status: 409, error: "Terrarium changed concurrently." };
+  }
+
+  return {
+    terrarium: {
+      ...terrarium,
+      formationStep: result.progress.formationStep,
+      elementState: result.progress.elements
+    },
+    completed: result.completed,
+    changed: true,
+    updatedAt: now()
+  };
+}
+
 /** Advance exactly one formation event. */
 export async function advance(userId, options = {}) {
-  const { repository = prismaRepository, now = Date.now } = options;
+  const { repository = prismaRepository } = options;
 
-  return repository.transaction(async (tx) => {
-    const terrarium = await repository.findActive(userId, tx);
-
-    if (!terrarium) {
-      return { status: 404, error: "No active Terrarium." };
-    }
-
-    const definitions = resolveDefinitions({
-      biomeId: terrarium.biomeId,
-      versions: versionsOf(terrarium)
-    });
-
-    if (!definitions) {
-      return { status: 500, error: "Terrarium definition version is unavailable." };
-    }
-
-    const result = applyFormationEvent(
-      progressOf(terrarium, definitions.formation),
-      definitions.formation
-    );
-
-    if (!result.event) {
-      return { terrarium, completed: true, changed: false };
-    }
-
-    const updated = await repository.updateActive(
-      terrarium.id,
-      userId,
-      {
-        formationStep: result.progress.formationStep,
-        elementState: result.progress.elements
-      },
-      tx
-    );
-
-    if (updated.count === 0) {
-      return { status: 409, error: "Terrarium changed concurrently." };
-    }
-
-    return {
-      terrarium: {
-        ...terrarium,
-        formationStep: result.progress.formationStep,
-        elementState: result.progress.elements
-      },
-      completed: result.completed,
-      changed: true,
-      updatedAt: now()
-    };
-  });
+  return repository.transaction((tx) =>
+    advanceInTransaction(userId, { ...options, repository, tx })
+  );
 }
 
 /** Archive a fully formed Terrarium and create the next one. */
