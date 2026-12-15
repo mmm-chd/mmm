@@ -4,8 +4,11 @@ import { getPrisma } from "../../src/lib/prisma.js";
 import { GACHA_CONFIG } from "../../src/modules/biomes/config.js";
 import {
   advance,
+  getArchive,
+  getCurrent,
   openCurrent
 } from "../../src/modules/terrariums/service.js";
+import { getCollection } from "../../src/modules/biomes/service.js";
 import { currentSession } from "../../src/modules/daily-sessions/service.js";
 import { completeActivity } from "../../src/modules/activities/service.js";
 
@@ -163,4 +166,38 @@ test("the final event archives the Terrarium and starts the next", { skip }, asy
   assert.equal(completed.length, 1);
   assert.notEqual(active[0].id, opened.terrarium.id);
   assert.equal(completed[0].id, opened.terrarium.id);
+
+  const archive = await getArchive(user.id);
+
+  assert.equal(archive.items.length, 1);
+  assert.equal(archive.items[0].id, opened.terrarium.id);
+  assert.equal(archive.nextCursor, null);
+
+  const current = await getCurrent(user.id);
+
+  assert.equal(current.terrarium.id, active[0].id);
+
+  const pity = await prisma.biomePityState.findUnique({
+    where: { userId: user.id }
+  });
+
+  assert.equal(pity.totalPulls, 2);
+});
+
+test("the collection reflects assignments and pity", { skip }, async (t) => {
+  const user = await withUser(t);
+
+  await openCurrent(user.id, { gachaConfig: GACHA_CONFIG });
+
+  const collection = await getCollection(user.id);
+
+  assert.equal(collection.items.length, 1);
+  assert.equal(collection.items[0].obtainedCount, 1);
+  assert.equal(collection.pity.totalPulls, 1);
+});
+
+test("current is null before the first Terrarium", { skip }, async (t) => {
+  const user = await withUser(t);
+
+  assert.equal(await getCurrent(user.id), null);
 });
