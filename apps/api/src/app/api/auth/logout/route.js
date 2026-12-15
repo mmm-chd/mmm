@@ -1,20 +1,15 @@
-import { bearerToken, destroySession } from "../../../../lib/auth.js";
 import { jsonError } from "../../../../lib/http.js";
+import { bearerToken } from "../../../../modules/auth/session.js";
+import { logout } from "../../../../modules/auth/service.js";
 
 export const runtime = "nodejs";
 
 export async function POST(request) {
-  const token = bearerToken(request);
+  const result = await logout(bearerToken(request));
 
-  if (!token) {
-    return jsonError("Authentication required.", 401);
+  if (!result.ok) {
+    return jsonError(result.error, result.status);
   }
 
-  try {
-    await destroySession(token);
-    return new Response(null, { status: 204 });
-  } catch (error) {
-    console.error("Unable to log out.", error);
-    return jsonError("Unable to log out.", 500);
-  }
+  return new Response(null, { status: 204 });
 }

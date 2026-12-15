@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCommand, parseCommand } from "../src/lib/commands.js";
+import { applyCommand, parseCommand } from "../src/domain/pomodoro/commands.js";
 
 const NOW = Date.parse("2026-01-15T09:00:00.000Z");
 const WORKDAY_END = Date.parse("2026-01-15T17:00:00.000Z");

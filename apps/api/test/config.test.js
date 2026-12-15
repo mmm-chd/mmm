@@ -7,7 +7,7 @@ import {
   normalizeExpectedRevision,
   normalizeTimezone,
   parseConfigPayload
-} from "../src/lib/config.js";
+} from "../src/domain/pomodoro/config.js";
 
 test("createDefaultConfig returns the documented defaults", () => {
   assert.deepEqual(createDefaultConfig(), DEFAULT_CONFIG);

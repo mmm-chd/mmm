@@ -4,15 +4,14 @@ import {
   assertSessionConfig,
   bearerToken,
   createSessionToken,
-  hashPassword,
   hashSessionToken,
-  sessionExpiresAt,
-  verifyPassword
-} from "../src/lib/auth.js";
+  sessionExpiresAt
+} from "../src/modules/auth/session.js";
+import { hashPassword, verifyPassword } from "../src/modules/auth/password.js";
 import {
   normalizeEmail,
   validateCredentials
-} from "../src/lib/validation.js";
+} from "../src/modules/auth/validation.js";
 
 process.env.SESSION_SECRET = "test-secret-that-is-long-enough-123456";
 process.env.SESSION_TTL_DAYS = "30";

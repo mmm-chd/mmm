@@ -1,19 +1,14 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { compare, hash } from "bcryptjs";
-import { getPrisma } from "./prisma.js";
+import {
+  createSessionRow,
+  deleteSessionById,
+  deleteSessionsByTokenHash,
+  findSessionByTokenHash
+} from "./repository.js";
 
-const PASSWORD_ROUNDS = 12;
 const TOKEN_BYTES = 32;
 const DEFAULT_SESSION_TTL_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-export function hashPassword(password) {
-  return hash(password, PASSWORD_ROUNDS);
-}
-
-export function verifyPassword(password, passwordHash) {
-  return compare(password, passwordHash);
-}
 
 export function createSessionToken() {
   return randomBytes(TOKEN_BYTES).toString("base64url");
@@ -53,12 +48,10 @@ export async function createSession(userId, now = Date.now()) {
   const token = createSessionToken();
   const expiresAt = sessionExpiresAt(now);
 
-  await getPrisma().session.create({
-    data: {
-      tokenHash: hashSessionToken(token),
-      userId,
-      expiresAt
-    }
+  await createSessionRow({
+    tokenHash: hashSessionToken(token),
+    userId,
+    expiresAt
   });
 
   return { token, expiresAt };
@@ -67,20 +60,12 @@ export async function createSession(userId, now = Date.now()) {
 export async function findSession(token, now = Date.now()) {
   if (!token) return null;
 
-  const prisma = getPrisma();
-  const session = await prisma.session.findUnique({
-    where: { tokenHash: hashSessionToken(token) },
-    include: {
-      user: {
-        select: { id: true, email: true }
-      }
-    }
-  });
+  const session = await findSessionByTokenHash(hashSessionToken(token));
 
   if (!session) return null;
 
   if (session.expiresAt.getTime() <= now) {
-    await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
+    await deleteSessionById(session.id).catch(() => {});
     return null;
   }
 
@@ -90,9 +75,7 @@ export async function findSession(token, now = Date.now()) {
 export async function destroySession(token) {
   if (!token) return;
 
-  await getPrisma().session.deleteMany({
-    where: { tokenHash: hashSessionToken(token) }
-  });
+  await deleteSessionsByTokenHash(hashSessionToken(token));
 }
 
 export function bearerToken(request) {
@@ -103,4 +86,8 @@ export function bearerToken(request) {
   const token = header.slice("Bearer ".length).trim();
 
   return token || null;
+}
+
+export function authenticate(request) {
+  return findSession(bearerToken(request));
 }

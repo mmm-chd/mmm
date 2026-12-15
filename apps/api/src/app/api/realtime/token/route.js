@@ -1,4 +1,4 @@
-import { bearerToken, findSession } from "../../../../lib/auth.js";
+import { bearerToken, findSession } from "../../../../modules/auth/session.js";
 import { jsonError } from "../../../../lib/http.js";
 import { createRealtimeToken } from "../../../../lib/realtime.js";
 
