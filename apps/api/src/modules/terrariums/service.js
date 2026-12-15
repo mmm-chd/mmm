@@ -78,6 +78,15 @@ export async function getCurrent(userId, options = {}) {
   };
 }
 
+/** Client-facing shape of the active Terrarium, creating it if needed. */
+export async function openCurrent(userId, options = {}) {
+  const { repository = prismaRepository, ...rest } = options;
+
+  await ensureActive(userId, { repository, ...rest });
+
+  return getCurrent(userId, { repository });
+}
+
 /** Completed Terrariums, newest first, with cursor pagination. */
 export async function getArchive(userId, query = {}, options = {}) {
   const { repository = prismaRepository } = options;

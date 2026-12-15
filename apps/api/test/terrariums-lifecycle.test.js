@@ -5,7 +5,8 @@ import {
   complete,
   ensureActive,
   getArchive,
-  getCurrent
+  getCurrent,
+  openCurrent
 } from "../src/modules/terrariums/service.js";
 
 // Example values only; product gacha values are undecided.
@@ -272,4 +273,21 @@ test("getArchive paginates completed Terrariums", async () => {
 
   assert.deepEqual(second.items.map((item) => item.id), ["old-0"]);
   assert.equal(second.nextCursor, null);
+});
+
+test("openCurrent creates the first Terrarium once", async () => {
+  const repository = createFakeRepository();
+  const options = {
+    repository,
+    gachaConfig: GACHA_CONFIG,
+    random: () => 0
+  };
+  const first = await openCurrent(USER, options);
+  const second = await openCurrent(USER, options);
+
+  assert.equal(second.terrarium.id, first.terrarium.id);
+  assert.equal(repository.state.rolls.length, 1);
+  assert.equal(repository.state.assignments.length, 1);
+  assert.equal(first.formation.events.length, 27);
+  assert.equal(first.terrarium.status, "active");
 });
