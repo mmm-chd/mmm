@@ -9,8 +9,8 @@ import { TerrariumScene } from "@/components/scene/TerrariumScene";
 import { ActivityList } from "@/components/activities/ActivityList";
 import { ACTIVITY_TABS, ACTIVITIES } from "@/config/activities";
 import { PomodoroPanel } from "@/components/panels/PomodoroPanel";
-
-const JAR_SHAPES = ["wide", "horizontal"];
+import { WorkSchedule } from "@/components/panels/WorkSchedule";
+import { PomodoroSettings } from "@/components/panels/PomodoroSettings";
 
 export function TerrariumApp() {
   const terrarium = useTerrarium();
@@ -32,9 +32,15 @@ export function TerrariumApp() {
   const [doneIds, setDoneIds] = useState([]);
   const [activityNotes, setActivityNotes] = useState({});
   const [open, setOpen] = useState(true);
+  const [scheduleOpen, setScheduleOpen] = useState(true);
   const toggle = () => setOpen((value) => !value);
+  const [settingsTab, setSettingsTab] = useState("schedule");
 
-  const selectedJarShape = JAR_SHAPES[jarShapeIndex];
+  // const selectedJarShape = JAR_SHAPES[jarShapeIndex];
+  const SETTINGS_TABS = [
+    { id: "schedule", label: "WORK HOURS" },
+    { id: "pomodoro", label: "POMODORO" },
+  ];
   const foundationComplete = foundationStep >= 4;
 
   const remaining = Math.max(0, ACTIVITIES.length - doneIds.length);
@@ -420,7 +426,11 @@ export function TerrariumApp() {
         
       </div>
       
-      <PomodoroPanel />
+      <div className="fixed inset-0 z-[100] pointer-events-none">
+        <div className="pointer-events-auto">
+          <PomodoroPanel />
+        </div>
+      </div>
       <ActivityPanel
         open={open}
         onToggle={toggle}
@@ -438,6 +448,26 @@ export function TerrariumApp() {
           canDo={canDo}
           onComplete={handleCompleteActivity}
         />
+      </ActivityPanel>
+
+      <ActivityPanel
+        open={scheduleOpen}
+        onToggle={() => setScheduleOpen((value) => !value)}
+        title="Settings"
+        side="left"
+        tabs={
+          <PixelTabs
+            tabs={SETTINGS_TABS}
+            value={settingsTab}
+            onChange={setSettingsTab}
+          />
+        }
+      >
+        {settingsTab === "schedule" ? (
+          <WorkSchedule />
+        ) : (
+          <PomodoroSettings />
+        )}
       </ActivityPanel>
     </AppShell>
   );

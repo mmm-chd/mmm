@@ -266,21 +266,47 @@ export function PixelTabs({ tabs, value, onChange, label = "Kategori" }) {
   );
 }
 
-export function ActivityPanel({ open, onToggle, children, title = "Aktivitas", tabs }) {
+export function ActivityPanel({
+  open,
+  onToggle,
+  children,
+  title = "Aktivitas",
+  tabs,
+  side = "right",
+}) {
+  const isLeft = side === "left";
   return (
     <div
-      className={`fixed right-0 top-1/2 z-50 flex -translate-y-1/2
-        transition-transform duration-300 ease-in-out motion-reduce:transition-none
-        ${open ? "translate-x-0" : "translate-x-[calc(100%-44px)]"}`}
-    >
+        className={`fixed ${
+          isLeft ? "left-0" : "right-0"
+        } top-1/2 z-50 flex -translate-y-1/2
+          transition-transform duration-300 ease-in-out motion-reduce:transition-none
+          ${
+            isLeft
+              ? open
+                ? "translate-x-0"
+                : "-translate-x-[calc(100%-44px)]"
+              : open
+                ? "translate-x-0"
+                : "translate-x-[calc(100%-44px)]"
+          }`}
+      >
       <style>{STYLES}</style>
 
       {/* Tombol buka/tutup: papan kecil dengan sehelai daun */}
-      <div className="relative z-10 shrink-0 -translate-y-24 self-center">
+      <div
+        className={`relative z-10 shrink-0 -translate-y-24 self-center ${
+          isLeft ? "order-2" : "order-1"
+        }`}
+      >
         <button
           type="button"
           onClick={onToggle}
-          aria-label={open ? "Tutup aktivitas" : "Buka aktivitas"}
+          aria-label={
+            open
+              ? `Tutup ${title}`
+              : `Buka ${title}`
+          }
           aria-expanded={open}
           className="pixel-toggle relative flex h-24 w-11 items-center justify-center"
           style={{
@@ -288,7 +314,7 @@ export function ActivityPanel({ open, onToggle, children, title = "Aktivitas", t
             boxShadow: `${outline(OUTLINE)}, ${bevel(SIGN_LIGHT, SIGN_DARK)}`,
           }}
         >
-          <PixelArrow pointsRight={open} />
+          <PixelArrow pointsRight={isLeft ? !open : open} />
           <span aria-hidden="true">
             <Leaf x={-10} y={-14} size={3} turn={-25} flip />
           </span>
@@ -297,8 +323,10 @@ export function ActivityPanel({ open, onToggle, children, title = "Aktivitas", t
 
       {/* Batang kayu */}
       <aside
-        className="relative flex h-[80vh] w-[480px] max-w-[calc(100vw-44px)]
-          flex-col gap-4 p-4 text-[#f6ead0]"
+        className={`relative flex h-[80vh] w-[480px] max-w-[calc(100vw-44px)]
+          flex-col gap-4 p-4 text-[#f6ead0] ${
+            isLeft ? "order-1" : "order-2"
+          }`}
         style={{
           ...BARK_TEXTURE,
           boxShadow: `${outline(OUTLINE)}, ${bevel(BARK_LIGHT, BARK_DARK)}`,
