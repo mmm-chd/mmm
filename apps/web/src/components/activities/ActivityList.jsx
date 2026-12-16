@@ -1,0 +1,166 @@
+"use client";
+
+import { getActivitiesByKind } from "@/config/activities";
+
+const OUTLINE = "#2a1a14";
+const GOLD = "#f2b84b";
+const GOLD_DARK = "#b8651f";
+const GOLD_TEXT = "#f8c765";
+
+// Bingkai papan: garis tepi gelap bersudut terpotong + dua lapis emas.
+const plateShadow = (done) =>
+  [
+    `0 -4px 0 0 ${OUTLINE}`,
+    `0 4px 0 0 ${OUTLINE}`,
+    `-4px 0 0 0 ${OUTLINE}`,
+    `4px 0 0 0 ${OUTLINE}`,
+    `inset 0 0 0 4px ${done ? "#9a7a3c" : GOLD}`,
+    `inset 0 0 0 8px ${done ? "#6d4a2a" : GOLD_DARK}`,
+  ].join(", ");
+
+// Ornamen siku di sudut papan, digambar per kotak pixel.
+const CORNER_PIXELS = [
+  [0, 0], [1, 0], [2, 0], [3, 0],
+  [0, 1], [0, 2], [0, 3],
+  [2, 2],
+];
+
+function Corner({ right, done }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 4 4"
+      shapeRendering="crispEdges"
+      className="pointer-events-none absolute top-[4px]"
+      style={{
+        [right ? "right" : "left"]: 4,
+        transform: right ? "scaleX(-1)" : undefined,
+      }}
+    >
+      {CORNER_PIXELS.map(([x, y]) => (
+        <rect
+          key={`${x}-${y}`}
+          x={x}
+          y={y}
+          width="1"
+          height="1"
+          fill={done ? "#9a7a3c" : GOLD_TEXT}
+        />
+      ))}
+    </svg>
+  );
+}
+
+// Checkbox pixel. Input asli disembunyikan tapi tetap bisa difokus.
+function PixelCheck({ id, checked, disabled, onChange }) {
+  return (
+    <span className="relative shrink-0">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className="pixel-check flex h-6 w-6 items-center justify-center
+          peer-focus-visible:outline peer-focus-visible:outline-4
+          peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#d4f56a]"
+        style={{
+          backgroundColor: checked ? GOLD : "#3a1a10",
+          boxShadow: `0 -3px 0 0 ${OUTLINE}, 0 3px 0 0 ${OUTLINE}, -3px 0 0 0 ${OUTLINE}, 3px 0 0 0 ${OUTLINE}, inset 3px 3px 0 0 ${
+            checked ? "#ffe0a8" : "#1f0f09"
+          }, inset -3px -3px 0 0 ${checked ? GOLD_DARK : "#5a2c1b"}`,
+        }}
+      >
+        {checked && (
+          <svg
+            width="14"
+            height="12"
+            viewBox="0 0 7 6"
+            shapeRendering="crispEdges"
+          >
+            {[[0, 2], [1, 3], [2, 4], [3, 3], [4, 2], [5, 1], [6, 0]].map(([x, y]) => (
+              <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="#3a1d12" />
+            ))}
+          </svg>
+        )}
+      </span>
+    </span>
+  );
+}
+
+function ActivityItem({ activity, done, enabled, onComplete }) {
+  function handleChange(event) {
+    if (event.target.checked && enabled) {
+      onComplete(activity.id, "");
+    }
+  }
+
+  const locked = !enabled && !done;
+
+  return (
+    <li>
+      <label
+        htmlFor={`activity-${activity.id}`}
+        className={`relative flex items-center gap-4 px-6 py-4 ${
+          enabled ? "cursor-pointer" : "cursor-default"
+        } ${locked ? "opacity-60" : ""}`}
+        style={{
+          backgroundColor: done ? "#4a2a1e" : "#702d1c",
+          boxShadow: plateShadow(done),
+          fontFamily: "var(--font-pixel, ui-monospace, monospace)",
+        }}
+      >
+        <Corner done={done} />
+        <Corner right done={done} />
+
+        <PixelCheck
+          id={`activity-${activity.id}`}
+          checked={done}
+          disabled={!enabled}
+          onChange={handleChange}
+        />
+
+        <span
+          className={`text-base font-bold leading-tight ${
+            done ? "text-[#b79a6a] line-through" : ""
+          }`}
+          style={done ? undefined : { color: GOLD_TEXT, textShadow: `2px 2px 0 ${OUTLINE}` }}
+        >
+          {activity.label}
+        </span>
+      </label>
+    </li>
+  );
+}
+
+// Hanya isi daftar. Tabnya dirender oleh <ActivityPanel tabs={...} />.
+export function ActivityList({ activeTab, doneIds = [], canDo, onComplete }) {
+  const visibleActivities = getActivitiesByKind(activeTab);
+
+  return (
+    <div
+      id="activity-tab-content"
+      role="tabpanel"
+      aria-labelledby={`tab-${activeTab}`}
+      className="w-full"
+    >
+      <ul className="flex flex-col gap-5 px-1 py-1">
+        {visibleActivities.map((activity) => (
+          <ActivityItem
+            key={activity.id}
+            activity={activity}
+            done={doneIds.includes(activity.id)}
+            enabled={canDo(activity.id)}
+            onComplete={onComplete}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}

@@ -1,4 +1,3 @@
-
 {
   "name": "@techcom/extension",
   "version": "0.1.0",
@@ -6,17 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.options.config.js && vite build --config vite.service-worker.config.js && vite build --config vite.popup.config.js",
     "lint": "eslint .",
+    "test": "node --test",
+    "verify:realtime": "node scripts/verify-realtime.mjs",
     "typecheck": "node -e \"console.log('JavaScript app: no TypeScript check configured')\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@techcom/shared": "workspace:*",
+    "pixi.js": "^8.23.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.3.5",
     "vite": "^6.3.5"
   }
 }

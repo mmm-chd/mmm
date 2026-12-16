@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  sessions Session[]
+  config   TerrariumConfig?
+  runtime  TerrariumRuntime?
+  actions  TerrariumAction[]
+  terrariums    Terrarium[]
+  biomePity     BiomePityState?
+  dailySessions DailySession[]
+  preference    UserPreference?
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model TerrariumConfig {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  workMinutes  Int      @default(25)
+  breakMinutes Int      @default(5)
+  workSets     Int      @default(4)
+  breakSets    Int      @default(4)
+  startTime    String   @default("09:00")
+  endTime      String   @default("17:00")
+  timezone     String   @default("Asia/Jakarta")
+  revision     Int      @default(1)
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TerrariumRuntime {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  state            String    @default("idle")
+  phase            String?
+  sessionId        String?
+  setIndex         Int       @default(1)
+  totalSets        Int       @default(0)
+  startedAt        DateTime?
+  phaseStartedAt   DateTime?
+  phaseEndsAt      DateTime?
+  workdayEndsAt    DateTime?
+  focusSessions    Int       @default(0)
+  cycleCompletedAt DateTime?
+  endedAt          DateTime?
+  endedReason      String?
+  revision         Int       @default(1)
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TerrariumAction {
+  id        String   @id @default(cuid())
+  userId    String
+  actionId  String
+  type      String
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, actionId])
+  @@index([createdAt])
+}
+
+// Terrarium game domain. Separate from the Pomodoro tables above, which keep
+// their existing names.
+
+model Terrarium {
+  id               String    @id @default(cuid())
+  userId           String
+  biomeId          String
+  biomeVersion     Int
+  manifestVersion  Int
+  formationVersion Int
+  status           String    @default("active")
+  formationStep    Int       @default(0)
+  elementState     Json      @default("{}")
+  startedAt        DateTime  @default(now())
+  completedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  biomeAssignment BiomeAssignment?
+  gachaRoll       GachaRoll?
+
+  @@unique([id, userId])
+  @@index([userId, status])
+  @@index([userId, completedAt])
+}
+
+model BiomeAssignment {
+  id          String   @id @default(cuid())
+  userId      String
+  terrariumId String
+  biomeId     String
+  source      String   @default("gacha")
+  createdAt   DateTime @default(now())
+
+  terrarium Terrarium @relation(fields: [terrariumId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@unique([terrariumId, userId])
+  @@index([userId, biomeId])
+  @@index([userId, createdAt])
+}
+
+model BiomePityState {
+  userId         String    @id
+  pullsSinceNew  Int       @default(0)
+  totalPulls     Int       @default(0)
+  lastNewBiomeAt DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GachaRoll {
+  id            String   @id @default(cuid())
+  userId        String
+  terrariumId   String
+  resultBiomeId String
+  roll          Float
+  weights       Json
+  pityBefore    Int
+  pityAfter     Int
+  hardPity      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  terrarium Terrarium @relation(fields: [terrariumId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@unique([terrariumId, userId])
+  @@index([userId, createdAt])
+}
+
+model DailySession {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments ActivityAssignment[]
+  completions ActivityCompletion[]
+
+  @@unique([userId, date])
+  @@unique([id, userId])
+}
+
+model ActivityAssignment {
+  id             String   @id @default(cuid())
+  dailySessionId String
+  activityId     String
+  position       Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  dailySession DailySession @relation(fields: [dailySessionId], references: [id], onDelete: Cascade)
+  completion    ActivityCompletion?
+
+  @@unique([dailySessionId, activityId])
+  @@unique([id, dailySessionId])
+}
+
+model ActivityCompletion {
+  id             String   @id @default(cuid())
+  userId         String
+  dailySessionId String
+  activityId     String
+  assignmentId   String
+  actionId       String
+  note           String?
+  completedAt    DateTime @default(now())
+
+  dailySession DailySession      @relation(fields: [dailySessionId, userId], references: [id, userId], onDelete: Cascade)
+  assignment   ActivityAssignment @relation(fields: [assignmentId, dailySessionId], references: [id, dailySessionId], onDelete: Cascade)
+
+  @@unique([userId, actionId])
+  @@unique([assignmentId, dailySessionId])
+  @@index([userId, completedAt])
+  @@index([dailySessionId])
+}
+
+// Onboarding answers. No row means onboarding is not completed.
+model UserPreference {
+  userId         String    @id
+  answers        Json
+  catalogVersion Int       @default(1)
+  completedAt    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

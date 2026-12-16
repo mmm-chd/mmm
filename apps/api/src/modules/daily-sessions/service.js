@@ -1,0 +1,115 @@
+import { logicalDate } from "../../domain/time/logical-date.js";
+import {
+  ACTIVITY_KINDS,
+  activeActivitiesByKind
+} from "../../domain/activity/catalog.js";
+import {
+  preferenceTagsFromAnswers,
+  selectActivity
+} from "../../domain/assignment/select.js";
+import * as prismaRepository from "./repository.js";
+import * as prismaPreferences from "../onboarding/repository.js";
+
+const ASSIGNMENTS_PER_DAY = ACTIVITY_KINDS.length;
+
+function dateKey(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+async function ensureSessionRow(userId, date, repository) {
+  try {
+    return await repository.ensureSession(userId, date);
+  } catch (error) {
+    if (error?.code === "P2002") {
+      return repository.findSessionWithAssignments(userId, date);
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Make sure the session has exactly one assignment per kind.
+ * Caller must already hold a transaction; this locks the session row.
+ */
+export async function ensureAssignmentsInTransaction(
+  userId,
+  date,
+  { tx, repository = prismaRepository, preferences = prismaPreferences } = {}
+) {
+  const session = await repository.findSessionWithAssignments(userId, date, tx);
+
+  if (!session) return null;
+
+  await repository.lockSession(session.id, tx);
+
+  if (session.assignments.length === ASSIGNMENTS_PER_DAY) return session;
+
+  // 1-3 rows mean a partial/corrupt state; assignments are reproducible.
+  if (session.assignments.length > 0) {
+    console.warn(
+      "Terrarium: partial daily assignments regenerated.",
+      session.id
+    );
+    await repository.deleteAssignments(session.id, tx);
+  }
+
+  const preference = await preferences.findPreference(userId, tx);
+  const preferenceTags = preferenceTagsFromAnswers(preference?.answers);
+  const key = dateKey(date);
+  const rows = [];
+
+  for (const kind of ACTIVITY_KINDS) {
+    const selected = selectActivity({
+      candidates: activeActivitiesByKind(kind),
+      preferenceTags,
+      userId,
+      date: key,
+      kind
+    });
+
+    if (selected) {
+      rows.push({
+        dailySessionId: session.id,
+        activityId: selected.id,
+        position: rows.length
+      });
+    }
+  }
+
+  if (rows.length > 0) await repository.createAssignments(rows, tx);
+
+  return repository.findSessionWithAssignments(userId, date, tx);
+}
+
+/** Today's session for the user, with its four assignments. */
+export async function currentSession(
+  userId,
+  {
+    now = Date.now(),
+    repository = prismaRepository,
+    preferences = prismaPreferences
+  } = {}
+) {
+  const date = logicalDate(now);
+
+  await ensureSessionRow(userId, date, repository);
+
+  return repository.transaction((tx) =>
+    ensureAssignmentsInTransaction(userId, date, { tx, repository, preferences })
+  );
+}
+
+/** Client-facing shape of the current session. */
+export async function currentSessionView(userId, options = {}) {
+  const session = await currentSession(userId, options);
+
+  return {
+    id: session.id,
+    date: session.date.toISOString().slice(0, 10),
+    activities: session.assignments.map((assignment) => ({
+      activityId: assignment.activityId,
+      position: assignment.position
+    }))
+  };
+}

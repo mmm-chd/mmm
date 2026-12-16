@@ -1,0 +1,56 @@
+/* Sprite styles. Part classes come from components/plant/sprite-contract.js.
+   Any real SVG sprite must use the same classes to get these animations. */
+
+.plant {
+  display: block;
+  overflow: visible;
+}
+
+/* One grid unit = 1px in SVG user space, so these are single-pixel moves. */
+@keyframes plant-sway {
+  0% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(1px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes plant-bob {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* steps(1, end) makes the motion jump a whole pixel instead of gliding. */
+.plant--animate .plant__top {
+  animation: plant-sway var(--idle-dur, 2.4s) steps(1, end) infinite;
+  animation-delay: var(--idle-delay, 0s);
+}
+
+.plant--animate .plant__leaf-l {
+  animation: plant-bob var(--idle-dur, 2.4s) steps(1, end) infinite;
+  animation-delay: var(--idle-delay, 0s);
+}
+
+.plant--animate .plant__leaf-r {
+  animation: plant-bob var(--idle-dur, 2.4s) steps(1, end) infinite;
+  animation-delay: calc(var(--idle-delay, 0s) + 0.6s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plant--animate .plant__top,
+  .plant--animate .plant__leaf-l,
+  .plant--animate .plant__leaf-r {
+    animation: none;
+  }
+}

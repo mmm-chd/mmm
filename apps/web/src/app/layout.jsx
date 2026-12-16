@@ -1,0 +1,21 @@
+import "./globals.css";
+import "@/styles/sprites.css";
+import { TerrariumProvider } from "@/store/TerrariumProvider";
+import { Pixelify_Sans } from "next/font/google";
+
+const pixel = Pixelify_Sans({ subsets: ["latin"], variable: "--font-pixel" });
+
+export const metadata = {
+  title: "Terrarium",
+  description: "Tutup hari kerja pelan-pelan, satu tanaman sekali waktu.",
+};
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="id" className={pixel.variable}>
+      <body className="min-h-screen">
+        <TerrariumProvider>{children}</TerrariumProvider>
+      </body>
+    </html>
+  );
+}

@@ -1,3 +1,5 @@
+export * from "./runtime.js";
+
 export const MESSAGE_SOURCE = "terrarium-ext";
 
 export const MESSAGE_TYPE = {
@@ -33,7 +35,7 @@ export function isWorkStateMessage(message) {
 
   if (
     message.endedAt !== undefined &&
-    typeof message.endedAt !== "string"
+    typeof message.endedAt !== "number"
   ) {
     return false;
   }

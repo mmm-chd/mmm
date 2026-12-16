@@ -117,7 +117,7 @@ Run each application from the repository root:
 
 ```bash
 pnpm --filter @techcom/web dev
-pnpm --filter @techcom/api exec next dev --port 3001
+pnpm --filter @techcom/api dev
 pnpm --filter @techcom/extension dev
 ```
 
@@ -127,23 +127,11 @@ pnpm --filter @techcom/extension dev
 | API | [http://localhost:3001](http://localhost:3001) |
 | Extension | [http://localhost:5173](http://localhost:5173) |
 
-`pnpm dev` runs all workspace dev servers. Both Next.js applications default to port 3000, so use the per-application commands above or pass `--port` to one of them.
+`pnpm dev` runs all workspace dev servers. Web uses port 3000 and the API uses port 3001, so they can run together.
 
 | Command | Description |
 | :--- | :--- |
-| `pnpm dev` | Run all workspace dev servers (web and API need distinct ports) |
+| `pnpm dev` | Run all workspace dev servers (web on 3000, API on 3001) |
 | `pnpm build` | Build all workspaces |
 | `pnpm lint` | Lint all workspaces |
 | `pnpm typecheck` | Placeholder; the applications are JavaScript |
-
-## Development Roadmap
-
-> Planned milestones will be added here once confirmed.
-
-<!--
-When plans are confirmed, replace the placeholder above with a table:
-
-| Phase | Scope | Status |
-| :--- | :--- | :--- |
-| 1 | ... | Planned |
--->

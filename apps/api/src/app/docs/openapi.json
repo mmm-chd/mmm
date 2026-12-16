@@ -1,0 +1,2026 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Terrarium API",
+    "version": "0.1.0",
+    "description": "REST API untuk autentikasi, snapshot Terrarium, command runtime, dan token Supabase Realtime."
+  },
+  "servers": [{ "url": "/" }],
+  "tags": [
+    { "name": "Auth", "description": "Register, login, logout, dan session." },
+    {
+      "name": "Terrarium",
+      "description": "Snapshot, konfigurasi, dan command runtime Pomodoro (legacy; gunakan /api/pomodoro/*)."
+    },
+    {
+      "name": "Pomodoro",
+      "description": "Snapshot, konfigurasi, dan command timer Pomodoro."
+    },
+    {
+      "name": "Terrariums",
+      "description": "Instance Terrarium, archive, dan progression."
+    },
+    {
+      "name": "Biomes",
+      "description": "Katalog biome dan koleksi user."
+    },
+    {
+      "name": "Activities",
+      "description": "Katalog aktivitas dan completion."
+    },
+    {
+      "name": "Daily Sessions",
+      "description": "Sesi harian dan aktivitas yang di-assign."
+    },
+    {
+      "name": "Onboarding",
+      "description": "Pertanyaan onboarding dan preferensi user."
+    },
+    {
+      "name": "Realtime",
+      "description": "Token JWT berumur pendek untuk Supabase Realtime."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Session token TechCom dari register atau login."
+      }
+    },
+    "schemas": {
+      "Credentials": {
+        "type": "object",
+        "description": "Kredensial untuk register atau login.",
+        "required": ["email", "password"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email akun."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Password akun. Tidak disimpan di client setelah login."
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "description": "Identitas user yang sedang terautentikasi.",
+        "required": ["id", "email"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID user berbentuk cuid, bukan UUID."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email user."
+          }
+        }
+      },
+      "AuthSession": {
+        "type": "object",
+        "description": "Session login yang dikembalikan setelah register atau login.",
+        "required": ["token", "expiresAt", "user"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Session token TechCom. Jangan ditampilkan di UI atau log."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu kedaluwarsa session dalam ISO 8601."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User",
+            "description": "User pemilik session."
+          }
+        }
+      },
+      "SessionInfo": {
+        "type": "object",
+        "description": "Informasi session aktif tanpa mengembalikan token.",
+        "required": ["expiresAt", "user"],
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu kedaluwarsa session dalam ISO 8601."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User",
+            "description": "User pemilik session."
+          }
+        }
+      },
+      "RealtimeToken": {
+        "type": "object",
+        "description": "JWT berumur pendek untuk autentikasi Supabase Realtime.",
+        "required": ["token", "expiresAt"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT Realtime berumur pendek. Jangan ditampilkan di UI atau log."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu kedaluwarsa JWT Realtime dalam ISO 8601."
+          }
+        }
+      },
+      "CommandInput": {
+        "type": "object",
+        "description": "Command runtime Pomodoro yang diterapkan secara atomik dan idempotent.",
+        "required": ["actionId", "expectedRevision", "type"],
+        "properties": {
+          "actionId": {
+            "type": "string",
+            "example": "3f1c2a7e-6d4b-4a1f-9c2e-8b7a5d3f1e20",
+            "description": "ID unik action per user. Retry harus memakai ID yang sama agar tidak diterapkan dua kali."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revision runtime yang diharapkan client. Mismatch menghasilkan 409 beserta snapshot."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["start", "end", "addSets", "extendWorkday"],
+            "description": "Jenis command: mulai sesi, akhiri sesi, tambah set, atau perpanjang workday."
+          },
+          "payload": {
+            "type": "object",
+            "description": "Payload sesuai command: start/end `{}`, addSets `{ sets: 1 | 3 }`, extendWorkday `{ minutes: 1..720 }`.",
+            "properties": {
+              "sets": {
+                "type": "integer",
+                "enum": [1, 3],
+                "description": "Jumlah pasangan set untuk addSets: 1 atau 3."
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 720,
+                "description": "Menit perpanjangan workday untuk extendWorkday."
+              }
+            }
+          }
+        }
+      },
+      "TerrariumConfigInput": {
+        "type": "object",
+        "description": "Field config yang dapat dikirim saat update konfigurasi Pomodoro.",
+        "required": [
+          "workMinutes",
+          "breakMinutes",
+          "workSets",
+          "startTime",
+          "endTime",
+          "expectedRevision"
+        ],
+        "properties": {
+          "workMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 180,
+            "description": "Durasi sesi fokus dalam menit."
+          },
+          "breakMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "description": "Durasi istirahat dalam menit."
+          },
+          "workSets": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "description": "Jumlah pasangan focus + break dalam satu siklus."
+          },
+          "startTime": {
+            "type": "string",
+            "example": "09:00",
+            "description": "Jam mulai kerja dalam format HH:MM 24 jam."
+          },
+          "endTime": {
+            "type": "string",
+            "example": "17:00",
+            "description": "Jam selesai kerja dalam format HH:MM 24 jam; harus lebih besar dari startTime."
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Jakarta",
+            "description": "IANA timezone untuk menghitung workday. Jika dihilangkan, timezone tersimpan dipakai."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Wajib. Revision config yang diharapkan client. Jika tidak cocok, API mengembalikan 409 beserta snapshot."
+          }
+        }
+      },
+      "TerrariumConfig": {
+        "type": "object",
+        "description": "Konfigurasi Pomodoro dan jam kerja milik user.",
+        "required": [
+          "workMinutes",
+          "breakMinutes",
+          "workSets",
+          "breakSets",
+          "startTime",
+          "endTime",
+          "timezone",
+          "revision"
+        ],
+        "properties": {
+          "workMinutes": {
+            "type": "integer",
+            "description": "Durasi sesi fokus dalam menit."
+          },
+          "breakMinutes": {
+            "type": "integer",
+            "description": "Durasi istirahat dalam menit."
+          },
+          "workSets": {
+            "type": "integer",
+            "description": "Jumlah pasangan focus + break dalam satu siklus."
+          },
+          "breakSets": {
+            "type": "integer",
+            "description": "Selalu sama dengan workSets; diturunkan oleh server."
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Jam mulai kerja dalam format HH:MM 24 jam."
+          },
+          "endTime": {
+            "type": "string",
+            "description": "Jam selesai kerja dalam format HH:MM 24 jam."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone yang dipakai untuk menghitung workday, contoh Asia/Jakarta."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Versi config. Naik satu setiap update valid dan dipakai untuk expectedRevision."
+          }
+        }
+      },
+      "TerrariumRuntime": {
+        "type": "object",
+        "description": "Runtime Pomodoro turunan dari config, snapshot command terakhir, dan waktu server.",
+        "required": [
+          "state",
+          "phase",
+          "sessionId",
+          "setIndex",
+          "totalSets",
+          "startedAt",
+          "phaseStartedAt",
+          "phaseEndsAt",
+          "workdayEndsAt",
+          "focusSessions",
+          "cycleCompletedAt",
+          "endedAt",
+          "endedReason",
+          "revision"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["idle", "working", "ended"],
+            "description": "Status keseluruhan runtime: belum berjalan, sesi berjalan, atau sesi berakhir."
+          },
+          "sessionId": {
+            "type": ["string", "null"],
+            "description": "ID sesi Pomodoro aplikasi, bukan ID session autentikasi."
+          },
+          "phase": {
+            "type": ["string", "null"],
+            "enum": ["focus", "break", null],
+            "description": "Phase aktif: focus, break, atau null saat cycle selesai/tidak aktif."
+          },
+          "setIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Nomor set aktif, dimulai dari 1."
+          },
+          "totalSets": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Total set pada sesi berjalan, termasuk set tambahan."
+          },
+          "startedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu sesi dimulai."
+          },
+          "phaseStartedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu phase aktif dimulai."
+          },
+          "phaseEndsAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu phase aktif berakhir; null jika cycle selesai."
+          },
+          "workdayEndsAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu kerja hari itu berakhir, termasuk perpanjangan workday."
+          },
+          "focusSessions": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jumlah sesi fokus yang sudah selesai."
+          },
+          "cycleCompletedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu seluruh set selesai."
+          },
+          "endedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu sesi diakhiri."
+          },
+          "endedReason": {
+            "type": ["string", "null"],
+            "enum": ["manual", "workday", null],
+            "description": "Alasan sesi berakhir: manual, workday, atau null."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Versi runtime. Naik satu setiap command valid."
+          }
+        }
+      },
+      "TerrariumSnapshot": {
+        "type": "object",
+        "description": "Snapshot lengkap yang dipakai Extension dan Website untuk menyamakan state.",
+        "required": ["config", "runtime", "serverTime"],
+        "example": {
+          "config": {
+            "workMinutes": 25,
+            "breakMinutes": 5,
+            "workSets": 4,
+            "breakSets": 4,
+            "startTime": "09:00",
+            "endTime": "17:00",
+            "timezone": "Asia/Jakarta",
+            "revision": 3
+          },
+          "runtime": {
+            "state": "working",
+            "phase": "focus",
+            "sessionId": "1b4e9c0a-6f2d-4f7e-9a51-0d3c2f8e7a10",
+            "setIndex": 1,
+            "totalSets": 4,
+            "startedAt": "2026-12-14T02:00:00.000Z",
+            "phaseStartedAt": "2026-12-14T02:00:00.000Z",
+            "phaseEndsAt": "2026-12-14T02:25:00.000Z",
+            "workdayEndsAt": "2026-12-14T10:00:00.000Z",
+            "focusSessions": 0,
+            "cycleCompletedAt": null,
+            "endedAt": null,
+            "endedReason": null,
+            "revision": 7
+          },
+          "serverTime": "2026-12-14T02:03:12.000Z"
+        },
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/TerrariumConfig",
+            "description": "Konfigurasi Pomodoro dan jam kerja user."
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/TerrariumRuntime",
+            "description": "Runtime Pomodoro turunan saat snapshot dibuat."
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu server saat snapshot dibuat; dipakai client untuk koreksi clock skew."
+          }
+        }
+      },
+      "SnapshotError": {
+        "type": "object",
+        "description": "Error konflik yang menyertakan kondisi terbaru agar client dapat rekonsiliasi.",
+        "required": ["error", "snapshot"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Pesan error yang aman ditampilkan ke client."
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/TerrariumSnapshot",
+            "description": "Kondisi config dan runtime terbaru saat terjadi konflik."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "description": "Bentuk error minimal API.",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Pesan error yang aman ditampilkan ke client."
+          }
+        }
+      },
+      "Activity": {
+        "type": "object",
+        "description": "Satu aktivitas dari katalog.",
+        "required": ["id", "label", "kind"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID stabil aktivitas."
+          },
+          "label": {
+            "type": "string",
+            "description": "Label tampilan aktivitas."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["body", "social", "calm", "creative"],
+            "description": "Kategori aktivitas."
+          }
+        }
+      },
+      "ActivityList": {
+        "type": "object",
+        "description": "Daftar aktivitas dari katalog.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Activity" },
+            "description": "Aktivitas yang cocok dengan filter."
+          }
+        }
+      },
+      "BiomeElement": {
+        "type": "object",
+        "description": "Satu elemen milik biome (plant, prop, atau efek transient).",
+        "required": ["id", "type", "maxStage", "required"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID elemen yang stabil."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["plant", "prop", "transient"],
+            "description": "Jenis elemen biome."
+          },
+          "maxStage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Stage maksimum elemen."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah elemen wajib untuk Terrarium completion."
+          }
+        }
+      },
+      "Biome": {
+        "type": "object",
+        "description": "Definisi biome dari katalog backend.",
+        "required": ["id", "label", "elements"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID biome, misalnya forest."
+          },
+          "label": {
+            "type": "string",
+            "description": "Nama tampilan biome."
+          },
+          "elements": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BiomeElement" },
+            "description": "Inventori elemen milik biome."
+          }
+        }
+      },
+      "BiomeList": {
+        "type": "object",
+        "description": "Katalog biome statis.",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Biome" },
+            "description": "Seluruh biome aktif."
+          }
+        }
+      },
+      "BiomeCollectionItem": {
+        "type": "object",
+        "description": "Ringkasan satu biome yang pernah diperoleh user.",
+        "required": ["biomeId", "obtainedCount", "firstObtainedAt"],
+        "properties": {
+          "biomeId": {
+            "type": "string",
+            "description": "ID biome yang diperoleh."
+          },
+          "obtainedCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Berapa kali biome ini diperoleh."
+          },
+          "firstObtainedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu pertama kali diperoleh."
+          }
+        }
+      },
+      "PityState": {
+        "type": "object",
+        "description": "Counter pity gacha milik user.",
+        "required": ["pullsSinceNew", "totalPulls"],
+        "properties": {
+          "pullsSinceNew": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jumlah pull sejak biome baru terakhir."
+          },
+          "totalPulls": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Total pull sepanjang masa."
+          }
+        }
+      },
+      "BiomeCollection": {
+        "type": "object",
+        "description": "Koleksi biome user beserta pity.",
+        "required": ["items", "pity"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BiomeCollectionItem" },
+            "description": "Biome yang pernah diperoleh."
+          },
+          "pity": {
+            "$ref": "#/components/schemas/PityState",
+            "description": "Counter pity saat ini."
+          }
+        }
+      },
+      "FormationElement": {
+        "type": "object",
+        "description": "Elemen dalam definisi formasi.",
+        "required": ["id", "type", "maxStage", "required"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID elemen yang stabil."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["growth", "one-time", "transient"],
+            "description": "Klasifikasi elemen."
+          },
+          "maxStage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Stage maksimum elemen."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah elemen wajib untuk fully formed."
+          }
+        }
+      },
+      "FormationEvent": {
+        "type": "object",
+        "description": "Satu langkah progression berurutan.",
+        "required": ["eventId", "elementId", "action", "stage"],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "description": "ID unik event."
+          },
+          "elementId": {
+            "type": "string",
+            "description": "Elemen yang berubah."
+          },
+          "action": {
+            "type": "string",
+            "enum": ["grow", "reveal"],
+            "description": "Jenis perubahan visual."
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Target stage absolut setelah event."
+          }
+        }
+      },
+      "FormationDefinition": {
+        "type": "object",
+        "description": "Progression script untuk satu biome.",
+        "required": ["biomeId", "version", "elements", "events"],
+        "properties": {
+          "biomeId": {
+            "type": "string",
+            "description": "Biome pemilik definisi."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi definisi formasi."
+          },
+          "elements": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FormationElement" },
+            "description": "Elemen yang terlibat."
+          },
+          "events": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/FormationEvent" },
+            "description": "Urutan event formasi."
+          }
+        }
+      },
+      "AssetManifest": {
+        "type": "object",
+        "description": "Pemetaan elemen biome ke Asset ID stabil; tanpa path fisik.",
+        "required": ["biomeId", "version", "assets"],
+        "properties": {
+          "biomeId": {
+            "type": "string",
+            "description": "Biome pemilik manifest."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi manifest aset."
+          },
+          "assets": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Element ID ke Asset ID."
+          }
+        }
+      },
+      "DefinitionVersions": {
+        "type": "object",
+        "description": "Versi definisi yang terikat pada satu Terrarium.",
+        "required": ["biome", "manifest", "formation"],
+        "properties": {
+          "biome": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi definisi biome."
+          },
+          "manifest": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi asset manifest."
+          },
+          "formation": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi formation definition."
+          }
+        }
+      },
+      "TerrariumSummary": {
+        "type": "object",
+        "description": "Bentuk publik satu instance Terrarium.",
+        "required": [
+          "id",
+          "biomeId",
+          "versions",
+          "status",
+          "formationStep",
+          "startedAt",
+          "completedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID instance Terrarium."
+          },
+          "biomeId": {
+            "type": "string",
+            "description": "Biome yang di-assign."
+          },
+          "versions": {
+            "$ref": "#/components/schemas/DefinitionVersions",
+            "description": "Versi definisi saat instance dibuat."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["active", "completed"],
+            "description": "Status lifecycle."
+          },
+          "formationStep": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jumlah event formasi yang selesai."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu instance dibuat."
+          },
+          "completedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Waktu fully formed dan diarsipkan."
+          }
+        }
+      },
+      "TerrariumElementState": {
+        "type": "object",
+        "description": "Stage satu elemen pada Terrarium aktif.",
+        "required": ["id", "type", "required", "stage", "maxStage"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID elemen."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["growth", "one-time", "transient"],
+            "description": "Klasifikasi elemen."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah elemen wajib."
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Stage saat ini."
+          },
+          "maxStage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Stage maksimum."
+          }
+        }
+      },
+      "TerrariumCurrent": {
+        "type": "object",
+        "description": "Terrarium aktif beserta definisi dan stage elemennya.",
+        "required": ["terrarium", "formation", "manifest", "elements"],
+        "properties": {
+          "terrarium": {
+            "$ref": "#/components/schemas/TerrariumSummary",
+            "description": "Instance aktif."
+          },
+          "formation": {
+            "$ref": "#/components/schemas/FormationDefinition",
+            "description": "Definisi formasi yang berlaku."
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/AssetManifest",
+            "description": "Manifest aset yang berlaku."
+          },
+          "elements": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TerrariumElementState" },
+            "description": "Stage setiap elemen."
+          }
+        }
+      },
+      "TerrariumArchive": {
+        "type": "object",
+        "description": "Halaman archive Terrarium selesai.",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TerrariumSummary" },
+            "description": "Terrarium selesai, terbaru dulu."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Cursor halaman berikutnya atau null."
+          }
+        }
+      },
+      "DailyActivity": {
+        "type": "object",
+        "description": "Aktivitas yang di-assign ke sesi harian.",
+        "required": ["activityId", "position"],
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "description": "ID aktivitas dari katalog."
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Urutan tampil."
+          }
+        }
+      },
+      "DailySession": {
+        "type": "object",
+        "description": "Sesi aktivitas untuk satu tanggal logis.",
+        "required": ["id", "date", "activities"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID sesi."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Tanggal logis YYYY-MM-DD (batas 04:00, Asia/Jakarta)."
+          },
+          "activities": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/DailyActivity" },
+            "description": "Aktivitas yang di-assign."
+          }
+        }
+      },
+      "CompletionInput": {
+        "type": "object",
+        "description": "Body untuk mencatat satu completion.",
+        "required": ["activityId"],
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "description": "ID aktivitas dari katalog."
+          }
+        }
+      },
+      "ActivityCompletionRecord": {
+        "type": "object",
+        "description": "Completion yang tersimpan.",
+        "required": ["id", "activityId", "dailySessionId", "completedAt"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID completion."
+          },
+          "activityId": {
+            "type": "string",
+            "description": "Aktivitas yang diselesaikan."
+          },
+          "dailySessionId": {
+            "type": "string",
+            "description": "Sesi harian tempat completion dicatat."
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Waktu completion dicatat."
+          }
+        }
+      },
+      "CompletionResult": {
+        "type": "object",
+        "description": "Hasil completion beserta Terrarium terbaru.",
+        "required": ["completion", "terrarium"],
+        "properties": {
+          "completion": {
+            "$ref": "#/components/schemas/ActivityCompletionRecord",
+            "description": "Completion yang tersimpan atau di-replay."
+          },
+          "terrarium": {
+            "$ref": "#/components/schemas/TerrariumSummary",
+            "description": "Terrarium aktif setelah progression."
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "True bila event terakhir selesai pada request ini."
+          },
+          "archivedTerrariumId": {
+            "type": "string",
+            "description": "ID Terrarium yang diarsipkan bila siklus selesai."
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True bila Idempotency-Key yang sama diputar ulang."
+          }
+        }
+      },
+      "OnboardingOption": {
+        "type": "object",
+        "description": "Satu opsi jawaban onboarding.",
+        "required": ["value", "label"],
+        "properties": {
+          "value": {
+            "oneOf": [{ "type": "string" }, { "type": "integer" }],
+            "description": "Nilai yang dikirim client."
+          },
+          "label": {
+            "type": "string",
+            "description": "Label tampilan opsi."
+          }
+        }
+      },
+      "OnboardingQuestion": {
+        "type": "object",
+        "description": "Satu pertanyaan onboarding.",
+        "required": ["id", "title", "type", "required", "order", "options"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID pertanyaan yang stabil."
+          },
+          "title": {
+            "type": "string",
+            "description": "Judul pertanyaan."
+          },
+          "description": {
+            "type": "string",
+            "description": "Penjelasan opsional."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["single_select", "multi_select", "text"],
+            "description": "Jenis input."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah pertanyaan wajib dijawab."
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Urutan tampil."
+          },
+          "options": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OnboardingOption" },
+            "description": "Opsi jawaban yang tersedia."
+          }
+        }
+      },
+      "OnboardingQuestionnaire": {
+        "type": "object",
+        "description": "Katalog pertanyaan onboarding yang aktif.",
+        "required": ["version", "items"],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi questionnaire."
+          },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OnboardingQuestion" },
+            "description": "Pertanyaan aktif berurutan."
+          }
+        }
+      },
+      "OnboardingAnswers": {
+        "type": "object",
+        "description": "Jawaban per ID pertanyaan.",
+        "additionalProperties": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "integer" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        }
+      },
+      "OnboardingPreferences": {
+        "type": "object",
+        "description": "Preferensi onboarding user.",
+        "required": ["completed", "version"],
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "description": "Apakah onboarding sudah disimpan."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Versi katalog saat jawaban disimpan."
+          },
+          "answers": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/OnboardingAnswers" },
+              { "type": "null" }
+            ],
+            "description": "Jawaban tersimpan atau null bila belum onboarding."
+          }
+        }
+      },
+      "OnboardingPreferencesInput": {
+        "type": "object",
+        "description": "Body untuk menyimpan preferensi onboarding.",
+        "required": ["answers"],
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/OnboardingAnswers",
+            "description": "Jawaban yang divalidasi terhadap katalog aktif."
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register",
+        "description": "Membuat akun baru dan langsung mengembalikan session.",
+        "operationId": "register",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Credentials" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Akun berhasil dibuat.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthSession" }
+              }
+            }
+          },
+          "400": {
+            "description": "Email atau password tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Email sudah terdaftar.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Akun gagal dibuat.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login",
+        "description": "Memvalidasi kredensial dan mengembalikan session baru.",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Credentials" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session berhasil dibuat.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthSession" }
+              }
+            }
+          },
+          "401": {
+            "description": "Email atau password salah.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Login gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout",
+        "description": "Menghapus session yang dipakai pada request ini.",
+        "operationId": "logout",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Session berhasil dihapus." },
+          "401": {
+            "description": "Header Authorization tidak ada atau bukan Bearer token.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Logout gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/session": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Get current session",
+        "description": "Mengembalikan user dan masa berlaku session tanpa token.",
+        "operationId": "getSession",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Session aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SessionInfo" }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Session gagal dimuat.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/realtime/token": {
+      "get": {
+        "tags": ["Realtime"],
+        "summary": "Create a short-lived Realtime JWT",
+        "description": "Menukar session TechCom menjadi JWT Supabase Realtime berumur pendek.",
+        "operationId": "createRealtimeToken",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "JWT Realtime berhasil dibuat.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Response tidak boleh disimpan cache.",
+                "schema": { "type": "string", "enum": ["no-store"] }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RealtimeToken" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Signing key tidak tersedia atau gagal menandatangani JWT.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrarium": {
+      "get": {
+        "tags": ["Terrarium"],
+        "summary": "Get terrarium snapshot",
+        "description": "Mengembalikan config, runtime turunan, dan waktu server. GET tidak mengubah revision; row default hanya dibuat sekali saat belum ada.",
+        "operationId": "getTerrarium",
+        "deprecated": true,
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Snapshot Terrarium terbaru.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat Terrarium.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrarium/commands": {
+      "post": {
+        "tags": ["Terrarium"],
+        "summary": "Apply a terrarium command",
+        "description": "Menerapkan start, end, addSets, atau extendWorkday secara atomik dan idempotent.",
+        "operationId": "applyTerrariumCommand",
+        "deprecated": true,
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CommandInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Snapshot terbaru. Duplicate actionId juga mengembalikan 200.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+              }
+            }
+          },
+          "400": {
+            "description": "Payload command tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload valid secara struktur tetapi tidak valid secara semantik (tipe command, sets, atau minutes).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision mismatch atau command tidak valid untuk state saat ini.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SnapshotError" }
+              }
+            }
+          },
+          "500": {
+            "description": "Command gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrarium/config": {
+      "put": {
+        "tags": ["Terrarium"],
+        "summary": "Update terrarium config",
+        "description": "Memperbarui config Pomodoro dan jam kerja user. expectedRevision wajib dan dibandingkan dengan revision config.",
+        "operationId": "updateTerrariumConfig",
+        "deprecated": true,
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TerrariumConfigInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Config berhasil diperbarui. Response berisi snapshot terbaru.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+              }
+            }
+          },
+          "400": {
+            "description": "Config tidak valid secara struktur atau expectedRevision tidak ada.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload valid secara struktur tetapi nilai config atau timezone tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Session sedang berjalan atau expectedRevision tidak cocok.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SnapshotError" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal menyimpan config.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pomodoro/snapshot": {
+      "get": {
+        "tags": ["Pomodoro"],
+        "summary": "Get pomodoro snapshot",
+        "description": "Endpoint kanonik. Mengembalikan config, runtime turunan, dan waktu server.",
+        "operationId": "getPomodoroSnapshot",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Snapshot Pomodoro terbaru.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat snapshot.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pomodoro/config": {
+      "put": {
+        "tags": ["Pomodoro"],
+        "summary": "Update pomodoro config",
+        "description": "Endpoint kanonik. expectedRevision wajib dan dibandingkan dengan revision config.",
+        "operationId": "updatePomodoroConfig",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TerrariumConfigInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Config berhasil diperbarui; response berisi snapshot terbaru.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+              }
+            }
+          },
+          "400": {
+            "description": "Config tidak valid secara struktur atau expectedRevision tidak ada.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Session sedang berjalan atau expectedRevision tidak cocok.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SnapshotError" }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload valid secara struktur tetapi nilai config atau timezone tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal menyimpan config.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pomodoro/commands": {
+      "post": {
+        "tags": ["Pomodoro"],
+        "summary": "Apply a pomodoro command",
+        "description": "Endpoint kanonik. Menerapkan start, end, addSets, atau extendWorkday secara atomik dan idempotent.",
+        "operationId": "applyPomodoroCommand",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CommandInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Snapshot terbaru. Duplicate actionId juga mengembalikan 200.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
+              }
+            }
+          },
+          "400": {
+            "description": "Payload command tidak valid secara struktur.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision mismatch atau command tidak valid untuk state saat ini.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SnapshotError" }
+              }
+            }
+          },
+          "422": {
+            "description": "Payload valid secara struktur tetapi tidak valid secara semantik.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Command gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activities": {
+      "get": {
+        "tags": ["Activities"],
+        "summary": "List activities",
+        "description": "Mengembalikan katalog aktivitas. Filter opsional dengan kind.",
+        "operationId": "listActivities",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["body", "social", "calm", "creative"]
+            },
+            "description": "Filter kategori aktivitas."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar aktivitas.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ActivityList" }
+              }
+            }
+          },
+          "422": {
+            "description": "Kind tidak dikenal.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/biomes": {
+      "get": {
+        "tags": ["Biomes"],
+        "summary": "List biomes",
+        "description": "Katalog biome statis milik backend.",
+        "operationId": "listBiomes",
+        "responses": {
+          "200": {
+            "description": "Daftar biome.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BiomeList" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/biomes/collection": {
+      "get": {
+        "tags": ["Biomes"],
+        "summary": "Get biome collection",
+        "description": "Biome yang pernah diperoleh user beserta counter pity.",
+        "operationId": "getBiomeCollection",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Koleksi biome user.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BiomeCollection" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat koleksi biome.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/daily-sessions/current": {
+      "get": {
+        "tags": ["Daily Sessions"],
+        "summary": "Get the current daily session",
+        "description": "Sesi untuk tanggal logis server (batas 04:00, Asia/Jakarta), dibuat bila belum ada.",
+        "operationId": "getCurrentDailySession",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Sesi hari ini.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DailySession" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat sesi harian.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activity-completions": {
+      "post": {
+        "tags": ["Activities"],
+        "summary": "Complete an activity",
+        "description": "Mencatat satu completion dan memajukan Terrarium tepat satu event. Aktivitas harus di-assign ke sesi hari ini; cap harian sama dengan jumlah assignment. Idempotent lewat header Idempotency-Key.",
+        "operationId": "completeActivity",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "ID unik request. Retry memakai nilai yang sama agar tidak diterapkan dua kali."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CompletionInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Completion tersimpan atau di-replay.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CompletionResult" }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key atau activityId tidak ada.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Belum ada Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Cap harian, aktivitas ganda, konflik revision, atau Terrarium sudah fully formed.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": {
+            "description": "Aktivitas tidak ada di katalog.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal mencatat completion.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrariums": {
+      "post": {
+        "tags": ["Terrariums"],
+        "summary": "Open the active Terrarium",
+        "description": "Idempotent: membuat Terrarium pertama lewat gacha bila belum ada, lalu mengembalikan Terrarium aktif.",
+        "operationId": "openTerrarium",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumCurrent" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal membuka Terrarium.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrariums/current": {
+      "get": {
+        "tags": ["Terrariums"],
+        "summary": "Get the active Terrarium",
+        "description": "Terrarium aktif beserta definisi teresolusi dan stage elemen. Tidak menulis.",
+        "operationId": "getCurrentTerrarium",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumCurrent" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Belum ada Terrarium aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat Terrarium.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terrariums/archive": {
+      "get": {
+        "tags": ["Terrariums"],
+        "summary": "List archived Terrariums",
+        "description": "Terrarium yang sudah fully formed, terbaru dulu, dengan cursor pagination.",
+        "operationId": "listTerrariumArchive",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 },
+            "description": "Jumlah item per halaman."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "ID Terrarium terakhir dari halaman sebelumnya."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Satu halaman archive.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TerrariumArchive" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat archive.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/onboarding/questions": {
+      "get": {
+        "tags": ["Onboarding"],
+        "summary": "List onboarding questions",
+        "description": "Katalog pertanyaan onboarding yang aktif. Data statis milik backend.",
+        "operationId": "listOnboardingQuestions",
+        "responses": {
+          "200": {
+            "description": "Katalog pertanyaan aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OnboardingQuestionnaire" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/onboarding/preferences": {
+      "get": {
+        "tags": ["Onboarding"],
+        "summary": "Get onboarding preferences",
+        "description": "Preferensi user yang sedang login. completed=false bila belum onboarding.",
+        "operationId": "getOnboardingPreferences",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Preferensi user.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OnboardingPreferences" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal memuat preferensi.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Onboarding"],
+        "summary": "Save onboarding preferences",
+        "description": "Memvalidasi jawaban terhadap katalog aktif lalu menyimpan. Onboarding opsional dan bisa diubah kapan saja.",
+        "operationId": "saveOnboardingPreferences",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/OnboardingPreferencesInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preferensi tersimpan.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OnboardingPreferences" }
+              }
+            }
+          },
+          "400": {
+            "description": "answers tidak ada atau bukan object.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": {
+            "description": "Jawaban tidak valid terhadap katalog aktif.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal menyimpan preferensi.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

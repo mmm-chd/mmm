@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terrarium account</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <h1>Terrarium account</h1>
+        <p>Sign in to use the Pomodoro configuration from your website account.</p>
+      </header>
+
+      <section id="loading" class="card" aria-live="polite">
+        Checking your session...
+      </section>
+
+      <section id="signed-out" class="card" hidden>
+        <h2>Sign in</h2>
+        <form id="login-form">
+          <label>
+            Email
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              maxlength="254"
+            />
+          </label>
+          <label>
+            Password
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              minlength="8"
+              maxlength="72"
+            />
+          </label>
+          <button id="login-button" type="submit">Sign in</button>
+        </form>
+      </section>
+
+      <section id="signed-in" class="card" hidden>
+        <h2>Signed in</h2>
+        <p>
+          Account:
+          <strong id="account-email"></strong>
+        </p>
+        <p>
+          Session expires:
+          <span id="session-expiry"></span>
+        </p>
+        <button id="logout-button" type="button" class="secondary">
+          Sign out
+        </button>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </main>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
