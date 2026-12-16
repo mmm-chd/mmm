@@ -200,7 +200,10 @@ async function createNext(userId, options) {
       terrariumId: terrarium.id,
       resultBiomeId: result.biomeId,
       roll: result.roll,
-      weights: result.weights,
+      weights: {
+        probabilityNew: result.probabilityNew,
+        entries: result.probabilities
+      },
       pityBefore: pullsSinceNew,
       pityAfter: result.pityAfter,
       hardPity: result.hardPity

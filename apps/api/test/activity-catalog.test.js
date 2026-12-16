@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ACTIVITIES,
   ACTIVITY_KINDS,
+  ACTIVITY_TAGS,
   activitiesByKind,
   getActivity,
   isActivityKind,
@@ -33,6 +34,24 @@ test("getActivity resolves known ids only", () => {
   assert.equal(getActivity("creative-writing").kind, "creative");
   assert.equal(getActivity("unknown"), null);
   assert.equal(getActivity(undefined), null);
+});
+
+test("activity tags come from the shared vocabulary", () => {
+  const vocabulary = new Set(ACTIVITY_TAGS);
+
+  for (const activity of ACTIVITIES) {
+    for (const tag of activity.tags) {
+      assert.ok(vocabulary.has(tag), `${activity.id}: ${tag}`);
+    }
+  }
+
+  assert.deepEqual(getActivity("help-someone").tags, [
+    "kindness",
+    "social-connection",
+    "community"
+  ]);
+  assert.equal(getActivity("help-someone").kind, "social");
+  assert.equal(ACTIVITY_TAGS.includes("guided"), false);
 });
 
 test("listActivities filters by kind and rejects unknown kinds", () => {
