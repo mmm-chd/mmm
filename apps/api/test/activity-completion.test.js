@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { logicalDate } from "../src/domain/time/logical-date.js";
-import { getFormation } from "../src/domain/terrarium/definitions.js";
+import { getFormation } from "../src/domain/terrarium/registry.js";
 import {
   applyFormationEvent,
   normalizeProgress

@@ -1,7 +1,9 @@
 // Pure formation progression. A formation definition is developer-owned
-// configuration; this module never defines biome content.
+// configuration: an explicit ordered event array plus its element inventory.
+// Array position is the progression order; eventId is the stable identity.
 
 const ELEMENT_TYPES = new Set(["growth", "one-time", "transient"]);
+const ACTIONS = new Set(["reveal", "set_growth_stage"]);
 
 function elementMap(definition) {
   if (!definition || !Array.isArray(definition.elements)) {
@@ -29,21 +31,46 @@ function elementMap(definition) {
     }
 
     if (element.type === "transient" && element.required === true) {
-      throw new TypeError(
-        `Transient element ${element.id} cannot be required.`
-      );
+      throw new TypeError(`Transient element ${element.id} cannot be required.`);
     }
 
     if (element.type === "one-time" && element.maxStage !== 1) {
-      throw new TypeError(
-        `One-time element ${element.id} must have maxStage 1.`
-      );
+      throw new TypeError(`One-time element ${element.id} must have maxStage 1.`);
     }
 
     elements.set(element.id, element);
   }
 
   return elements;
+}
+
+/** Resolved target stage for one event, validating its action. */
+export function targetStageFor(event, element) {
+  if (!ACTIONS.has(event.action)) {
+    throw new TypeError(`Event ${event.eventId} has an unknown action.`);
+  }
+
+  if (event.action === "reveal") {
+    if (element.maxStage !== 1) {
+      throw new TypeError(
+        `Event ${event.eventId} cannot reveal ${element.id} with maxStage ${element.maxStage}.`
+      );
+    }
+
+    return element.maxStage;
+  }
+
+  if (
+    !Number.isInteger(event.targetStage) ||
+    event.targetStage < 1 ||
+    event.targetStage > element.maxStage
+  ) {
+    throw new TypeError(
+      `Event ${event.eventId} has an invalid targetStage for ${element.id}.`
+    );
+  }
+
+  return event.targetStage;
 }
 
 export function assertFormationDefinition(definition) {
@@ -53,36 +80,42 @@ export function assertFormationDefinition(definition) {
     throw new TypeError("Formation definition requires an events array.");
   }
 
+  const seen = new Set();
   const reached = new Map();
-  const lastStage = new Map();
 
   definition.events.forEach((event, index) => {
-    const element = elements.get(event?.elementId);
+    if (!event || typeof event.eventId !== "string" || event.eventId === "") {
+      throw new TypeError(`Event ${index} needs a stable eventId.`);
+    }
+
+    if (seen.has(event.eventId)) {
+      throw new TypeError(`Duplicate formation event: ${event.eventId}.`);
+    }
+
+    seen.add(event.eventId);
+
+    if (event.required !== undefined && typeof event.required !== "boolean") {
+      throw new TypeError(`Event ${event.eventId} has an invalid required flag.`);
+    }
+
+    const element = elements.get(event.elementId);
 
     if (!element) {
       throw new TypeError(
-        `Event ${index} references an unknown element: ${event?.elementId}.`
+        `Event ${event.eventId} references an unknown element: ${event.elementId}.`
       );
     }
 
-    if (
-      !Number.isInteger(event.stage) ||
-      event.stage < 1 ||
-      event.stage > element.maxStage
-    ) {
-      throw new TypeError(`Event ${index} has an invalid stage.`);
-    }
+    const stage = targetStageFor(event, element);
+    const previous = reached.get(element.id) ?? 0;
 
-    const previous = lastStage.get(element.id) ?? 0;
-
-    if (event.stage <= previous) {
+    if (stage <= previous) {
       throw new TypeError(
-        `Event ${index} does not raise ${element.id} above stage ${previous}.`
+        `Event ${event.eventId} does not raise ${element.id} above stage ${previous}.`
       );
     }
 
-    lastStage.set(element.id, event.stage);
-    reached.set(element.id, event.stage);
+    reached.set(element.id, stage);
   });
 
   for (const element of elements.values()) {
@@ -126,7 +159,7 @@ export function normalizeProgress(progress, definition) {
 }
 
 /**
- * Advance exactly one formation event.
+ * Advance exactly one formation event, following array position.
  * Returns the unchanged progress once the formation is complete.
  */
 export function applyFormationEvent(progress, definition) {
@@ -143,14 +176,13 @@ export function applyFormationEvent(progress, definition) {
     };
   }
 
+  const elements = elementMap(definition);
+  const stage = targetStageFor(event, elements.get(event.elementId));
   const next = {
     formationStep: current.formationStep + 1,
     elements: {
       ...current.elements,
-      [event.elementId]: Math.max(
-        current.elements[event.elementId],
-        event.stage
-      )
+      [event.elementId]: Math.max(current.elements[event.elementId], stage)
     }
   };
 
@@ -168,10 +200,7 @@ export function isFullyFormed(progress, definition) {
   if (current.formationStep < (definition.events?.length ?? 0)) return false;
 
   for (const element of elements.values()) {
-    if (
-      element.required &&
-      current.elements[element.id] < element.maxStage
-    ) {
+    if (element.required && current.elements[element.id] < element.maxStage) {
       return false;
     }
   }

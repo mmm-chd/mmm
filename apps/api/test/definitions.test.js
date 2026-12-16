@@ -1,17 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  BIOMES,
   BIOME_IDS,
+  BIOMES,
   getBiome,
   isBiome,
   plantElementId
 } from "../src/domain/biome/catalog.js";
 import {
-  FORMATIONS,
-  STRUCTURAL_EVENT_COUNT,
-  getFormation
-} from "../src/domain/terrarium/definitions.js";
+  activeBiomeDefinition,
+  getBiomeDefinition
+} from "../src/domain/biome/definitions/index.js";
+import { getFormation } from "../src/domain/terrarium/registry.js";
 import {
   applyFormationEvent,
   assertFormationDefinition,
@@ -20,62 +20,61 @@ import {
   normalizeProgress
 } from "../src/domain/terrarium/progression.js";
 
-test("the catalog has the three documented biomes", () => {
-  assert.deepEqual([...BIOME_IDS], ["forest", "desert", "tropical"]);
+test("the catalog has the one implemented biome", () => {
+  assert.deepEqual([...BIOME_IDS], ["forest"]);
   assert.equal(isBiome("forest"), true);
-  assert.equal(isBiome("unknown"), false);
+  assert.equal(isBiome("desert"), false);
   assert.equal(getBiome("unknown"), null);
-  assert.equal(BIOMES.forest.elements.length, 4);
+  assert.equal(BIOMES.forest.label, "Hutan berlumut");
 });
 
-test("plant element ids are stable and unique per biome", () => {
-  const ids = BIOME_IDS.flatMap((id) =>
-    BIOMES[id].elements
-      .filter((element) => element.type === "plant")
-      .map((element) => plantElementId(element.id))
-  );
-
-  assert.equal(new Set(ids).size, ids.length);
+test("plant element ids are stable", () => {
   assert.equal(plantElementId("cactus-flower"), "plant_cactus_flower");
 });
 
-test("every formation is a valid 27-event definition", () => {
-  for (const biomeId of BIOME_IDS) {
-    const formation = getFormation(biomeId);
+test("the biome owns an explicit element inventory", () => {
+  const definition = activeBiomeDefinition("forest");
+  const ids = definition.elements.map((element) => element.id);
 
-    assert.ok(formation, `${biomeId} has no formation`);
-    assert.doesNotThrow(() => assertFormationDefinition(formation));
-    assert.equal(formationLength(formation), 27);
-    assert.equal(formation.version, 1);
-    assert.equal(
-      formation.events.length - STRUCTURAL_EVENT_COUNT,
-      12
-    );
-  }
-
-  assert.equal(getFormation("unknown"), null);
-  assert.deepEqual(Object.keys(FORMATIONS), [...BIOME_IDS]);
+  assert.equal(ids.length, 19);
+  assert.equal(new Set(ids).size, 19);
+  assert.ok(ids.includes("foundation_gravel"));
+  assert.ok(ids.includes("plant_fern"));
+  assert.ok(ids.includes("glass_fog"));
 });
 
-test("every event references an existing element and a valid stage", () => {
-  for (const biomeId of BIOME_IDS) {
-    const formation = getFormation(biomeId);
-    const elements = new Map(
-      formation.elements.map((element) => [element.id, element])
-    );
+test("the formation is a valid explicit 27-event array", () => {
+  const formation = getFormation("forest");
 
-    for (const event of formation.events) {
-      const element = elements.get(event.elementId);
+  assert.ok(formation);
+  assert.doesNotThrow(() => assertFormationDefinition(formation));
+  assert.equal(formationLength(formation), 27);
+  assert.equal(formation.events[0].eventId, "foundation_gravel");
+  assert.equal(formation.events.at(-1).eventId, "plant_mushroom_stage_3");
+});
 
-      assert.ok(element, `${biomeId}: unknown element ${event.elementId}`);
-      assert.ok(event.stage >= 1 && event.stage <= element.maxStage);
+test("every event references a biome element and a valid stage", () => {
+  const formation = getFormation("forest");
+  const elements = new Map(
+    formation.elements.map((element) => [element.id, element])
+  );
+
+  for (const event of formation.events) {
+    const element = elements.get(event.elementId);
+
+    assert.ok(element, `unknown element ${event.elementId}`);
+
+    if (event.action === "set_growth_stage") {
+      assert.ok(
+        event.targetStage >= 1 && event.targetStage <= element.maxStage
+      );
     }
-
-    assert.equal(
-      new Set(formation.events.map((event) => event.eventId)).size,
-      formation.events.length
-    );
   }
+
+  assert.equal(
+    new Set(formation.events.map((event) => event.eventId)).size,
+    formation.events.length
+  );
 });
 
 test("transient elements have no events and are not required", () => {
@@ -96,37 +95,33 @@ test("transient elements have no events and are not required", () => {
   }
 });
 
-test("plant events run round-robin through the biome species", () => {
-  const formation = getFormation("desert");
-  const plantEvents = formation.events.slice(STRUCTURAL_EVENT_COUNT);
-  const expected = BIOMES.desert.elements
-    .filter((element) => element.type === "plant")
-    .map((element) => plantElementId(element.id));
+test("an element can own several events", () => {
+  const formation = getFormation("forest");
 
-  for (let stage = 1; stage <= 3; stage += 1) {
-    const block = plantEvents.slice((stage - 1) * 4, stage * 4);
-
-    assert.deepEqual(
-      block.map((event) => event.elementId),
-      expected
+  for (const elementId of ["tree", "grass", "bamboo", "plant_fern"]) {
+    assert.ok(
+      formation.events.filter((event) => event.elementId === elementId)
+        .length >= 2,
+      elementId
     );
-    assert.ok(block.every((event) => event.stage === stage));
   }
 });
 
 test("applying every event fully forms the terrarium", () => {
-  for (const biomeId of BIOME_IDS) {
-    const formation = getFormation(biomeId);
-    let progress = normalizeProgress(null, formation);
+  const formation = getFormation("forest");
+  let progress = normalizeProgress(null, formation);
 
-    for (let index = 0; index < formation.events.length; index += 1) {
-      const result = applyFormationEvent(progress, formation);
+  for (let index = 0; index < formation.events.length; index += 1) {
+    const result = applyFormationEvent(progress, formation);
 
-      progress = result.progress;
-      assert.equal(result.completed, index === formation.events.length - 1);
-    }
-
-    assert.equal(isFullyFormed(progress, formation), true);
-    assert.equal(progress.formationStep, 27);
+    progress = result.progress;
+    assert.equal(result.completed, index === formation.events.length - 1);
   }
+
+  assert.equal(isFullyFormed(progress, formation), true);
+});
+
+test("a definition version can be looked up explicitly", () => {
+  assert.equal(getBiomeDefinition("forest", 1), activeBiomeDefinition("forest"));
+  assert.equal(getBiomeDefinition("forest", 99), null);
 });

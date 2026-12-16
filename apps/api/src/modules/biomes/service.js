@@ -1,15 +1,16 @@
-import { BIOME_IDS, BIOMES } from "../../domain/biome/catalog.js";
+import { BIOME_IDS } from "../../domain/biome/catalog.js";
+import { activeBiomeDefinition } from "../../domain/biome/definitions/index.js";
 import * as prismaRepository from "./repository.js";
 
 /** Static biome catalog; safe to expose without user data. */
 export function listBiomes() {
   return BIOME_IDS.map((id) => {
-    const biome = BIOMES[id];
+    const definition = activeBiomeDefinition(id);
 
     return {
-      id: biome.id,
-      label: biome.label,
-      elements: biome.elements.map((element) => ({ ...element }))
+      id,
+      label: definition.label,
+      elements: definition.elements.map((element) => ({ ...element }))
     };
   });
 }

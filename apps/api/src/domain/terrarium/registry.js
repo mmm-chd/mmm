@@ -2,40 +2,45 @@
 // that is no longer available must fail explicitly, never fall back silently.
 
 import { getBiome } from "../biome/catalog.js";
-import { getManifest, MANIFEST_VERSION } from "../biome/manifest.js";
-import { getFormation, FORMATION_VERSION } from "./definitions.js";
-
-export const BIOME_VERSION = 1;
-
-export const ACTIVE_VERSIONS = Object.freeze({
-  biome: BIOME_VERSION,
-  manifest: MANIFEST_VERSION,
-  formation: FORMATION_VERSION
-});
+import {
+  activeVersions,
+  getBiomeDefinition
+} from "../biome/definitions/index.js";
+import { manifestFor } from "../biome/manifest.js";
 
 /**
  * @param {{ biomeId: string, versions?: { biome: number, manifest: number, formation: number } }} input
- * @returns {{ biome: object, manifest: object, formation: object, versions: object } | null}
  */
-export function resolveDefinitions({ biomeId, versions = ACTIVE_VERSIONS } = {}) {
+export function resolveDefinitions({ biomeId, versions } = {}) {
   const biome = getBiome(biomeId);
-  const requested = versions ?? ACTIVE_VERSIONS;
+  const requested = versions ?? activeVersions(biomeId);
 
-  if (!biome || requested.biome !== BIOME_VERSION) return null;
+  if (!biome || !requested) return null;
 
-  const manifest = getManifest(biomeId, requested.manifest);
-  const formation = getFormation(biomeId, requested.formation);
+  const definition = getBiomeDefinition(biomeId, requested.biome);
 
-  if (!manifest || !formation) return null;
+  if (!definition) return null;
+  if (definition.manifestVersion !== requested.manifest) return null;
+  if (definition.formationVersion !== requested.formation) return null;
 
   return {
     biome,
-    manifest,
-    formation,
-    versions: {
-      biome: requested.biome,
-      manifest: requested.manifest,
-      formation: requested.formation
-    }
+    definition,
+    manifest: manifestFor(definition),
+    formation: {
+      biomeId,
+      version: definition.formationVersion,
+      elements: definition.elements,
+      events: definition.formation
+    },
+    versions: { ...requested }
   };
+}
+
+export function getFormation(biomeId, versions) {
+  const requested = versions ?? activeVersions(biomeId);
+
+  if (!requested) return null;
+
+  return resolveDefinitions({ biomeId, versions: requested })?.formation ?? null;
 }
