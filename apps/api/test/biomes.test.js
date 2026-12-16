@@ -11,7 +11,8 @@ test("listBiomes returns the static catalog without user data", () => {
     items.map((item) => item.id),
     ["forest", "desert", "tropical"]
   );
-  assert.equal(items[0].plants.length, 4);
+  assert.equal(items[0].elements.length, 4);
+  assert.equal(items[0].elements[0].type, "plant");
   assert.equal("userId" in items[0], false);
 });
 

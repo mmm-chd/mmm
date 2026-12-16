@@ -25,12 +25,14 @@ test("the catalog has the three documented biomes", () => {
   assert.equal(isBiome("forest"), true);
   assert.equal(isBiome("unknown"), false);
   assert.equal(getBiome("unknown"), null);
-  assert.equal(BIOMES.forest.plants.length, 4);
+  assert.equal(BIOMES.forest.elements.length, 4);
 });
 
 test("plant element ids are stable and unique per biome", () => {
   const ids = BIOME_IDS.flatMap((id) =>
-    BIOMES[id].plants.map(plantElementId)
+    BIOMES[id].elements
+      .filter((element) => element.type === "plant")
+      .map((element) => plantElementId(element.id))
   );
 
   assert.equal(new Set(ids).size, ids.length);
@@ -97,7 +99,9 @@ test("transient elements have no events and are not required", () => {
 test("plant events run round-robin through the biome species", () => {
   const formation = getFormation("desert");
   const plantEvents = formation.events.slice(STRUCTURAL_EVENT_COUNT);
-  const expected = BIOMES.desert.plants.map(plantElementId);
+  const expected = BIOMES.desert.elements
+    .filter((element) => element.type === "plant")
+    .map((element) => plantElementId(element.id));
 
   for (let stage = 1; stage <= 3; stage += 1) {
     const block = plantEvents.slice((stage - 1) * 4, stage * 4);

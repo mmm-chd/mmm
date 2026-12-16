@@ -41,27 +41,45 @@ const STRUCTURAL_EVENTS = Object.freeze([
 
 export const FORMATION_VERSION = 1;
 
-function plantElements(plants) {
-  return plants.map((species) => ({
-    id: plantElementId(species),
-    type: "growth",
-    maxStage: 3,
-    required: true
+function elementId(element) {
+  return element.type === "plant" ? plantElementId(element.id) : element.id;
+}
+
+function formationType(element) {
+  if (element.type === "plant") return "growth";
+  if (element.type === "prop") return "one-time";
+
+  return "transient";
+}
+
+function biomeElements(biome) {
+  return biome.elements.map((element) => ({
+    id: elementId(element),
+    type: formationType(element),
+    maxStage: element.maxStage,
+    required: element.required
   }));
 }
 
-// Round-robin: every species reaches stage 1 before any reaches stage 2.
-function plantEvents(plants) {
+// Round-robin by stage across every non-transient biome element, so a plant
+// reaches stage 1 before any reaches stage 2. Transient elements get no events.
+function biomeEvents(biome) {
+  const active = biome.elements.filter(
+    (element) => element.type !== "transient"
+  );
+  const maxStage = Math.max(0, ...active.map((element) => element.maxStage));
   const events = [];
 
-  for (let stage = 1; stage <= 3; stage += 1) {
-    for (const species of plants) {
-      const elementId = plantElementId(species);
+  for (let stage = 1; stage <= maxStage; stage += 1) {
+    for (const element of active) {
+      if (stage > element.maxStage) continue;
+
+      const id = elementId(element);
 
       events.push({
-        eventId: `${elementId}_stage_${stage}`,
-        elementId,
-        action: "grow",
+        eventId: `${id}_stage_${stage}`,
+        elementId: id,
+        action: element.type === "plant" ? "grow" : "reveal",
         stage
       });
     }
@@ -80,11 +98,11 @@ function buildFormation(biomeId) {
     version: FORMATION_VERSION,
     elements: Object.freeze([
       ...STRUCTURAL_ELEMENTS,
-      ...plantElements(biome.plants)
+      ...biomeElements(biome)
     ]),
     events: Object.freeze([
       ...STRUCTURAL_EVENTS,
-      ...plantEvents(biome.plants)
+      ...biomeEvents(biome)
     ])
   });
 }

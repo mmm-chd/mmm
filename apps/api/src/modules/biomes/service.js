@@ -6,7 +6,11 @@ export function listBiomes() {
   return BIOME_IDS.map((id) => {
     const biome = BIOMES[id];
 
-    return { id: biome.id, label: biome.label, plants: [...biome.plants] };
+    return {
+      id: biome.id,
+      label: biome.label,
+      elements: biome.elements.map((element) => ({ ...element }))
+    };
   });
 }
 

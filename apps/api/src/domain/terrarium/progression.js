@@ -1,6 +1,8 @@
 // Pure formation progression. A formation definition is developer-owned
 // configuration; this module never defines biome content.
 
+const ELEMENT_TYPES = new Set(["growth", "one-time", "transient"]);
+
 function elementMap(definition) {
   if (!definition || !Array.isArray(definition.elements)) {
     throw new TypeError("Formation definition requires an elements array.");
@@ -19,6 +21,23 @@ function elementMap(definition) {
 
     if (!Number.isInteger(element.maxStage) || element.maxStage < 1) {
       throw new TypeError(`Element ${element.id} needs a positive maxStage.`);
+    }
+
+    // type is classification + client hint; these invariants keep it honest.
+    if (element.type !== undefined && !ELEMENT_TYPES.has(element.type)) {
+      throw new TypeError(`Element ${element.id} has an unknown type.`);
+    }
+
+    if (element.type === "transient" && element.required === true) {
+      throw new TypeError(
+        `Transient element ${element.id} cannot be required.`
+      );
+    }
+
+    if (element.type === "one-time" && element.maxStage !== 1) {
+      throw new TypeError(
+        `One-time element ${element.id} must have maxStage 1.`
+      );
     }
 
     elements.set(element.id, element);

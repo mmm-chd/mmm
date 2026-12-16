@@ -132,6 +132,39 @@ test("invalid definitions are rejected", () => {
       }),
     /does not raise/
   );
+  assert.throws(
+    () =>
+      assertFormationDefinition({
+        ...DEFINITION,
+        elements: [
+          ...DEFINITION.elements,
+          { id: "effect", type: "transient", maxStage: 1, required: true }
+        ]
+      }),
+    /Transient element .* cannot be required/
+  );
+  assert.throws(
+    () =>
+      assertFormationDefinition({
+        ...DEFINITION,
+        elements: [
+          ...DEFINITION.elements,
+          { id: "statue", type: "one-time", maxStage: 2, required: true }
+        ]
+      }),
+    /One-time element .* must have maxStage 1/
+  );
+  assert.throws(
+    () =>
+      assertFormationDefinition({
+        ...DEFINITION,
+        elements: [
+          ...DEFINITION.elements,
+          { id: "mystery", type: "unknown", maxStage: 1, required: true }
+        ]
+      }),
+    /unknown type/
+  );
 });
 
 test("stored progress is clamped to the definition", () => {
