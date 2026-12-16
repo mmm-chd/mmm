@@ -1,5 +1,4 @@
 import { deriveRuntime, serverTime } from "@techcom/shared";
-import { getPrisma } from "./prisma.js";
 
 const RUNTIME_TIMESTAMPS = [
   "startedAt",
@@ -98,29 +97,4 @@ export function deriveTerrarium({ config, runtime, now = Date.now() }) {
 
 export function createSnapshot({ config, runtime, now = Date.now() }) {
   return deriveTerrarium({ config, runtime, now }).snapshot;
-}
-
-export async function ensureTerrarium(userId, prisma = getPrisma()) {
-  const config = await prisma.terrariumConfig.upsert({
-    where: { userId },
-    update: {},
-    create: { userId }
-  });
-  const runtime = await prisma.terrariumRuntime.upsert({
-    where: { userId },
-    update: {},
-    create: { userId }
-  });
-
-  return { config, runtime };
-}
-
-export async function loadSnapshot(userId, now = Date.now()) {
-  const prisma = getPrisma();
-  const [config, runtime] = await Promise.all([
-    prisma.terrariumConfig.findUnique({ where: { userId } }),
-    prisma.terrariumRuntime.findUnique({ where: { userId } })
-  ]);
-
-  return createSnapshot({ config, runtime, now });
 }

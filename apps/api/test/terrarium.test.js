@@ -4,7 +4,7 @@ import {
   createSnapshot,
   toApiRuntime,
   toStoredRuntime
-} from "../src/lib/terrarium.js";
+} from "../src/domain/pomodoro/snapshot.js";
 
 const START = Date.parse("2026-01-15T09:00:00.000Z");
 const CONFIG = {
