@@ -64,6 +64,14 @@ export const POLICIES = Object.freeze({
     identity: "ip",
     sensitive: false,
     onStoreError: "fail-open"
+  },
+  // Admin-only destructive cleanup.
+  "admin.delete": {
+    limit: 5,
+    windowMs: 60_000,
+    identity: "user",
+    sensitive: true,
+    onStoreError: "fail-closed"
   }
 });
 

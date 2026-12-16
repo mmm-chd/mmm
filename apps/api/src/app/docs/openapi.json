@@ -37,6 +37,10 @@
       "description": "Pertanyaan onboarding dan preferensi user."
     },
     {
+      "name": "Admin",
+      "description": "Operasi administratif dengan role admin."
+    },
+    {
       "name": "Realtime",
       "description": "Token JWT berumur pendek untuk Supabase Realtime."
     }
@@ -2013,6 +2017,119 @@
           },
           "500": {
             "description": "Gagal menyimpan preferensi.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/biomes/{biomeId}": {
+      "delete": {
+        "tags": ["Admin"],
+        "summary": "Delete all Terrarium data of a biome",
+        "description": "Admin only. Menghapus permanen semua instance Terrarium untuk satu biome beserta assignment dan gacha roll-nya. Definisi biome tetap di kode dan tidak berubah lewat API.",
+        "operationId": "adminDeleteBiomeData",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "biomeId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "ID biome, misalnya tropical."
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "boolean", "default": false },
+            "description": "Hapus juga bila masih ada Terrarium aktif."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data biome terhapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["deleted"],
+                  "properties": {
+                    "deleted": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Jumlah Terrarium yang dihapus."
+                    },
+                    "forced": {
+                      "type": "boolean",
+                      "description": "True bila Terrarium aktif ikut dihapus."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "biomeId tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Session tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "403": {
+            "description": "User bukan admin.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "404": {
+            "description": "Tidak ada data Terrarium untuk biome itu.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Masih ada Terrarium aktif; ulangi dengan force=true.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit terlampaui.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate-limit store tidak tersedia.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Gagal menghapus data biome.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
