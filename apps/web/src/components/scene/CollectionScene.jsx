@@ -1,193 +1,482 @@
 
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Application, Container, Graphics } from "pixi.js";
 
 const WORLD_WIDTH = 1280;
 const WORLD_HEIGHT = 720;
 
+const SHELF = {
+  x: 330,
+  y: 115,
+  width: 620,
+  height: 430,
+};
+
 function rect(parent, x, y, width, height, color, alpha = 1) {
   const graphic = new Graphics();
 
-  graphic
-    .rect(x, y, width, height)
-    .fill({ color, alpha });
+  graphic.rect(x, y, width, height).fill({
+    color,
+    alpha,
+  });
 
   parent.addChild(graphic);
   return graphic;
 }
 
-/* ---------- Mini terrarium placeholder ---------- */
+/* =========================================================
+   ROOM BACKGROUND
+========================================================= */
 
-function createMiniJar(parent, x, y, scale = 1, biomeColor = 0x718b48) {
-  const jar = new Container();
-  jar.position.set(x, y);
-  jar.scale.set(scale);
+function createWall(scene) {
+  rect(scene, 0, 0, WORLD_WIDTH, 555, 0xb9c9a5);
+  rect(scene, 0, 0, WORLD_WIDTH, 12, 0xa1b58d);
+  rect(scene, 0, 545, WORLD_WIDTH, 10, 0x83966f);
 
-  // Shadow
-  rect(jar, 4, 86, 74, 7, 0x291b14, 0.35);
+  for (let x = 80; x < WORLD_WIDTH; x += 220) {
+    rect(scene, x, 80, 3, 420, 0xaabd98, 0.4);
+  }
 
-  // Lid
-  rect(jar, 25, 0, 32, 7, 0x59402c);
-  rect(jar, 21, 7, 40, 6, 0x8c6541);
-  rect(jar, 25, 7, 32, 3, 0xb18455);
+  rect(scene, 0, 555, WORLD_WIDTH, 165, 0x795338);
+  rect(scene, 0, 555, WORLD_WIDTH, 9, 0x4b3427);
 
-  // Glass body
-  rect(jar, 19, 13, 44, 5, 0xc9d8bd, 0.75);
-  rect(jar, 13, 18, 56, 55, 0xd7e5c9, 0.3);
-  rect(jar, 17, 73, 48, 8, 0xc9d8bd, 0.65);
+  for (let y = 570; y < WORLD_HEIGHT; y += 42) {
+    rect(scene, 0, y, WORLD_WIDTH, 3, 0x5c3d2b, 0.8);
+  }
 
-  // Biome contents
-  rect(jar, 19, 57, 44, 15, 0x59402c);
-  rect(jar, 19, 53, 44, 5, 0x8b633b);
-  rect(jar, 24, 39, 10, 14, biomeColor);
-  rect(jar, 39, 31, 12, 22, biomeColor);
-  rect(jar, 53, 42, 7, 11, biomeColor);
+  for (let row = 0; row < 4; row++) {
+    const offset = row % 2 === 0 ? 80 : 180;
 
-  // Foliage highlights
-  rect(jar, 26, 36, 5, 4, 0xa9c66a);
-  rect(jar, 42, 27, 5, 5, 0xb6ce76);
-  rect(jar, 54, 39, 4, 4, 0xa9c66a);
+    for (let x = offset; x < WORLD_WIDTH; x += 260) {
+      rect(scene, x, 555 + row * 42, 3, 42, 0x5c3d2b, 0.7);
+    }
+  }
 
-  // Glass highlights
-  rect(jar, 16, 24, 3, 25, 0xffffff, 0.55);
-  rect(jar, 62, 28, 2, 18, 0xffffff, 0.3);
-
-  parent.addChild(jar);
-  return jar;
+  rect(scene, 0, 548, WORLD_WIDTH, 8, 0x65452e);
+  rect(scene, 0, 548, WORLD_WIDTH, 3, 0x98704b);
 }
 
-/* ---------- Wooden shelf ---------- */
+/* =========================================================
+   WOODEN SHELF
+========================================================= */
 
-function createWoodenShelf(parent) {
+function drawShelfBoard(scene, x, y, width, height) {
+  rect(scene, x + 8, y + height, width, 8, 0x3c291e);
+  rect(scene, x, y, width, height, 0x855a37);
+  rect(scene, x, y, width, 5, 0xc08a53);
+  rect(scene, x, y + 5, width, height - 5, 0x9a6a40);
+  rect(scene, x, y + height - 5, width, 5, 0x65432d);
+
+  rect(scene, x + 28, y + 12, 65, 2, 0x754c30, 0.7);
+  rect(scene, x + 170, y + 17, 42, 2, 0x754c30, 0.6);
+  rect(scene, x + width - 120, y + 11, 75, 2, 0x754c30, 0.6);
+}
+
+function createWoodenShelf(scene) {
   const shelf = new Container();
+  scene.addChild(shelf);
 
-  // Shadow behind the shelf
-  rect(shelf, 160, 125, 960, 485, 0x35402f, 0.25);
+  const { x, y, width, height } = SHELF;
 
-  // Back board
-  rect(shelf, 180, 105, 920, 500, 0x543923);
-  rect(shelf, 194, 119, 892, 472, 0x765033);
+  rect(shelf, x + 24, y + 25, width, height, 0x344331, 0.18);
 
-  // Back board wooden texture
-  rect(shelf, 210, 140, 4, 420, 0x98704a, 0.45);
-  rect(shelf, 1060, 135, 4, 430, 0x4c3221, 0.45);
-  rect(shelf, 450, 130, 3, 450, 0x4c3221, 0.2);
-  rect(shelf, 790, 130, 3, 450, 0x4c3221, 0.2);
+  rect(shelf, x + 20, y + 20, width - 40, height - 20, 0x69452f);
 
-  // Left and right frame
-  rect(shelf, 165, 95, 30, 525, 0x4a3020);
-  rect(shelf, 165, 95, 8, 525, 0x966b43);
-  rect(shelf, 1085, 95, 30, 525, 0x4a3020);
-  rect(shelf, 1107, 95, 8, 525, 0x966b43);
+  for (let i = 0; i < 7; i++) {
+    rect(
+      shelf,
+      x + 32 + i * 80,
+      y + 30,
+      3,
+      height - 35,
+      0x513827,
+      0.45
+    );
+  }
 
-  // Top board
-  rect(shelf, 150, 90, 960, 28, 0x4a3020);
-  rect(shelf, 150, 90, 960, 8, 0xa77a4d);
-  rect(shelf, 150, 110, 960, 8, 0x67452c);
+  rect(shelf, x, y, 28, height, 0x70492f);
+  rect(shelf, x + width - 28, y, 28, height, 0x70492f);
 
-  // Shelf levels
-  const levels = [270, 425, 580];
+  rect(shelf, x + 4, y, 6, height, 0xb17a48);
+  rect(shelf, x + width - 24, y, 6, height, 0xb17a48);
 
-  levels.forEach((y) => {
-    // Shelf shadow
-    rect(shelf, 190, y + 8, 900, 12, 0x352216);
+  rect(shelf, x - 18, y - 12, width + 36, 22, 0x583a28);
+  rect(shelf, x - 18, y - 12, width + 36, 6, 0xc08a53);
+  rect(shelf, x - 10, y - 6, width + 20, 5, 0x9b6940);
 
-    // Main plank
-    rect(shelf, 180, y, 920, 20, 0x69462c);
-    rect(shelf, 180, y, 920, 6, 0xb18455);
-    rect(shelf, 180, y + 16, 920, 7, 0x49301f);
+  const shelfPositions = [
+    y + 125,
+    y + 265,
+    y + 405,
+  ];
 
-    // Pixel wood grain
-    rect(shelf, 260, y + 9, 80, 3, 0x8c6541, 0.65);
-    rect(shelf, 620, y + 10, 110, 3, 0x4e3321, 0.5);
-    rect(shelf, 900, y + 8, 65, 3, 0x98704a, 0.5);
+  shelfPositions.forEach((shelfY) => {
+    drawShelfBoard(shelf, x + 8, shelfY, width - 16, 18);
+
+    rect(shelf, x + 32, shelfY - 12, 18, 12, 0x5c3c29);
+    rect(shelf, x + width - 50, shelfY - 12, 18, 12, 0x5c3c29);
+
+    rect(shelf, x + 35, shelfY - 10, 5, 4, 0x9c7045);
+    rect(shelf, x + width - 47, shelfY - 10, 5, 4, 0x9c7045);
   });
 
-  // Small wooden supports
-  [270, 425, 580].forEach((y) => {
-    rect(shelf, 205, y - 14, 18, 14, 0x50331f);
-    rect(shelf, 1040, y - 14, 18, 14, 0x50331f);
-  });
+  rect(shelf, x + 10, y + height, 32, 20, 0x583a28);
+  rect(shelf, x + width - 42, y + height, 32, 20, 0x583a28);
 
-  // Mini terrariums - temporary placeholders
-  createMiniJar(shelf, 280, 178, 0.85, 0x718b48);
-  createMiniJar(shelf, 490, 178, 0.85, 0x718b48);
-  createMiniJar(shelf, 700, 178, 0.85, 0x718b48);
-  createMiniJar(shelf, 910, 178, 0.85, 0x718b48);
+  rect(shelf, x + 14, y + height, 5, 15, 0xa97847);
+  rect(shelf, x + width - 38, y + height, 5, 15, 0xa97847);
 
-  createMiniJar(shelf, 350, 333, 0.85, 0x9bc8df);
-  createMiniJar(shelf, 560, 333, 0.85, 0x9bc8df);
-  createMiniJar(shelf, 770, 333, 0.85, 0x9bc8df);
+  rect(shelf, x + 10, y + 34, 8, 8, 0xd2a16a);
+  rect(shelf, x + width - 18, y + 34, 8, 8, 0xd2a16a);
 
-  createMiniJar(shelf, 460, 488, 0.85, 0xc99a50);
-  createMiniJar(shelf, 670, 488, 0.85, 0xc99a50);
-  createMiniJar(shelf, 880, 488, 0.85, 0xc99a50);
-
-  parent.addChild(shelf);
   return shelf;
 }
 
-/* ---------- Collection room ---------- */
+/* =========================================================
+   NINE INTERACTIVE SLOTS
+========================================================= */
 
-function createCollectionRoom() {
+function createShelfSlots(scene, onSlotClick) {
+  const { x: shelfX, y: shelfY, width: shelfWidth } = SHELF;
+
+  const innerLeft = shelfX + 28;
+  const innerWidth = shelfWidth - 56;
+  const slotWidth = innerWidth / 3;
+
+  const rows = [
+    { top: shelfY + 28, bottom: shelfY + 117 },
+    { top: shelfY + 153, bottom: shelfY + 257 },
+    { top: shelfY + 293, bottom: shelfY + 397 },
+  ];
+
+  const slots = [];
+
+  rows.forEach((row, rowIndex) => {
+    for (let col = 0; col < 3; col++) {
+      const index = rowIndex * 3 + col;
+
+      const slot = {
+        id: index + 1,
+        x: innerLeft + col * slotWidth + 5,
+        y: row.top,
+        width: slotWidth - 10,
+        height: row.bottom - row.top,
+      };
+
+      slot.centerX = slot.x + slot.width / 2;
+      slot.centerY = slot.y + slot.height / 2;
+
+      const hitbox = new Graphics();
+
+      hitbox.rect(
+        slot.x,
+        slot.y,
+        slot.width,
+        slot.height
+      ).fill({
+        color: 0xffffff,
+        alpha: 0.001,
+      });
+
+      hitbox.eventMode = "static";
+      hitbox.cursor = "pointer";
+
+      hitbox.on("pointertap", () => onSlotClick(slot));
+
+      scene.addChild(hitbox);
+      slots.push(slot);
+    }
+  });
+
+  return slots;
+}
+
+/* =========================================================
+   WALL DECORATIONS
+========================================================= */
+
+function createWallFrame(scene) {
+  const frame = new Container();
+  scene.addChild(frame);
+
+  const x = 125;
+  const y = 145;
+
+  rect(frame, x + 7, y + 8, 116, 126, 0x52634a, 0.25);
+  rect(frame, x, y, 112, 122, 0x62432e);
+  rect(frame, x + 7, y + 7, 98, 108, 0xd0a16a);
+  rect(frame, x + 13, y + 13, 86, 96, 0x829a6b);
+
+  rect(frame, x + 13, y + 65, 86, 44, 0x566e4d);
+  rect(frame, x + 13, y + 80, 86, 29, 0x425b43);
+
+  rect(frame, x + 25, y + 52, 16, 15, 0xa5b38b);
+  rect(frame, x + 35, y + 42, 18, 25, 0x8b9e73);
+  rect(frame, x + 65, y + 50, 16, 17, 0xa5b38b);
+
+  rect(frame, x + 67, y + 28, 13, 13, 0xe8c57e);
+  rect(frame, x + 72, y + 23, 4, 5, 0xe8c57e);
+
+  rect(frame, x + 22, y + 85, 5, 16, 0x9bac68);
+  rect(frame, x + 17, y + 83, 8, 5, 0x9bac68);
+  rect(frame, x + 71, y + 89, 5, 12, 0x9bac68);
+  rect(frame, x + 75, y + 84, 9, 5, 0x9bac68);
+
+  rect(frame, x, y, 112, 5, 0xb9814c);
+  rect(frame, x, y, 5, 122, 0xb9814c);
+}
+
+function createWallLamp(scene) {
+  const lamp = new Container();
+  scene.addChild(lamp);
+
+  const x = 1080;
+  const y = 170;
+
+  rect(lamp, x + 8, y + 12, 65, 90, 0x6d7857, 0.18);
+  rect(lamp, x + 25, y + 38, 18, 28, 0x65452f);
+  rect(lamp, x + 30, y + 42, 8, 18, 0xa87848);
+
+  rect(lamp, x + 8, y + 15, 52, 10, 0x67442d);
+  rect(lamp, x + 14, y + 25, 40, 22, 0x9c6d40);
+  rect(lamp, x + 8, y + 45, 52, 8, 0x67442d);
+
+  rect(lamp, x + 20, y + 29, 28, 12, 0xf0d58e);
+  rect(lamp, x - 12, y + 56, 95, 3, 0xe9c47d, 0.15);
+  rect(lamp, x + 5, y + 60, 65, 3, 0xe9c47d, 0.12);
+}
+
+/* =========================================================
+   FLOOR DECORATIONS
+========================================================= */
+
+function createFloorPlant(scene) {
+  const plant = new Container();
+  scene.addChild(plant);
+
+  const x = 1050;
+  const y = 475;
+
+  rect(plant, x - 12, y + 65, 95, 12, 0x34271d, 0.25);
+
+  rect(plant, x + 4, y + 30, 54, 36, 0x9b5e3e);
+  rect(plant, x, y + 25, 62, 10, 0xb77a4e);
+  rect(plant, x + 10, y + 40, 6, 20, 0x75432f);
+
+  rect(plant, x + 9, y + 27, 44, 5, 0x493525);
+
+  rect(plant, x + 28, y - 22, 4, 52, 0x49603a);
+  rect(plant, x + 15, y - 8, 4, 37, 0x49603a);
+  rect(plant, x + 42, y - 14, 4, 43, 0x49603a);
+
+  rect(plant, x + 8, y - 25, 22, 13, 0x718c50);
+  rect(plant, x + 15, y - 31, 15, 9, 0x8ba461);
+
+  rect(plant, x + 29, y - 39, 20, 15, 0x607d45);
+  rect(plant, x + 37, y - 45, 15, 9, 0x8ba461);
+
+  rect(plant, x + 38, y - 12, 24, 13, 0x718c50);
+  rect(plant, x + 45, y - 19, 15, 9, 0x8ba461);
+
+  rect(plant, x - 1, y + 2, 23, 12, 0x607d45);
+  rect(plant, x + 7, y - 4, 14, 8, 0x8ba461);
+}
+
+function createRug(scene) {
+  const rug = new Container();
+  scene.addChild(rug);
+
+  const x = 425;
+  const y = 615;
+
+  rect(rug, x + 8, y + 8, 430, 58, 0x34251c, 0.25);
+
+  rect(rug, x, y, 430, 52, 0x9b7550);
+  rect(rug, x + 8, y + 7, 414, 38, 0x657c54);
+
+  rect(rug, x + 12, y + 11, 406, 3, 0xc39a64);
+  rect(rug, x + 12, y + 38, 406, 3, 0xc39a64);
+
+  for (let i = 0; i < 9; i++) {
+    const patternX = x + 30 + i * 44;
+
+    rect(rug, patternX, y + 20, 12, 12, 0x9ba66b);
+    rect(rug, patternX + 4, y + 16, 5, 20, 0x9ba66b);
+  }
+}
+
+/* =========================================================
+   ROOM DETAILS
+========================================================= */
+
+function createRoomDetails(scene) {
+  rect(scene, 1020, 350, 5, 65, 0x8da078, 0.6);
+  rect(scene, 1030, 365, 5, 50, 0x8da078, 0.6);
+
+  rect(scene, 100, 510, 92, 42, 0x68472e);
+  rect(scene, 100, 510, 92, 6, 0xb17a48);
+  rect(scene, 108, 520, 76, 4, 0x8b603a);
+  rect(scene, 108, 535, 76, 4, 0x8b603a);
+
+  rect(scene, 140, 518, 10, 24, 0x513624);
+  rect(scene, 143, 521, 4, 18, 0xb17a48);
+
+  rect(scene, 230, 680, 55, 3, 0xb78b5d, 0.4);
+  rect(scene, 930, 690, 80, 3, 0xb78b5d, 0.4);
+}
+
+/* =========================================================
+   COMPLETE ROOM
+========================================================= */
+
+function createCollectionRoom(onSlotClick) {
   const scene = new Container();
 
-  // Wall
-  rect(scene, 0, 0, WORLD_WIDTH, WORLD_HEIGHT, 0xa8b5a0);
-
-  // Wall details
-  rect(scene, 0, 0, WORLD_WIDTH, 18, 0xb6ae94, 0.45);
-  rect(scene, 0, 605, WORLD_WIDTH, 15, 0x8a7558);
-
-  // Floor
-  rect(scene, 0, 620, WORLD_WIDTH, 100, 0x76563d);
-  rect(scene, 0, 620, WORLD_WIDTH, 10, 0x96704e);
-  rect(scene, 0, 630, WORLD_WIDTH, 5, 0x59432f);
-
-  // Floor texture
-  rect(scene, 100, 675, 180, 4, 0x59432f, 0.35);
-  rect(scene, 600, 660, 140, 4, 0x89694a, 0.4);
-  rect(scene, 1000, 690, 150, 4, 0x59432f, 0.35);
-
+  createWall(scene);
+  createRoomDetails(scene);
+  createWallFrame(scene);
+  createWallLamp(scene);
   createWoodenShelf(scene);
+  createFloorPlant(scene);
+  createRug(scene);
+
+  createShelfSlots(scene, onSlotClick);
 
   return scene;
 }
 
+/* =========================================================
+   PIXI SCENE
+========================================================= */
+
 export function CollectionScene() {
-  const hostRef = useRef(null);
-  const appRef = useRef(null);
-  const sceneRef = useRef(null);
+  const containerRef = useRef(null);
+  const [selectedSlot, setSelectedSlot] = useState(null);
 
   useEffect(() => {
-    const host = hostRef.current;
+    const host = containerRef.current;
+
     if (!host) return;
 
-    let disposed = false;
-    let observer = null;
+    let destroyed = false;
+    let initialized = false;
+    let resizeObserver = null;
+    let canvas = null;
+    let animation = null;
+
+    let initialCamera = {
+      scale: 1,
+      x: 0,
+      y: 0,
+    };
 
     const app = new Application();
 
-    async function initialize() {
+    const viewport = new Container();
+    const camera = new Container();
+
+    /* -----------------------------------------
+       CAMERA ANIMATION
+    ----------------------------------------- */
+
+    const animateCamera = (targetScale, targetX, targetY) => {
+      animation = {
+        elapsed: 0,
+        duration: 650,
+
+        startScale: camera.scale.x,
+        startX: camera.position.x,
+        startY: camera.position.y,
+
+        targetScale,
+        targetX,
+        targetY,
+      };
+    };
+
+    const handleCameraReset = () => {
+      // Kembalikan ke posisi awal yang benar-benar tersimpan.
+      animateCamera(
+        initialCamera.scale,
+        initialCamera.x,
+        initialCamera.y
+      );
+    };
+
+    const handleSlotClick = (slot) => {
+      if (destroyed) return;
+
+      setSelectedSlot(slot.id);
+
+      const zoom = 2.35;
+
+      // Titik tengah layar.
+      const centerX = app.renderer.width / 2;
+      const centerY = app.renderer.height / 2;
+
+      // Hitung posisi target berdasarkan viewport.
+      const targetX =
+        (centerX - viewport.position.x) / viewport.scale.x -
+        slot.centerX * zoom;
+
+      const targetY =
+        (centerY - viewport.position.y) / viewport.scale.y -
+        slot.centerY * zoom;
+
+      animateCamera(zoom, targetX, targetY);
+    };
+
+    /* -----------------------------------------
+       DESTROY
+    ----------------------------------------- */
+
+    const destroyApp = () => {
+      if (!initialized) return;
+
+      if (canvas?.parentNode === host) {
+        host.removeChild(canvas);
+      }
+
+      app.destroy(true, {
+        children: true,
+        texture: false,
+        textureSource: false,
+      });
+
+      initialized = false;
+      canvas = null;
+    };
+
+    window.addEventListener(
+      "collection-camera-reset",
+      handleCameraReset
+    );
+
+    /* -----------------------------------------
+       INITIALIZE PIXI
+    ----------------------------------------- */
+
+    const initialize = async () => {
       try {
         await app.init({
-          backgroundColor: 0xa8b5a0,
+          background: 0xb9c9a5,
           antialias: false,
           autoDensity: true,
           resolution: Math.min(window.devicePixelRatio || 1, 2),
           roundPixels: true,
+          resizeTo: host,
         });
 
-        if (disposed) {
-          app.destroy();
+        initialized = true;
+        canvas = app.canvas;
+
+        if (destroyed) {
+          destroyApp();
           return;
         }
 
-        appRef.current = app;
-
-        const canvas = app.canvas;
         canvas.style.width = "100%";
         canvas.style.height = "100%";
         canvas.style.display = "block";
@@ -195,64 +484,186 @@ export function CollectionScene() {
 
         host.appendChild(canvas);
 
-        const scene = createCollectionRoom();
-        sceneRef.current = scene;
-        app.stage.addChild(scene);
+        app.stage.addChild(viewport);
+        viewport.addChild(camera);
 
-        function resizeScene() {
-          if (disposed) return;
+        const room = createCollectionRoom(handleSlotClick);
+        camera.addChild(room);
+
+        /* -------------------------------------
+           CAMERA TICKER
+        ------------------------------------- */
+
+        const updateCamera = (ticker) => {
+          if (!animation || destroyed) return;
+
+          animation.elapsed += ticker.deltaMS;
+
+          const progress = Math.min(
+            animation.elapsed / animation.duration,
+            1
+          );
+
+          // Ease-in-out cubic.
+          const eased =
+            progress < 0.5
+              ? 4 * progress * progress * progress
+              : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+          const scale =
+            animation.startScale +
+            (animation.targetScale - animation.startScale) * eased;
+
+          const x =
+            animation.startX +
+            (animation.targetX - animation.startX) * eased;
+
+          const y =
+            animation.startY +
+            (animation.targetY - animation.startY) * eased;
+
+          camera.scale.set(scale);
+          camera.position.set(x, y);
+
+          if (progress >= 1) {
+            camera.scale.set(animation.targetScale);
+            camera.position.set(
+              animation.targetX,
+              animation.targetY
+            );
+
+            animation = null;
+          }
+        };
+
+        app.ticker.add(updateCamera);
+
+        /* -------------------------------------
+           RESIZE
+        ------------------------------------- */
+
+        const resizeScene = () => {
+          if (destroyed) return;
 
           const width = host.clientWidth;
           const height = host.clientHeight;
 
           if (!width || !height) return;
 
-          app.renderer.resize(width, height);
-
-          const scale = Math.max(
+          const baseScale = Math.min(
             width / WORLD_WIDTH,
             height / WORLD_HEIGHT
           );
 
-          scene.scale.set(scale);
-          scene.position.set(
-            (width - WORLD_WIDTH * scale) / 2,
-            (height - WORLD_HEIGHT * scale) / 2
+          viewport.scale.set(baseScale);
+
+          viewport.position.set(
+            Math.floor((width - WORLD_WIDTH * baseScale) / 2),
+            Math.floor((height - WORLD_HEIGHT * baseScale) / 2)
+          );
+
+          // Simpan posisi kamera awal setelah viewport dihitung.
+          initialCamera = {
+            scale: 1,
+            x: 0,
+            y: 0,
+          };
+
+          // Saat layar berubah ukuran, batalkan animasi
+          // dan pulihkan tampilan rak jika tidak sedang zoom.
+          if (!animation) {
+            camera.scale.set(initialCamera.scale);
+            camera.position.set(
+              initialCamera.x,
+              initialCamera.y
+            );
+          }
+        };
+
+        resizeObserver = new ResizeObserver(resizeScene);
+        resizeObserver.observe(host);
+
+        resizeScene();
+      } catch (error) {
+        if (!destroyed) {
+          console.error(
+            "Failed to initialize CollectionScene:",
+            error
           );
         }
 
-        resizeScene();
-
-        observer = new ResizeObserver(resizeScene);
-        observer.observe(host);
-      } catch (error) {
-        console.error("Collection scene initialization failed:", error);
+        if (initialized) {
+          destroyApp();
+        }
       }
-    }
+    };
 
     initialize();
 
     return () => {
-      disposed = true;
-      observer?.disconnect();
+      destroyed = true;
 
-      sceneRef.current = null;
-      appRef.current = null;
+      resizeObserver?.disconnect();
+      resizeObserver = null;
 
-      if (app.renderer) {
-        app.destroy(true, {
-          children: true,
-          texture: false,
-          textureSource: false,
-        });
-      }
+      animation = null;
+
+      window.removeEventListener(
+        "collection-camera-reset",
+        handleCameraReset
+      );
+
+      destroyApp();
     };
   }, []);
 
+  /* -----------------------------------------
+     BACK TO SHELF
+  ----------------------------------------- */
+
+  const handleBack = () => {
+    setSelectedSlot(null);
+
+    window.dispatchEvent(
+      new Event("collection-camera-reset")
+    );
+  };
+
   return (
     <div
-      ref={hostRef}
+      ref={containerRef}
       className="absolute inset-0 h-full w-full overflow-hidden"
-    />
+    >
+      {selectedSlot !== null && (
+        <div className="absolute inset-0 z-20 pointer-events-none p-6">
+
+          {/* INFO SLOT */}
+          <div className="absolute left-6 top-6 border-2 border-[#60432f] bg-[#e4d3a7] px-5 py-3 shadow-[4px_4px_0_#60432f]">
+            <div className="flex flex-col gap-1">
+              <span className="font-mono text-xs text-[#856345]">
+                COLLECTION SLOT
+              </span>
+
+              <span className="font-mono text-xl font-bold text-[#533b2b]">
+                SLOT {String(selectedSlot).padStart(2, "0")}
+              </span>
+
+              <span className="font-mono text-xs text-[#856345]">
+                EMPTY — WAITING FOR TERRARIUM
+              </span>
+            </div>
+          </div>
+
+          {/* BACK BUTTON - TOP RIGHT */}
+          <button
+            type="button"
+            onClick={handleBack}
+            className="pointer-events-auto absolute right-6 top-6 border-2 border-[#493322] bg-[#b9824e] px-5 py-3 font-mono text-sm font-bold text-[#fff0ce] shadow-[4px_4px_0_#493322] transition-transform hover:-translate-y-1 active:translate-y-0"
+          >
+            ← BACK TO SHELF
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
