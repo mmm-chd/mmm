@@ -1,4 +1,5 @@
 import { jsonError, readJson } from "../../../lib/http.js";
+import { enforceRateLimit } from "../../../lib/rate-limit/index.js";
 import { authenticate } from "../../../modules/auth/session.js";
 import { completeActivity } from "../../../modules/activities/service.js";
 import { GACHA_CONFIG } from "../../../modules/biomes/config.js";
@@ -12,6 +13,12 @@ export async function POST(request) {
     if (!session) {
       return jsonError("Authentication required.", 401);
     }
+
+    const limited = await enforceRateLimit(request, "activities.completion", {
+      userId: session.user.id
+    });
+
+    if (limited) return limited;
 
     const body = await readJson(request);
     const result = await completeActivity(
