@@ -101,16 +101,6 @@ export function PomodoroSettings() {
       className="flex flex-col gap-4 px-1 py-2 text-[#f6ead0]"
       style={{ fontFamily: FONT }}
     >
-      {/* Header */}
-      <div className="text-center">
-        <p className="text-sm font-bold tracking-[0.2em] text-[#f8c765]">
-          POMODORO
-        </p>
-        <p className="mt-1 text-[9px] text-[#b99a78]">
-          BUILD YOUR FOCUS RHYTHM
-        </p>
-      </div>
-
       {/* Work */}
       <PixelSetting
         title="01 / FOCUS TIME"
