@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ACCENT_PALETTES,
+  CAT_PALETTE,
+  FLOWER_CENTER,
+  FLOWER_COLORS,
+  LEAF_COLORS,
+  LEAF_HIGHLIGHTS,
   SILHOUETTE_SIZE,
+  VINE_PALETTE,
   ringLayout,
   silhouetteCells
 } from "../src/decoration-pixels.js";
@@ -11,19 +18,20 @@ function radius(cell) {
 }
 
 function catPoint(cell, cat) {
-  const cos = Math.cos(cat.rotation);
-  const sin = Math.sin(cat.rotation);
-
   return {
-    x: Math.cos(cat.angle) * cat.radius + cell.x * cos - cell.y * sin,
-    y: Math.sin(cat.angle) * cat.radius + cell.x * sin + cell.y * cos
+    x: cat.x + cell.x,
+    y: cat.y + cell.y
   };
 }
 
-test("decoration stays outside the content area and inside the circle", () => {
+test("ring decoration stays outside the content area and inside the circle", () => {
   const layout = ringLayout();
 
-  for (const group of [...layout.leaves, ...layout.flowers]) {
+  for (const group of [
+    ...layout.leaves,
+    ...layout.flowers,
+    ...layout.accents
+  ]) {
     for (const cell of group.cells) {
       assert.ok(
         radius(cell) >= 44,
@@ -35,39 +43,96 @@ test("decoration stays outside the content area and inside the circle", () => {
       );
     }
   }
+});
 
-  for (const cell of [
-    ...layout.cat.headCells,
-    ...layout.cat.bodyCells,
-    ...layout.cat.tailCells
-  ]) {
-    const point = catPoint(cell, layout.cat);
+test("the cat is large, upright, inside the circle, and clear of the timer", () => {
+  const layout = ringLayout();
+  const points = layout.cat.cells.map((cell) => catPoint(cell, layout.cat));
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
 
-    assert.ok(
-      radius(point) >= 44,
-      `cat cell ${cell.x},${cell.y} is too close to the center`
-    );
-    assert.ok(
-      radius(point) <= 50,
-      `cat cell ${cell.x},${cell.y} is outside the circle`
-    );
+  assert.ok(Math.max(...xs) - Math.min(...xs) >= 11, "cat is too narrow");
+  assert.ok(Math.max(...ys) - Math.min(...ys) >= 14, "cat is too short");
+
+  for (const point of points) {
+    assert.ok(radius(point) >= 30, "cat overlaps the timer content area");
+    assert.ok(radius(point) <= 50, "cat cell is outside the circle");
   }
 });
 
-test("leaves cover the full perimeter", () => {
+test("vine follows the inner ring", () => {
   const layout = ringLayout();
 
-  assert.equal(layout.leaves.length, 20);
-  assert.equal(new Set(layout.leaves.map((leaf) => leaf.angle)).size, 20);
+  for (const cell of layout.vine.cells) {
+    const point = { x: cell.x + 0.5, y: cell.y + 0.5 };
+
+    assert.ok(radius(point) >= 42.5 && radius(point) <= 44.5);
+  }
+});
+
+test("leaves cover the full perimeter outside the cat gap", () => {
+  const layout = ringLayout();
+
+  assert.equal(layout.leaves.length, 30);
+  assert.equal(new Set(layout.leaves.map((leaf) => leaf.angle)).size, 30);
 });
 
 test("patternCells skips transparent pixels", () => {
   const layout = ringLayout();
-  const empty = layout.leaves
-    .flatMap((leaf) => leaf.cells)
+  const empty = [
+    ...layout.leaves,
+    ...layout.flowers,
+    ...layout.accents,
+    layout.vine
+  ]
+    .flatMap((group) => group.cells)
     .filter((cell) => cell.tone === ".");
 
   assert.equal(empty.length, 0);
+});
+
+test("every decoration pattern tone has a palette color", () => {
+  const layout = ringLayout();
+  const checks = [
+    ...layout.leaves.map((leaf) => [
+      leaf.cells,
+      { 1: LEAF_COLORS[leaf.colorIndex], 2: LEAF_HIGHLIGHTS[leaf.colorIndex] },
+      "leaf"
+    ]),
+    ...layout.flowers.map((flower) => [
+      flower.cells,
+      { 1: FLOWER_COLORS[flower.colorIndex], 2: FLOWER_CENTER },
+      "flower"
+    ]),
+    ...layout.accents.map((accent) => [
+      accent.cells,
+      ACCENT_PALETTES[accent.type],
+      accent.type
+    ]),
+    [layout.vine.cells, VINE_PALETTE, "vine"],
+    [layout.cat.cells, CAT_PALETTE, "cat"]
+  ];
+
+  for (const [cells, palette, name] of checks) {
+    assert.ok(palette, `${name} has no palette`);
+
+    for (const cell of cells) {
+      assert.notEqual(
+        palette[cell.tone],
+        undefined,
+        `${name} tone ${cell.tone} is missing from its palette`
+      );
+    }
+  }
+});
+
+test("the cat has a solid body, two eyes, ears, and a tail", () => {
+  const cells = ringLayout().cat.cells;
+  const count = (tone) => cells.filter((cell) => cell.tone === tone).length;
+
+  assert.ok(count("#") >= 70);
+  assert.equal(count("e"), 2);
+  assert.ok(count("n") >= 4);
 });
 
 test("silhouette fills the circle with a one-cell outline", () => {

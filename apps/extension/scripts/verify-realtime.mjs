@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
-const API_BASE =
+const API_BASE = (
   process.env.API_BASE ||
   process.env.VITE_API_BASE ||
-  "http://localhost:3001";
+  "https://api-hesper.vercel.app"
+).replace(/\/+$/, "");
 const SUPABASE_URL =
   process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY =
@@ -131,7 +132,7 @@ async function waitForEvent(events, timeoutMs) {
 async function triggerChange(token, snapshot) {
   if (snapshot.runtime.state === "working") {
     try {
-      await api("/api/terrarium/commands", token, {
+      await api("/api/pomodoro/commands", token, {
         method: "POST",
         body: JSON.stringify({
           actionId: randomUUID(),
@@ -146,7 +147,7 @@ async function triggerChange(token, snapshot) {
     }
   }
 
-  await api("/api/terrarium/config", token, {
+  await api("/api/pomodoro/config", token, {
     method: "PUT",
     body: JSON.stringify({
       expectedRevision: snapshot.config.revision,
@@ -212,7 +213,7 @@ async function main() {
     await Promise.all([subA.ready, subB.ready]);
     check("realtime channels subscribed", true);
 
-    const snapshot = await api("/api/terrarium", TOKEN_A);
+    const snapshot = await api("/api/pomodoro/snapshot", TOKEN_A);
     await triggerChange(TOKEN_A, snapshot);
 
     const eventA = await waitForEvent(eventsA, 5000);
