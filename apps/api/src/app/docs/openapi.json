@@ -472,10 +472,35 @@
           }
         }
       },
+      "BiomeElement": {
+        "type": "object",
+        "description": "Satu elemen milik biome (plant, prop, atau efek transient).",
+        "required": ["id", "type", "maxStage", "required"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID elemen yang stabil."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["plant", "prop", "transient"],
+            "description": "Jenis elemen biome."
+          },
+          "maxStage": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Stage maksimum elemen."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Apakah elemen wajib untuk Terrarium completion."
+          }
+        }
+      },
       "Biome": {
         "type": "object",
         "description": "Definisi biome dari katalog backend.",
-        "required": ["id", "label", "plants"],
+        "required": ["id", "label", "elements"],
         "properties": {
           "id": {
             "type": "string",
@@ -485,10 +510,10 @@
             "type": "string",
             "description": "Nama tampilan biome."
           },
-          "plants": {
+          "elements": {
             "type": "array",
-            "items": { "type": "string" },
-            "description": "Species tanaman milik biome."
+            "items": { "$ref": "#/components/schemas/BiomeElement" },
+            "description": "Inventori elemen milik biome."
           }
         }
       },

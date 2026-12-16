@@ -1,25 +1,20 @@
-// Static biome catalog owned by the backend. Visual palettes and renderers stay
-// in the frontend; this only defines the domain identity and plant species.
+// Static biome catalog owned by the backend. Only identity lives here; each
+// biome owns its element inventory and formation in definitions/.
 
 export const BIOMES = Object.freeze({
   forest: {
     id: "forest",
-    label: "Hutan berlumut",
-    plants: ["fern", "flower", "moss", "mushroom"]
-  },
-  desert: {
-    id: "desert",
-    label: "Gurun",
-    plants: ["cactus", "cactus-flower", "succulent", "agave"]
-  },
-  tropical: {
-    id: "tropical",
-    label: "Tropis",
-    plants: ["banana-leaf", "hibiscus", "tropical-fern", "orchid"]
+    label: "Hutan berlumut"
   }
 });
 
 export const BIOME_IDS = Object.freeze(Object.keys(BIOMES));
+
+export const BIOME_ELEMENT_TYPES = Object.freeze([
+  "plant",
+  "prop",
+  "transient"
+]);
 
 export function isBiome(id) {
   return typeof id === "string" && Object.hasOwn(BIOMES, id);
