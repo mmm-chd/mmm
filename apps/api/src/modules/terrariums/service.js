@@ -91,6 +91,38 @@ export async function openCurrent(userId, options = {}) {
   return getCurrent(userId, { repository });
 }
 
+/** Admin-only: delete every Terrarium of a biome. The route checks the role. */
+export async function deleteBiomeData(
+  biomeId,
+  { force = false, repository = prismaRepository } = {}
+) {
+  if (typeof biomeId !== "string" || biomeId.trim() === "") {
+    return { status: 400, error: "biomeId is required." };
+  }
+
+  const id = biomeId.trim();
+
+  return repository.transaction(async (tx) => {
+    const active = await repository.countActiveByBiome(id, tx);
+
+    if (active > 0 && !force) {
+      return {
+        status: 409,
+        error: "Biome has active Terrariums. Retry with force=true.",
+        active
+      };
+    }
+
+    const deleted = await repository.deleteByBiome(id, tx);
+
+    if (deleted.count === 0) {
+      return { status: 404, error: "No Terrarium data for this biome." };
+    }
+
+    return { deleted: deleted.count, forced: active > 0 };
+  });
+}
+
 /** Completed Terrariums, newest first, with cursor pagination. */
 export async function getArchive(userId, query = {}, options = {}) {
   const { repository = prismaRepository } = options;
@@ -168,7 +200,10 @@ async function createNext(userId, options) {
       terrariumId: terrarium.id,
       resultBiomeId: result.biomeId,
       roll: result.roll,
-      weights: result.weights,
+      weights: {
+        probabilityNew: result.probabilityNew,
+        entries: result.probabilities
+      },
       pityBefore: pullsSinceNew,
       pityAfter: result.pityAfter,
       hardPity: result.hardPity

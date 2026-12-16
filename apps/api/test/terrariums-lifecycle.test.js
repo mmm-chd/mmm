@@ -11,10 +11,10 @@ import {
 
 // Example values only; product gacha values are undecided.
 const GACHA_CONFIG = {
-  baseWeight: 1,
-  softPityStart: 5,
-  softPityStep: 0.5,
-  hardPity: 15
+  baseProbability: 0.3,
+  softPityStart: 3,
+  softPityStep: 0.1,
+  hardPity: 8
 };
 const USER = "user-1";
 

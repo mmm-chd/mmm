@@ -23,7 +23,7 @@ export function findSessionByTokenHash(tokenHash) {
     where: { tokenHash },
     include: {
       user: {
-        select: { id: true, email: true }
+        select: { id: true, email: true, role: true }
       }
     }
   });

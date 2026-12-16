@@ -34,6 +34,14 @@ export function updateActive(id, userId, data, tx = getPrisma()) {
   });
 }
 
+export function countActiveByBiome(biomeId, tx = getPrisma()) {
+  return tx.terrarium.count({ where: { biomeId, status: "active" } });
+}
+
+export function deleteByBiome(biomeId, tx = getPrisma()) {
+  return tx.terrarium.deleteMany({ where: { biomeId } });
+}
+
 export function findPity(userId, tx = getPrisma()) {
   return tx.biomePityState.findUnique({ where: { userId } });
 }
