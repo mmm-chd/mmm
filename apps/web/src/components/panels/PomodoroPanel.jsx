@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,6 +15,9 @@ const SOIL_DARK = "#2c1b15";
 const SIGN = "#eaa640";
 const SIGN_LIGHT = "#f8c765";
 const SIGN_DARK = "#c47a2c";
+
+// Tinggi pegangan. Hourglass 22 baris x scale 2 = 44px, jadi pegangan dibuat 52px.
+const HANDLE_HEIGHT = 52;
 
 const outline = (color, size = 4) =>
   `0 -${size}px 0 0 ${color},
@@ -82,20 +84,91 @@ const STYLES = `
   }
 `;
 
-function PixelArrow({ open }) {
+// ---------------------------------------------------------------------------
+// Pixel icon (palet coklat tua saja)
+// o = outline, s = shadow, b = body, h = highlight, g = highlight terang
+// ---------------------------------------------------------------------------
+
+const PIXEL_BROWN = {
+  o: "#2b140b",
+  s: "#4a2616",
+  b: "#6e3d24",
+  h: "#9a6238",
+  g: "#c28a55",
+};
+
+function PixelArt({ rows, scale = 2 }) {
+  const h = rows.length;
+  const w = rows[0].length;
+  const rects = [];
+
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const c = row[x];
+      if (c === ".") {
+        x++;
+        continue;
+      }
+      let n = 1;
+      while (row[x + n] === c) n++;
+      rects.push(
+        <rect
+          key={`${x}-${y}`}
+          x={x}
+          y={y}
+          width={n}
+          height={1}
+          fill={PIXEL_BROWN[c]}
+        />
+      );
+      x += n;
+    }
+  });
+
   return (
     <svg
-      width="16"
-      height="12"
-      viewBox="0 0 16 12"
+      width={w * scale}
+      height={h * scale}
+      viewBox={`0 0 ${w} ${h}`}
       shapeRendering="crispEdges"
       aria-hidden="true"
-      style={{ transform: open ? "rotate(180deg)" : undefined }}
     >
-      <path d="M1 1h4v4h6V1h4v4h-4v4H5V5H1z" fill="#3a1d12" />
+      {rects}
     </svg>
   );
 }
+
+const HOURGLASS_ROWS = [
+  ".oooooooooooooo.",
+  ".ogggggghhhhbbo.",
+  ".obbbbbbbbbbbbo.",
+  ".oooooooooooooo.",
+  "..oho......obo..",
+  "..oho......obo..",
+  "..ohoggggggobo..",
+  "..oh.oggggo.bo..",
+  "..oh.ohggho.bo..",
+  "..oh..oggo..bo..",
+  "..oh..oggo..bo..",
+  "..oh..og.o..bo..",
+  "..oh..og.o..bo..",
+  "..oh.o....o.bo..",
+  "..oh.o.gg.o.bo..",
+  "..oho.gggg.obo..",
+  "..ohogghhggobo..",
+  "..ohoggggggobo..",
+  ".oooooooooooooo.",
+  ".ogggggghhhhbbo.",
+  ".osssssssssssso.",
+  ".oooooooooooooo.",
+];
+
+function PixelHourglass() {
+  return <PixelArt rows={HOURGLASS_ROWS} scale={2} />;
+}
+
+// ---------------------------------------------------------------------------
 
 function formatTime(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -112,87 +185,58 @@ function formatClock(date) {
   });
 }
 
-export function PomodoroPanel() {
+export function PomodoroPanel({ pomodoro }) {
   const [open, setOpen] = useState(true);
   const [swing, setSwing] = useState(false);
-
-  const [mode, setMode] = useState("focus");
-  const [currentSet, setCurrentSet] = useState(1);
-  const [secondsLeft, setSecondsLeft] = useState(FOCUS_SECONDS);
-  const [running, setRunning] = useState(false);
-  const [finished, setFinished] = useState(false);
   const [now, setNow] = useState(Date.now());
 
-  // Jam dan countdown.
+  const {
+    config,
+    runtime,
+    loading,
+    saving,
+    error,
+    remainingSeconds,
+    sendCommand,
+  } = pomodoro;
+
+  // Sinkronisasi jam.
   useEffect(() => {
     const clock = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(clock);
   }, []);
 
-  useEffect(() => {
-    if (!running) return;
+  const running = runtime?.state === "working";
+  const mode = runtime?.phase === "break" ? "break" : "focus";
 
-    const timer = setInterval(() => {
-      setSecondsLeft((value) => Math.max(0, value - 1));
-    }, 1000);
+  const currentSet = runtime?.setIndex ?? 1;
+  const totalSets = runtime?.totalSets ?? config?.workSets ?? 1;
 
-    return () => clearInterval(timer);
-  }, [running]);
+  const finished = Boolean(
+    runtime?.endedAt || runtime?.cycleCompletedAt
+  );
 
-  // Perpindahan Focus -> Break -> Focus.
-  useEffect(() => {
-    if (!running || secondsLeft !== 0) return;
+  const secondsLeft = running
+    ? remainingSeconds
+    : finished
+      ? 0
+      : (config?.workMinutes ?? 25) * 60;
 
-    if (mode === "focus") {
-      setMode("break");
-      setSecondsLeft(BREAK_SECONDS);
-      return;
-    }
+  const fullSetDuration =
+    ((config?.workMinutes ?? 25) +
+      (config?.breakMinutes ?? 5)) *
+    60;
 
-    if (currentSet < TOTAL_SETS) {
-      setCurrentSet((value) => value + 1);
-      setMode("focus");
-      setSecondsLeft(FOCUS_SECONDS);
-      return;
-    }
-
-    setRunning(false);
-    setFinished(true);
-  }, [running, secondsLeft, mode, currentSet]);
-
-  function toggleTimer() {
-    if (finished) {
-      resetTimer();
-      return;
-    }
-
-    setRunning((value) => !value);
-  }
-
-  function resetTimer() {
-    setMode("focus");
-    setCurrentSet(1);
-    setSecondsLeft(FOCUS_SECONDS);
-    setRunning(false);
-    setFinished(false);
-  }
-
-  function togglePanel() {
-    setOpen((value) => !value);
-    setSwing(true);
-    setTimeout(() => setSwing(false), 900);
-  }
-
-  // Menghitung total waktu sampai seluruh sesi selesai.
-  const fullSetDuration = FOCUS_SECONDS + BREAK_SECONDS;
-
-  const remainingDuration = finished
-    ? 0
-    : mode === "focus"
-      ? secondsLeft + BREAK_SECONDS +
-        (TOTAL_SETS - currentSet) * fullSetDuration
-      : secondsLeft +
-        (TOTAL_SETS - currentSet) * fullSetDuration;
+  const remainingDuration = running
+    ? remainingSeconds +
+      (mode === "focus"
+        ? (config?.breakMinutes ?? 5) * 60
+        : 0) +
+      Math.max(0, totalSets - currentSet) * fullSetDuration
+    : finished
+      ? 0
+      : totalSets * fullSetDuration -
+        (config?.breakMinutes ?? 5) * 60;
 
   const estimatedEnd = new Date(
     now + remainingDuration * 1000
@@ -204,6 +248,36 @@ export function PomodoroPanel() {
       ? "FOCUS"
       : "BREAK";
 
+  async function handleTimerAction() {
+    if (!config || !runtime || saving) return;
+
+    try {
+      if (running) {
+        await sendCommand("end", {
+          sets: config.workSets,
+          minutes: config.workMinutes,
+        });
+      } else {
+        await sendCommand("start", {
+          sets: config.workSets,
+          minutes: config.workMinutes,
+        });
+      }
+    } catch (err) {
+      console.error("Pomodoro command failed:", err);
+    }
+  }
+
+  function togglePanel() {
+    setOpen((value) => !value);
+    setSwing(true);
+    setTimeout(() => setSwing(false), 900);
+  }
+
+  if (loading || !config || !runtime) {
+    return null;
+  }
+
   return (
     <>
       <style>{STYLES}</style>
@@ -213,7 +287,7 @@ export function PomodoroPanel() {
         style={{
           transform: open
             ? "translateY(0)"
-            : "translateY(calc(-100% + 42px))",
+            : `translateY(calc(-100% + ${HANDLE_HEIGHT}px))`,
           transition: "transform 450ms cubic-bezier(.2,.8,.3,1)",
         }}
       >
@@ -271,7 +345,7 @@ export function PomodoroPanel() {
               className="text-[10px]"
               style={{ color: "#d8c5a5" }}
             >
-              Set {currentSet} / {TOTAL_SETS}
+              Set {currentSet} / {totalSets}
             </p>
 
             {/* Estimasi selesai */}
@@ -281,28 +355,38 @@ export function PomodoroPanel() {
             >
               {finished
                 ? "Session complete!"
-                : `Ends at ${formatClock(estimatedEnd)}`}
+                : running
+                  ? `Ends at ${formatClock(estimatedEnd)}`
+                  : `Starts at ${config.startTime}`}
             </p>
 
-            {/* Start / Pause */}
+            {/* Start / End */}
             <button
               type="button"
-              onClick={toggleTimer}
+              onClick={handleTimerAction}
+              disabled={saving}
               className="pixel-pomo-button mt-1 border-2 border-[#263b24]
                 bg-[#718b52] px-5 py-1.5 text-[10px] font-bold
-                tracking-wider text-[#fff4d8]"
+                tracking-wider text-[#fff4d8] disabled:cursor-not-allowed
+                disabled:opacity-50"
               style={{
                 fontFamily: "var(--font-pixel, monospace)",
               }}
             >
-              {finished
-                ? "RESTART"
+              {saving
+                ? "PLEASE WAIT..."
                 : running
-                  ? "PAUSE"
-                  : secondsLeft === FOCUS_SECONDS && currentSet === 1
-                    ? "START"
-                    : "RESUME"}
+                  ? "END SESSION"
+                  : finished
+                    ? "START AGAIN"
+                    : "START"}
             </button>
+
+            {error && (
+              <p className="text-[8px] text-red-300">
+                {error}
+              </p>
+            )}
           </div>
         </div>
 
@@ -313,13 +397,14 @@ export function PomodoroPanel() {
             onClick={togglePanel}
             aria-label={open ? "Sembunyikan Pomodoro" : "Tampilkan Pomodoro"}
             aria-expanded={open}
-            className="relative flex h-[42px] w-16 items-center justify-center"
+            className="relative flex w-16 items-center justify-center"
             style={{
+              height: HANDLE_HEIGHT,
               backgroundColor: SIGN,
               boxShadow: `${outline(OUTLINE)}, ${bevel(SIGN_LIGHT, SIGN_DARK)}`,
             }}
           >
-            <PixelArrow open={open} />
+            <PixelHourglass />
           </button>
         </div>
       </div>

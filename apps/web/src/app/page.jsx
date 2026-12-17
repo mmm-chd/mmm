@@ -1,12 +1,14 @@
-
-import { OpeningSequence } from "@/components/opening/OpeningSequence";
+import { AppFlow } from "@/components/app/AppFlow";
+import { DesktopOnlyGuard } from "@/components/guards/DesktopOnlyGuard";
 import WorkStateBridge from "./work-state-bridge";
 
 export default function Page() {
   return (
     <>
-      <WorkStateBridge />
-      <OpeningSequence />
+      <DesktopOnlyGuard>
+        <WorkStateBridge />
+        <AppFlow />
+      </DesktopOnlyGuard>
     </>
   );
 }

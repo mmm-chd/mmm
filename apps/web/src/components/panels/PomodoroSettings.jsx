@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const FONT = "var(--font-pixel, ui-monospace, monospace)";
 const OUTLINE = "#2a1a14";
@@ -47,10 +46,7 @@ function PixelSetting({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p
-            className="text-[10px] font-bold tracking-wider"
-            style={{ color }}
-          >
+          <p className="text-[10px] font-bold tracking-wider" style={{ color }}>
             {title}
           </p>
           <p className="mt-1 text-[8px] leading-relaxed text-[#b99a78]">
@@ -78,18 +74,52 @@ function PixelSetting({
   );
 }
 
-export function PomodoroSettings() {
+export function PomodoroSettings({ pomodoro }) {
+  const { config, loading, saving, error, updateConfig } = pomodoro;
+
   const [workDuration, setWorkDuration] = useState(25);
   const [restDuration, setRestDuration] = useState(5);
   const [totalSets, setTotalSets] = useState(4);
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    if (!config) return;
+
+    setWorkDuration(config.workMinutes);
+    setRestDuration(config.breakMinutes);
+    setTotalSets(config.workSets);
+    setSaved(false);
+  }, [config?.revision]);
+
   const totalMinutes =
-    workDuration * totalSets +
-    restDuration * (totalSets - 1);
+    workDuration * totalSets + restDuration * (totalSets - 1);
 
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+
+  function update(setter, value, min, max) {
+    setter(Math.min(max, Math.max(min, value)));
+    setSaved(false);
+  }
+
+  async function handleSave() {
+    if (!config) return;
+
+    try {
+      await updateConfig({
+        workMinutes: workDuration,
+        breakMinutes: restDuration,
+        workSets: totalSets,
+        startTime: config.startTime,
+        endTime: config.endTime,
+        timezone: config.timezone,
+      });
+
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
+  }
 
   function update(setter, value, min, max) {
     setter(Math.min(max, Math.max(min, value)));
@@ -108,12 +138,8 @@ export function PomodoroSettings() {
         value={workDuration}
         unit="MINUTES"
         color="#f8c765"
-        onDecrease={() =>
-          update(setWorkDuration, workDuration - 5, 15, 90)
-        }
-        onIncrease={() =>
-          update(setWorkDuration, workDuration + 5, 15, 90)
-        }
+        onDecrease={() => update(setWorkDuration, workDuration - 5, 15, 90)}
+        onIncrease={() => update(setWorkDuration, workDuration + 5, 15, 90)}
       />
 
       {/* Rest */}
@@ -123,12 +149,8 @@ export function PomodoroSettings() {
         value={restDuration}
         unit="MINUTES"
         color="#a9d879"
-        onDecrease={() =>
-          update(setRestDuration, restDuration - 5, 5, 30)
-        }
-        onIncrease={() =>
-          update(setRestDuration, restDuration + 5, 5, 30)
-        }
+        onDecrease={() => update(setRestDuration, restDuration - 5, 5, 30)}
+        onIncrease={() => update(setRestDuration, restDuration + 5, 5, 30)}
       />
 
       {/* Sets */}
@@ -151,9 +173,7 @@ export function PomodoroSettings() {
 
           <div className="flex items-center gap-2">
             <PixelButton
-              onClick={() =>
-                update(setTotalSets, totalSets - 1, 1, 8)
-              }
+              onClick={() => update(setTotalSets, totalSets - 1, 1, 8)}
             >
               −
             </PixelButton>
@@ -161,9 +181,7 @@ export function PomodoroSettings() {
               {totalSets}
             </span>
             <PixelButton
-              onClick={() =>
-                update(setTotalSets, totalSets + 1, 1, 8)
-              }
+              onClick={() => update(setTotalSets, totalSets + 1, 1, 8)}
             >
               +
             </PixelButton>
@@ -177,8 +195,7 @@ export function PomodoroSettings() {
               key={index}
               className="h-3 flex-1"
               style={{
-                backgroundColor:
-                  index < totalSets ? "#e6a9d0" : "#604332",
+                backgroundColor: index < totalSets ? "#e6a9d0" : "#604332",
                 boxShadow:
                   index < totalSets
                     ? "inset 2px 2px 0 #f4c9e7, inset -2px -2px 0 #a96f98"
@@ -214,16 +231,25 @@ export function PomodoroSettings() {
       {/* Save */}
       <button
         type="button"
-        onClick={() => setSaved(true)}
-        className="w-full py-3 text-xs font-bold tracking-widest text-[#3a1d12] active:translate-y-1"
+        onClick={handleSave}
+        disabled={loading || saving || !config}
+        className="w-full py-3 text-xs font-bold tracking-widest text-[#3a1d12] active:translate-y-1 disabled:opacity-50"
         style={{
           backgroundColor: "#eaa640",
           boxShadow:
             "0 -3px 0 #2a1a14, 0 3px 0 #2a1a14, -3px 0 0 #2a1a14, 3px 0 0 #2a1a14, inset 3px 3px 0 #f8c765, inset -3px -3px 0 #c47a2c",
         }}
       >
-        {saved ? "SETTINGS SAVED!" : "SAVE SETTINGS"}
+        {loading
+          ? "LOADING..."
+          : saving
+            ? "SAVING..."
+            : saved
+              ? "SETTINGS SAVED!"
+              : "SAVE SETTINGS"}
       </button>
+
+      {error && <p className="text-center text-[9px] text-red-300">{error}</p>}
     </div>
   );
 }
