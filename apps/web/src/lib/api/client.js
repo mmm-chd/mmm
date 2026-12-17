@@ -1,6 +1,16 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
 
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
+}
+
 export class ApiError extends Error {
   constructor(message, status, data) {
     super(message);
@@ -37,16 +47,19 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    console.error("API ERROR:", {
+    console.error("API request failed.", {
       path,
       method,
       status: response.status,
-      requestBody: body,
-      response: data,
     });
 
+    if (response.status === 401 && token) unauthorizedHandler?.();
+
     throw new ApiError(
-      data?.message || data?.detail || `API request failed: ${response.status}`,
+      data?.error ||
+        data?.message ||
+        data?.detail ||
+        `API request failed: ${response.status}`,
       response.status,
       data,
     );

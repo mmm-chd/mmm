@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { authService } from "@/lib/api/authService";
+import { setUnauthorizedHandler } from "@/lib/api/client";
 
 const AuthContext = createContext(null);
 
@@ -21,12 +22,28 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const logout = useCallback(() => {
+  const clearSession = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(EXPIRY_KEY);
     setUser(null);
     setToken(null);
   }, []);
+
+  const logout = useCallback(async () => {
+    const savedToken = sessionStorage.getItem(TOKEN_KEY);
+
+    clearSession();
+
+    if (!savedToken) return;
+
+    try {
+      await authService.logout(savedToken);
+    } catch {
+      // Sesi lokal sudah dihapus; kegagalan revoke server tidak boleh menahan logout.
+    }
+  }, [clearSession]);
+
+  useEffect(() => setUnauthorizedHandler(clearSession), [clearSession]);
 
   const establishSession = useCallback((data) => {
     if (!data?.token || !data?.user) {
@@ -51,7 +68,7 @@ export function AuthProvider({ children }) {
         if (!savedToken) return;
 
         if (expiry && new Date(expiry).getTime() <= Date.now()) {
-          logout();
+          clearSession();
           return;
         }
 
@@ -60,7 +77,7 @@ export function AuthProvider({ children }) {
         if (!active) return;
 
         if (!result?.user) {
-          logout();
+          clearSession();
           return;
         }
 
@@ -68,7 +85,7 @@ export function AuthProvider({ children }) {
           result.expiresAt &&
           new Date(result.expiresAt).getTime() <= Date.now()
         ) {
-          logout();
+          clearSession();
           return;
         }
 
@@ -79,7 +96,7 @@ export function AuthProvider({ children }) {
           sessionStorage.setItem(EXPIRY_KEY, result.expiresAt);
         }
       } catch {
-        if (active) logout();
+        if (active) clearSession();
       } finally {
         if (active) setLoading(false);
       }
@@ -90,7 +107,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [logout]);
+  }, [clearSession]);
 
   return (
     <AuthContext.Provider

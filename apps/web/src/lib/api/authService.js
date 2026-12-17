@@ -22,4 +22,11 @@ export const authService = {
       token,
     });
   },
+
+  logout(token) {
+    return apiRequest("/api/auth/logout", {
+      method: "POST",
+      token,
+    });
+  },
 };

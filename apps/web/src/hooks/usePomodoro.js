@@ -1,37 +1,60 @@
-
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import {
+  computeServerClockOffset,
+  phaseEndDelayMs,
+  remainingSecondsUntil,
+} from "@/domain/pomodoro-time";
 import { pomodoroService } from "@/services/pomodoroService";
+import { subscribePomodoroRealtime } from "@/services/pomodoroRealtime";
 
 export function usePomodoro() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
 
   const [snapshot, setSnapshot] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [serverOffset, setServerOffset] = useState(0);
+  const lastReturnRefreshRef = useRef(0);
+
+  const applySnapshot = useCallback((result, requestStartedAt) => {
+    setServerOffset(
+      computeServerClockOffset({
+        requestStartedAt,
+        responseReceivedAt: Date.now(),
+        serverTime: result?.serverTime,
+      }),
+    );
+    setSnapshot(result);
+  }, []);
 
   const refresh = useCallback(async (signal) => {
     if (!token) return null;
 
+    const requestStartedAt = Date.now();
     const result = await pomodoroService.getSnapshot({
       token,
       signal,
     });
 
-    setSnapshot(result);
+    if (signal?.aborted) return result;
+
+    applySnapshot(result, requestStartedAt);
     setError("");
 
     return result;
-  }, [token]);
+  }, [token, applySnapshot]);
 
   // Ambil snapshot ketika token tersedia.
   useEffect(() => {
     if (!token) {
       setSnapshot(null);
+      setServerOffset(0);
+      setError("");
       setLoading(false);
       return;
     }
@@ -39,6 +62,7 @@ export function usePomodoro() {
     const controller = new AbortController();
 
     async function load() {
+      setSnapshot(null);
       setLoading(true);
 
       try {
@@ -68,7 +92,7 @@ export function usePomodoro() {
     return () => clearInterval(interval);
   }, []);
 
-  // Sinkronisasi ulang saat sesi aktif.
+  // Fallback polling saat sesi aktif.
   useEffect(() => {
     if (snapshot?.runtime?.state !== "working") return;
 
@@ -81,24 +105,90 @@ export function usePomodoro() {
     return () => clearInterval(interval);
   }, [snapshot?.runtime?.state, refresh]);
 
+  // Refresh tepat saat fase berakhir agar transisi tidak menunggu polling.
+  useEffect(() => {
+    const runtime = snapshot?.runtime;
+
+    if (runtime?.state !== "working" || !runtime?.phaseEndsAt) return;
+
+    let cancelled = false;
+    let timer = null;
+
+    const delay = phaseEndDelayMs(runtime.phaseEndsAt, Date.now(), serverOffset);
+
+    if (delay !== null) {
+      timer = setTimeout(async () => {
+        if (cancelled) return;
+
+        try {
+          await refresh();
+        } catch (err) {
+          if (!cancelled && err.name !== "AbortError") {
+            setError(err.message || "Gagal menyinkronkan timer.");
+          }
+        }
+      }, delay);
+    }
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [snapshot?.runtime, serverOffset, refresh]);
+
+  // Sinkronkan ulang saat tab kembali aktif.
+  useEffect(() => {
+    if (!token) return;
+
+    function refreshOnReturn() {
+      if (document.visibilityState !== "visible") return;
+
+      const current = Date.now();
+
+      if (current - lastReturnRefreshRef.current < 1000) return;
+
+      lastReturnRefreshRef.current = current;
+      setNow(current);
+
+      refresh().catch((err) => {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Gagal menyinkronkan timer.");
+        }
+      });
+    }
+
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("focus", refreshOnReturn);
+
+    return () => {
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("focus", refreshOnReturn);
+    };
+  }, [token, refresh]);
+
+  // Realtime hanya pemicu refresh; polling tetap menjadi fallback.
+  useEffect(() => {
+    if (!token) return;
+
+    return subscribePomodoroRealtime({
+      token,
+      userId: user?.id,
+      onEvent: () =>
+        refresh().catch((err) => {
+          if (err.name !== "AbortError") {
+            setError(err.message || "Gagal menyinkronkan timer.");
+          }
+        }),
+    });
+  }, [token, user?.id, refresh]);
+
   const config = snapshot?.config ?? null;
   const runtime = snapshot?.runtime ?? null;
 
-  // Koreksi selisih jam lokal dengan jam server.
-  const serverOffset = useMemo(() => {
-    if (!snapshot?.serverTime) return 0;
-
-    return Date.parse(snapshot.serverTime) - Date.now();
-  }, [snapshot?.serverTime]);
-
-  const remainingSeconds = useMemo(() => {
-    if (!runtime?.phaseEndsAt) return 0;
-
-    const serverNow = now + serverOffset;
-    const remaining = Date.parse(runtime.phaseEndsAt) - serverNow;
-
-    return Math.max(0, Math.ceil(remaining / 1000));
-  }, [runtime?.phaseEndsAt, now, serverOffset]);
+  const remainingSeconds = useMemo(
+    () => remainingSecondsUntil(runtime?.phaseEndsAt, now, serverOffset),
+    [runtime?.phaseEndsAt, now, serverOffset],
+  );
 
   // Mengirim command dengan revision runtime terbaru.
   const sendCommand = useCallback(async (type, payload = {}) => {
@@ -110,6 +200,7 @@ export function usePomodoro() {
     setError("");
 
     try {
+      const requestStartedAt = Date.now();
       const result = await pomodoroService.applyCommand({
         token,
         expectedRevision: snapshot.runtime.revision,
@@ -117,7 +208,7 @@ export function usePomodoro() {
         payload,
       });
 
-      setSnapshot(result);
+      applySnapshot(result, requestStartedAt);
       return result;
     } catch (err) {
       if (err.status === 409) {
@@ -129,7 +220,7 @@ export function usePomodoro() {
     } finally {
       setSaving(false);
     }
-  }, [snapshot, token, refresh]);
+  }, [snapshot, token, refresh, applySnapshot]);
 
   // Update konfigurasi dengan revision config terbaru.
   const updateConfig = useCallback(async (values) => {
@@ -141,13 +232,14 @@ export function usePomodoro() {
     setError("");
 
     try {
+      const requestStartedAt = Date.now();
       const result = await pomodoroService.updateConfig({
         token,
         ...values,
         expectedRevision: snapshot.config.revision,
       });
 
-      setSnapshot(result);
+      applySnapshot(result, requestStartedAt);
       return result;
     } catch (err) {
       if (err.status === 409) {
@@ -159,7 +251,7 @@ export function usePomodoro() {
     } finally {
       setSaving(false);
     }
-  }, [snapshot, token, refresh]);
+  }, [snapshot, token, refresh, applySnapshot]);
 
   return {
     snapshot,
