@@ -8,16 +8,53 @@ const SUPABASE_KEY = (
   ""
 ).trim();
 
+let sharedRealtimeClient = null;
+let sharedRealtimeUsers = 0;
+
+function retainRealtimeClient() {
+  sharedRealtimeUsers += 1;
+}
+
+function releaseRealtimeClient() {
+  sharedRealtimeUsers = Math.max(0, sharedRealtimeUsers - 1);
+
+  if (sharedRealtimeUsers === 0 && sharedRealtimeClient) {
+    try {
+      sharedRealtimeClient.realtime.disconnect();
+    } catch {
+      // ignore cleanup failures
+    }
+  }
+}
+
+function getRealtimeClient() {
+  if (!sharedRealtimeClient) {
+    sharedRealtimeClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+
+  return sharedRealtimeClient;
+}
+
 export function isPomodoroRealtimeConfigured() {
   return Boolean(SUPABASE_URL && SUPABASE_KEY);
 }
 
 // Realtime hanya pemicu refresh; snapshot API tetap sumber data final.
-export function subscribePomodoroRealtime({ token, userId, onEvent }) {
+export function subscribePomodoroRealtime({
+  token,
+  userId,
+  onEvent,
+  onError,
+}) {
   if (!token || !isPomodoroRealtimeConfigured()) return () => {};
+
+  retainRealtimeClient();
 
   let cancelled = false;
   let connecting = false;
+  let reconnectStopped = false;
   let client = null;
   let channel = null;
   let refreshTimer = null;
@@ -42,7 +79,13 @@ export function subscribePomodoroRealtime({ token, userId, onEvent }) {
   }
 
   function scheduleReconnect() {
-    if (cancelled) return;
+    if (cancelled || reconnectStopped) return;
+
+    if (reconnectAttempt >= 3) {
+      reconnectStopped = true;
+      onError?.("Realtime unavailable; using timer polling.");
+      return;
+    }
 
     clearTimeout(reconnectTimer);
 
@@ -99,11 +142,7 @@ export function subscribePomodoroRealtime({ token, userId, onEvent }) {
 
       if (cancelled) return;
 
-      if (!client) {
-        client = createClient(SUPABASE_URL, SUPABASE_KEY, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
-      }
+      if (!client) client = getRealtimeClient();
 
       if (channel) {
         const previous = channel;
@@ -143,6 +182,7 @@ export function subscribePomodoroRealtime({ token, userId, onEvent }) {
 
         if (status === "SUBSCRIBED") {
           reconnectAttempt = 0;
+          reconnectStopped = false;
           scheduleTokenRefresh();
           scheduleSnapshot();
           return;
@@ -171,28 +211,17 @@ export function subscribePomodoroRealtime({ token, userId, onEvent }) {
     clearTimeout(reconnectTimer);
     clearTimeout(snapshotTimer);
 
-    const currentClient = client;
     const currentChannel = channel;
 
     client = null;
     channel = null;
 
-    if (!currentClient) return;
-
-    if (currentChannel) {
-      Promise.resolve(currentClient.removeChannel(currentChannel)).catch(() => {});
+    if (currentChannel && sharedRealtimeClient) {
+      Promise.resolve(
+        sharedRealtimeClient.removeChannel(currentChannel),
+      ).catch(() => {});
     }
 
-    try {
-      currentClient.removeAllChannels().catch(() => {});
-    } catch {
-      // ignore cleanup failures
-    }
-
-    try {
-      currentClient.realtime.disconnect();
-    } catch {
-      // ignore cleanup failures
-    }
+    releaseRealtimeClient();
   };
 }

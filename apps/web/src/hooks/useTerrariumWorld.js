@@ -18,6 +18,7 @@ export function useTerrariumWorld() {
   const [session, setSession] = useState(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [sessionError, setSessionError] = useState("");
+  const [supportError, setSupportError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
@@ -59,6 +60,7 @@ export function useTerrariumWorld() {
       setLoading(true);
       setError("");
       setActionError("");
+      setSupportError("");
 
       try {
         const currentData = await loadCurrent(controller.signal);
@@ -96,6 +98,18 @@ export function useTerrariumWorld() {
         if (collectionResult.status === "fulfilled") {
           setCollection(collectionResult.value);
         }
+
+        const supportFailed = [
+          archiveResult,
+          biomesResult,
+          collectionResult,
+        ].some((result) => result.status === "rejected");
+
+        setSupportError(
+          supportFailed
+            ? "Some collection data could not be loaded."
+            : "",
+        );
 
         if (sessionResult.status === "fulfilled") {
           setSession(sessionResult.value);
@@ -144,6 +158,12 @@ export function useTerrariumWorld() {
     if (results[2].status === "fulfilled") {
       setCollection(results[2].value);
     }
+
+    setSupportError(
+      results.slice(1).some((result) => result.status === "rejected")
+        ? "Some collection data could not be loaded."
+        : "",
+    );
 
     if (results[0].status === "rejected") {
       setActionError(
@@ -212,6 +232,7 @@ export function useTerrariumWorld() {
     session,
     sessionLoading,
     sessionError,
+    supportError,
     assignedActivityIds,
     doneIds,
     completingActivityId,

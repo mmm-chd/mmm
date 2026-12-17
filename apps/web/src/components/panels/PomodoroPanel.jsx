@@ -264,7 +264,9 @@ export function PomodoroPanel({ pomodoro }) {
         });
       }
     } catch (err) {
-      console.error("Pomodoro command failed:", err);
+      if (err.status !== 409) {
+        console.error("Pomodoro command failed:", err);
+      }
     }
   }
 
