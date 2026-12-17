@@ -7,6 +7,10 @@ import {
   preferenceTagsFromAnswers,
   selectActivity
 } from "../../domain/assignment/select.js";
+import {
+  isRetryableTransactionError,
+  waitBeforeTransactionRetry
+} from "../../lib/retry.js";
 import * as prismaRepository from "./repository.js";
 import * as prismaPreferences from "../onboarding/repository.js";
 
@@ -93,11 +97,27 @@ export async function currentSession(
 ) {
   const date = logicalDate(now);
 
-  await ensureSessionRow(userId, date, repository);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await ensureSessionRow(userId, date, repository);
 
-  return repository.transaction((tx) =>
-    ensureAssignmentsInTransaction(userId, date, { tx, repository, preferences })
-  );
+      const session = await repository.transaction((tx) =>
+        ensureAssignmentsInTransaction(userId, date, {
+          tx,
+          repository,
+          preferences
+        })
+      );
+
+      if (session) return session;
+    } catch (error) {
+      if (!isRetryableTransactionError(error) || attempt === 2) throw error;
+    }
+
+    if (attempt < 2) await waitBeforeTransactionRetry(attempt);
+  }
+
+  throw new Error("Daily session could not be loaded.");
 }
 
 /** Client-facing shape of the current session. */

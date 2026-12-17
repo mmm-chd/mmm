@@ -150,6 +150,33 @@ test("currentSession survives a concurrent create", async () => {
   assert.equal(session.id, existing.id);
 });
 
+test("currentSession retries one transient transaction failure", async () => {
+  const repository = createFakeRepository();
+  const transaction = repository.transaction;
+  let calls = 0;
+
+  repository.transaction = (work) => {
+    calls += 1;
+
+    if (calls === 1) {
+      const error = new Error("write conflict");
+      error.code = "P2034";
+      throw error;
+    }
+
+    return transaction(work);
+  };
+
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(session.assignments.length, 4);
+});
+
 test("currentSessionView exposes the date and assignments", async () => {
   const repository = createFakeRepository();
   const view = await currentSessionView(USER, {
