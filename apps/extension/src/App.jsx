@@ -32,19 +32,44 @@ function effectiveEndTime(state, now) {
     : state.config.endTime;
 }
 
-function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
+function TodoEditor({
+  value,
+  onChange,
+  onSave,
+  onCancel,
+  placeholder,
+  allowEmpty = false,
+  saveOnBlur = false
+}) {
+  const cancelRef = useRef(false);
+
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         onSave();
       }}
+      onBlur={
+        saveOnBlur
+          ? (event) => {
+              if (cancelRef.current) return;
+              if (!event.currentTarget.contains(event.relatedTarget)) onSave();
+            }
+          : undefined
+      }
       className="rounded-[12px] border border-[#e6e8db] bg-[#fffef9] p-[8px]"
     >
       <input
         autoFocus
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            cancelRef.current = true;
+            onCancel();
+          }
+        }}
         placeholder={placeholder}
         aria-label={placeholder}
         className="w-full rounded-[8px] border border-[#e6e8db] bg-[#fffef9] px-[8px] py-[6px] text-[12px] outline-none focus:border-[#607c5a]"
@@ -59,7 +84,7 @@ function TodoEditor({ value, onChange, onSave, onCancel, placeholder }) {
         </button>
         <button
           type="submit"
-          disabled={!value.trim()}
+          disabled={!allowEmpty && !value.trim()}
           className="rounded-[8px] bg-[#607c5a] px-[10px] py-[4px] text-[10px] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:opacity-40"
         >
           Save
@@ -93,14 +118,12 @@ function TodoSlide({ todo, corner, actions }) {
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState("");
-  const [confirmId, setConfirmId] = useState(null);
   const doneCount = todo.filter((task) => task.done).length;
 
   function startAdd() {
     setAdding(true);
     setDraft("");
     setEditingId(null);
-    setConfirmId(null);
   }
 
   function saveAdd() {
@@ -116,28 +139,22 @@ function TodoSlide({ todo, corner, actions }) {
   function startEdit(task) {
     setEditingId(task.id);
     setEditDraft(task.title);
-    setConfirmId(null);
     setAdding(false);
   }
 
   function saveEdit() {
+    if (editingId === null) return;
+
     const title = editDraft.trim();
 
-    if (!title) return;
+    if (title) {
+      actions.updateTask(editingId, title);
+    } else {
+      actions.deleteTask(editingId);
+    }
 
-    actions.updateTask(editingId, title);
     setEditingId(null);
     setEditDraft("");
-  }
-
-  function askDelete(id) {
-    setConfirmId(id);
-    setEditingId(null);
-  }
-
-  function removeTask(id) {
-    actions.deleteTask(id);
-    setConfirmId(null);
   }
 
   return (
@@ -187,69 +204,36 @@ function TodoSlide({ todo, corner, actions }) {
                       setEditDraft("");
                     }}
                     placeholder="Task title"
+                    allowEmpty
+                    saveOnBlur
                   />
                 );
               }
 
-              const confirming = confirmId === task.id;
-
               return (
                 <div
                   key={task.id}
-                  className="rounded-[12px] border border-[#e6e8db] bg-[#fffef9] px-[12px] py-[8px]"
+                  onClick={() => startEdit(task)}
+                  className="cursor-text rounded-[12px] border border-[#e6e8db] bg-[#fffef9] px-[12px] py-[8px]"
                 >
                   <div className="flex items-center gap-[12px]">
                     <input
                       type="checkbox"
                       checked={task.done}
+                      onClick={(event) => event.stopPropagation()}
                       onChange={() => actions.toggleTask(task.id)}
                       aria-label={`Toggle ${task.title}`}
                       className="accent-[#6c8964]"
                     />
                     <button
                       type="button"
-                      onClick={() => startEdit(task)}
                       className={`min-w-0 flex-1 truncate text-left text-[12px] ${
                         task.done ? "text-[#a2a99b] line-through" : ""
                       }`}
                     >
                       {task.title}
                     </button>
-                    {!confirming && (
-                      <div className="flex shrink-0 gap-[8px] text-[10px] text-[#879080]">
-                        <button type="button" onClick={() => startEdit(task)}>
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => askDelete(task.id)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    )}
                   </div>
-
-                  {confirming && (
-                    <div className="mt-[8px] flex items-center justify-end gap-[8px] text-[10px]">
-                      <span className="text-[#879080]">
-                        Delete this task?
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmId(null)}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeTask(task.id)}
-                        className="font-semibold text-[#b4675e]"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
                 </div>
               );
             })}
