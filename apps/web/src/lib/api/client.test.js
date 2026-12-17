@@ -48,6 +48,27 @@ describe("apiRequest", () => {
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("user@example.com");
   });
 
+  it("does not log statuses the caller expects", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        mockResponse(
+          { error: "No active Terrarium." },
+          { ok: false, status: 404 },
+        ),
+      ),
+    );
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    await expect(
+      apiRequest("/api/terrariums/current", { expectedStatuses: [404] }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
   it("notifies the unauthorized handler only for token-bearing 401 responses", async () => {
     vi.stubGlobal(
       "fetch",

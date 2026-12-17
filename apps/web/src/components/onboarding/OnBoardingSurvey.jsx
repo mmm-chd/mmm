@@ -1,21 +1,40 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SURVEY_QUESTIONS } from "@/data/surveyQuestions";
 
 /* ------------------------------------------------------------------ */
 /*  Config                                                             */
 /* ------------------------------------------------------------------ */
 
-/* ------------------------------------------------------------------ */
-/*  Config                                                             */
-/* ------------------------------------------------------------------ */
-
-const INITIAL_ANSWERS = {
+const PREFERRED_DEFAULTS = {
   availableTime: 10,
-  preferredCategories: [],
   preferredExperience: "quiet",
 };
+
+function buildInitialAnswers(questions = []) {
+  const answers = {};
+
+  for (const question of questions) {
+    if (question.type === "multi_select" || question.type === "multiple") {
+      answers[question.id] = [];
+      continue;
+    }
+
+    const options = Array.isArray(question.options) ? question.options : [];
+    const preferred = PREFERRED_DEFAULTS[question.id];
+    const hasPreferred = options.some((option) => option.value === preferred);
+
+    answers[question.id] = hasPreferred
+      ? preferred
+      : (options[0]?.value ?? "");
+  }
+
+  return answers;
+}
+
+function isMultipleQuestion(question) {
+  return question?.type === "multi_select" || question?.type === "multiple";
+}
 
 // Ganti dengan font pixel yang sudah kamu pakai di project
 // (mis. lewat next/font -> variable --font-pixel).
@@ -446,19 +465,25 @@ const CSS = `
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function OnboardingSurvey({ onComplete, onSkip }) {
-  const [answers, setAnswers] = useState(INITIAL_ANSWERS);
+export function OnboardingSurvey({
+  questions = [],
+  onComplete,
+  onSkip,
+  onLogout,
+}) {
+  const [answers, setAnswers] = useState(() => buildInitialAnswers(questions));
   const [currentStep, setCurrentStep] = useState(0);
   const [answered, setAnswered] = useState(0); // jumlah pertanyaan yang sudah dijawab
   const [showPanel, setShowPanel] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const jarRef = useRef(null);
   const prevLayers = useRef(0);
   const finishTimer = useRef(null);
 
-  const totalSteps = SURVEY_QUESTIONS.length;
-  const currentQuestion = SURVEY_QUESTIONS[currentStep];
+  const totalSteps = questions.length;
+  const currentQuestion = questions[currentStep];
   const isFirstStep = currentStep === 0;
   const isLastStep = currentStep === totalSteps - 1;
 
@@ -503,12 +528,20 @@ export function OnboardingSurvey({ onComplete, onSkip }) {
   function handleNext() {
     if (finishing) return;
     setAnswered((a) => Math.max(a, currentStep + 1));
+    setSubmitError("");
 
     if (!isLastStep) {
       setCurrentStep((current) => current + 1);
     } else {
       setFinishing(true);
-      finishTimer.current = setTimeout(() => onComplete(answers), 1700);
+      finishTimer.current = setTimeout(async () => {
+        try {
+          await onComplete(answers);
+        } catch (err) {
+          setSubmitError(err.message || "Unable to save preferences.");
+          setFinishing(false);
+        }
+      }, 1700);
     }
   }
 
@@ -517,7 +550,7 @@ export function OnboardingSurvey({ onComplete, onSkip }) {
   }
 
   function handleOptionClick(option) {
-    if (currentQuestion.type === "multiple") {
+    if (isMultipleQuestion(currentQuestion)) {
       handleMultipleChange(currentQuestion.id, option.value);
     } else {
       handleSingleChange(currentQuestion.id, option.value);
@@ -526,7 +559,7 @@ export function OnboardingSurvey({ onComplete, onSkip }) {
 
   function isOptionSelected(option) {
     const answer = answers[currentQuestion.id];
-    if (currentQuestion.type === "multiple") return (answer || []).includes(option.value);
+    if (isMultipleQuestion(currentQuestion)) return (answer || []).includes(option.value);
     return answer === option.value;
   }
 
@@ -643,33 +676,52 @@ export function OnboardingSurvey({ onComplete, onSkip }) {
                     })}
                   </div>
 
-                  {currentQuestion.type === "multiple" && (
+                  {isMultipleQuestion(currentQuestion) && (
                     <p className="mt-3 text-xs text-white/40">You can choose more than one.</p>
                   )}
                 </div>
 
                 {/* Navigasi */}
                 <footer className="mt-7 border-t-2 border-white/10 pt-5">
+                  {submitError && (
+                    <p role="alert" className="mb-4 text-sm text-red-300">
+                      {submitError}
+                    </p>
+                  )}
+
                   <div className="flex items-center justify-between gap-3">
-                    {!isFirstStep ? (
-                      <button
-                        type="button"
-                        onClick={handleBack}
-                        className="px-2 py-3 text-xs text-white/60 transition hover:text-white"
-                        style={{ fontFamily: PIXEL_FONT }}
-                      >
-                        ← Back
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={onSkip}
-                        className="px-2 py-3 text-xs text-white/50 transition hover:text-white"
-                        style={{ fontFamily: PIXEL_FONT }}
-                      >
-                        Maybe later
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {!isFirstStep ? (
+                        <button
+                          type="button"
+                          onClick={handleBack}
+                          className="px-2 py-3 text-xs text-white/60 transition hover:text-white"
+                          style={{ fontFamily: PIXEL_FONT }}
+                        >
+                          ← Back
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={onSkip}
+                          className="px-2 py-3 text-xs text-white/50 transition hover:text-white"
+                          style={{ fontFamily: PIXEL_FONT }}
+                        >
+                          Maybe later
+                        </button>
+                      )}
+
+                      {onLogout && (
+                        <button
+                          type="button"
+                          onClick={onLogout}
+                          className="px-2 py-3 text-xs text-white/40 transition hover:text-white"
+                          style={{ fontFamily: PIXEL_FONT }}
+                        >
+                          Log out
+                        </button>
+                      )}
+                    </div>
 
                     <button
                       type="button"

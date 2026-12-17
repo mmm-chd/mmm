@@ -21,7 +21,14 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { method = "GET", body, token, headers = {}, signal } = options;
+  const {
+    method = "GET",
+    body,
+    token,
+    headers = {},
+    signal,
+    expectedStatuses = [],
+  } = options;
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -47,11 +54,13 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    console.error("API request failed.", {
-      path,
-      method,
-      status: response.status,
-    });
+    if (!expectedStatuses.includes(response.status)) {
+      console.error("API request failed.", {
+        path,
+        method,
+        status: response.status,
+      });
+    }
 
     if (response.status === 401 && token) unauthorizedHandler?.();
 

@@ -1,4 +1,3 @@
-
 import { apiRequest } from "@/lib/api/client";
 
 export const authService = {
@@ -16,10 +15,25 @@ export const authService = {
     });
   },
 
+  forgotPassword(payload) {
+    return apiRequest("/api/auth/forgot-password", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  resetPassword(payload) {
+    return apiRequest("/api/auth/reset-password", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
   getSession(token) {
     return apiRequest("/api/auth/session", {
       method: "GET",
       token,
+      expectedStatuses: [401],
     });
   },
 

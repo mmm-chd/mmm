@@ -162,6 +162,10 @@ function ActivityItem({ activity, done, enabled, onComplete }) {
 // Daftar aktivitas yang datanya diambil dari API.
 export function ActivityList({
   activeTab,
+  assignedIds = null,
+  sessionLoading = false,
+  sessionError = "",
+  actionError = "",
   doneIds = [],
   canDo,
   onComplete,
@@ -174,11 +178,16 @@ export function ActivityList({
     error,
   } = useActivities(token);
 
-  // Filter aktivitas sesuai tab yang sedang dibuka.
+  // Filter aktivitas sesuai tab dan assignment sesi hari ini.
   const visibleActivities = activities.filter(
     (activity) =>
-      activity.kind === activeTab && activity.active
+      activity.kind === activeTab &&
+      activity.active &&
+      (!assignedIds || assignedIds.includes(activity.id))
   );
+
+  const busy = sessionLoading || loading;
+  const failure = sessionError || error;
 
   return (
     <div
@@ -187,7 +196,7 @@ export function ActivityList({
       aria-labelledby={`tab-${activeTab}`}
       className="w-full"
     >
-      {loading ? (
+      {busy ? (
         <p
           className="py-8 text-center text-sm"
           style={{
@@ -197,38 +206,56 @@ export function ActivityList({
         >
           Loading activities...
         </p>
-      ) : error ? (
+      ) : failure ? (
         <p
+          role="alert"
           className="py-8 text-center text-sm"
           style={{
             color: "#f8a08b",
             fontFamily: "var(--font-pixel, ui-monospace, monospace)",
           }}
         >
-          Failed to load activities.
-        </p>
-      ) : visibleActivities.length === 0 ? (
-        <p
-          className="py-8 text-center text-sm"
-          style={{
-            color: GOLD_TEXT,
-            fontFamily: "var(--font-pixel, ui-monospace, monospace)",
-          }}
-        >
-          No activities available.
+          {sessionError ? "Failed to load today's session." : "Failed to load activities."}
         </p>
       ) : (
-        <ul className="flex flex-col gap-5 px-1 py-1">
-          {visibleActivities.map((activity) => (
-            <ActivityItem
-              key={activity.id}
-              activity={activity}
-              done={doneIds.includes(activity.id)}
-              enabled={canDo(activity.id)}
-              onComplete={onComplete}
-            />
-          ))}
-        </ul>
+        <>
+          {actionError && (
+            <p
+              role="alert"
+              className="mb-4 px-2 text-center text-sm"
+              style={{
+                color: "#f8a08b",
+                fontFamily: "var(--font-pixel, ui-monospace, monospace)",
+              }}
+            >
+              {actionError}
+            </p>
+          )}
+
+          {visibleActivities.length === 0 ? (
+            <p
+              className="py-8 text-center text-sm"
+              style={{
+                color: GOLD_TEXT,
+                fontFamily: "var(--font-pixel, ui-monospace, monospace)",
+              }}
+            >
+              No activities assigned today.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-5 px-1 py-1">
+              {visibleActivities.map((activity) => (
+                <ActivityItem
+                  key={activity.id}
+                  activity={activity}
+                  done={doneIds.includes(activity.id)}
+                  enabled={canDo(activity.id)}
+                  onComplete={onComplete}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );
