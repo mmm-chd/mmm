@@ -36,3 +36,34 @@ export function deleteSessionById(id) {
 export function deleteSessionsByTokenHash(tokenHash) {
   return getPrisma().session.deleteMany({ where: { tokenHash } });
 }
+
+export function deleteSessionsByUserId(userId, tx = getPrisma()) {
+  return tx.session.deleteMany({ where: { userId } });
+}
+
+export function createPasswordResetToken(data, tx = getPrisma()) {
+  return tx.passwordResetToken.create({ data });
+}
+
+export function deletePasswordResetTokensByUser(userId, tx = getPrisma()) {
+  return tx.passwordResetToken.deleteMany({ where: { userId } });
+}
+
+export function findPasswordResetTokenByHash(tokenHash, tx = getPrisma()) {
+  return tx.passwordResetToken.findUnique({ where: { tokenHash } });
+}
+
+export function markPasswordResetTokenUsed(id, usedAt, tx = getPrisma()) {
+  return tx.passwordResetToken.updateMany({
+    where: { id, usedAt: null },
+    data: { usedAt }
+  });
+}
+
+export function updateUserPassword(userId, passwordHash, tx = getPrisma()) {
+  return tx.user.update({ where: { id: userId }, data: { passwordHash } });
+}
+
+export function transaction(work) {
+  return getPrisma().$transaction(work);
+}

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { WORK_STATE } from "@techcom/shared";
+import { API_BASE } from "./api-base.js";
 import { ERROR_CODE, normalizeApiError } from "./api-error.js";
 import { completionKey, isCycleDone, localDateKey } from "./pomodoro.js";
 import { alarmSchedule, workdayEndForState } from "./alarms.js";
@@ -22,7 +23,6 @@ import {
 } from "./pending-actions.js";
 
 const AUTH_KEY = "terrarium.auth";
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:3001";
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
