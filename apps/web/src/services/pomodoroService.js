@@ -1,0 +1,62 @@
+
+import { apiRequest } from "@/lib/api/client";
+
+export const pomodoroService = {
+  // Mengambil konfigurasi dan runtime Pomodoro.
+  async getSnapshot({ token, signal } = {}) {
+    return apiRequest("/api/pomodoro/snapshot", {
+      method: "GET",
+      token,
+      signal,
+    });
+  },
+
+  // Mengubah konfigurasi Pomodoro.
+  async updateConfig({
+    token,
+    expectedRevision,
+    workMinutes,
+    breakMinutes,
+    workSets,
+    startTime,
+    endTime,
+    timezone,
+    signal,
+  }) {
+    return apiRequest("/api/pomodoro/config", {
+      method: "PUT",
+      token,
+      signal,
+      body: {
+        workMinutes,
+        breakMinutes,
+        workSets,
+        startTime,
+        endTime,
+        timezone,
+        expectedRevision,
+      },
+    });
+  },
+
+  // Menjalankan command Pomodoro.
+  async applyCommand({
+    token,
+    expectedRevision,
+    type,
+    payload = {},
+    signal,
+  }) {
+    return apiRequest("/api/pomodoro/commands", {
+      method: "POST",
+      token,
+      signal,
+      body: {
+        actionId: crypto.randomUUID(),
+        expectedRevision,
+        type,
+        payload,
+      },
+    });
+  },
+};

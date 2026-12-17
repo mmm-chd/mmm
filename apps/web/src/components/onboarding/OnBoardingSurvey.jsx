@@ -118,7 +118,7 @@ function hills(base, amp, f, ph, color) {
 
 function Terrarium({ layers, jarRef }) {
   return (
-    <g transform="translate(60 72)">
+    <g transform="translate(70 48) scale(1.50)">
       {/* bayangan di counter */}
       <rect x={-2} y={47} width={44} height={3} fill="#000" opacity={0.3} />
 
@@ -357,17 +357,6 @@ function Scene({ layers, jarRef }) {
       </g>
 
       <Terrarium layers={layers} jarRef={jarRef} />
-
-      {/* tumpukan buku */}
-      <g transform="translate(112 108)">
-        <rect x={-1} y={12} width={28} height={2} fill="#000" opacity={0.25} />
-        <rect x={0} y={8} width={26} height={4} fill="#6f5f45" />
-        <rect x={2} y={4} width={22} height={4} fill="#4f6a58" />
-        <rect x={1} y={0} width={24} height={4} fill="#8c7a5c" />
-        <rect x={25} y={8} width={1} height={4} fill="#d8d2b8" />
-        <rect x={23} y={4} width={1} height={4} fill="#d8d2b8" />
-        <rect x={24} y={0} width={1} height={4} fill="#d8d2b8" />
-      </g>
 
       {/* mug + uap */}
       <g transform="translate(146 109)">

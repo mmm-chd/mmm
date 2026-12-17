@@ -12,9 +12,11 @@ import { PomodoroPanel } from "@/components/panels/PomodoroPanel";
 import { WorkSchedule } from "@/components/panels/WorkSchedule";
 import { PomodoroSettings } from "@/components/panels/PomodoroSettings";
 import { CollectionScene } from "@/components/scene/CollectionScene";
+import { usePomodoro } from "@/hooks/usePomodoro";
 
 export function TerrariumApp() {
   const terrarium = useTerrarium();
+  const pomodoro = usePomodoro();
 
   // Terrarium progression
   const [foliageStep, setFoliageStep] = useState(0);
@@ -510,7 +512,7 @@ export function TerrariumApp() {
           {/* Pomodoro */}
           <div className="fixed inset-0 z-[100] pointer-events-none">
             <div className="pointer-events-auto">
-              <PomodoroPanel />
+              <PomodoroPanel pomodoro={pomodoro} />
             </div>
           </div>
 
@@ -549,9 +551,9 @@ export function TerrariumApp() {
             }
           >
             {settingsTab === "schedule" ? (
-              <WorkSchedule />
+              <WorkSchedule pomodoro={pomodoro} />
             ) : (
-              <PomodoroSettings />
+              <PomodoroSettings pomodoro={pomodoro} />
             )}
           </ActivityPanel>
         </>

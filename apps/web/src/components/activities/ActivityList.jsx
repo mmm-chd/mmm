@@ -1,6 +1,8 @@
+
 "use client";
 
-import { getActivitiesByKind } from "@/config/activities";
+import { useActivities } from "@/hooks/useActivities";
+import { useAuth } from "@/context/AuthContext";
 
 const OUTLINE = "#2a1a14";
 const GOLD = "#f2b84b";
@@ -18,7 +20,7 @@ const plateShadow = (done) =>
     `inset 0 0 0 8px ${done ? "#6d4a2a" : GOLD_DARK}`,
   ].join(", ");
 
-// Ornamen siku di sudut papan, digambar per kotak pixel.
+// Ornamen siku di sudut papan.
 const CORNER_PIXELS = [
   [0, 0], [1, 0], [2, 0], [3, 0],
   [0, 1], [0, 2], [0, 3],
@@ -53,7 +55,7 @@ function Corner({ right, done }) {
   );
 }
 
-// Checkbox pixel. Input asli disembunyikan tapi tetap bisa difokus.
+// Checkbox pixel.
 function PixelCheck({ id, checked, disabled, onChange }) {
   return (
     <span className="relative shrink-0">
@@ -65,6 +67,7 @@ function PixelCheck({ id, checked, disabled, onChange }) {
         onChange={onChange}
         className="peer sr-only"
       />
+
       <span
         aria-hidden="true"
         className="pixel-check flex h-6 w-6 items-center justify-center
@@ -84,8 +87,18 @@ function PixelCheck({ id, checked, disabled, onChange }) {
             viewBox="0 0 7 6"
             shapeRendering="crispEdges"
           >
-            {[[0, 2], [1, 3], [2, 4], [3, 3], [4, 2], [5, 1], [6, 0]].map(([x, y]) => (
-              <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="#3a1d12" />
+            {[
+              [0, 2], [1, 3], [2, 4], [3, 3],
+              [4, 2], [5, 1], [6, 0],
+            ].map(([x, y]) => (
+              <rect
+                key={`${x}-${y}`}
+                x={x}
+                y={y}
+                width="1"
+                height="1"
+                fill="#3a1d12"
+              />
             ))}
           </svg>
         )}
@@ -130,7 +143,14 @@ function ActivityItem({ activity, done, enabled, onComplete }) {
           className={`text-base font-bold leading-tight ${
             done ? "text-[#b79a6a] line-through" : ""
           }`}
-          style={done ? undefined : { color: GOLD_TEXT, textShadow: `2px 2px 0 ${OUTLINE}` }}
+          style={
+            done
+              ? undefined
+              : {
+                  color: GOLD_TEXT,
+                  textShadow: `2px 2px 0 ${OUTLINE}`,
+                }
+          }
         >
           {activity.label}
         </span>
@@ -139,9 +159,26 @@ function ActivityItem({ activity, done, enabled, onComplete }) {
   );
 }
 
-// Hanya isi daftar. Tabnya dirender oleh <ActivityPanel tabs={...} />.
-export function ActivityList({ activeTab, doneIds = [], canDo, onComplete }) {
-  const visibleActivities = getActivitiesByKind(activeTab);
+// Daftar aktivitas yang datanya diambil dari API.
+export function ActivityList({
+  activeTab,
+  doneIds = [],
+  canDo,
+  onComplete,
+}) {
+  const { token } = useAuth();
+
+  const {
+    activities,
+    loading,
+    error,
+  } = useActivities(token);
+
+  // Filter aktivitas sesuai tab yang sedang dibuka.
+  const visibleActivities = activities.filter(
+    (activity) =>
+      activity.kind === activeTab && activity.active
+  );
 
   return (
     <div
@@ -150,17 +187,49 @@ export function ActivityList({ activeTab, doneIds = [], canDo, onComplete }) {
       aria-labelledby={`tab-${activeTab}`}
       className="w-full"
     >
-      <ul className="flex flex-col gap-5 px-1 py-1">
-        {visibleActivities.map((activity) => (
-          <ActivityItem
-            key={activity.id}
-            activity={activity}
-            done={doneIds.includes(activity.id)}
-            enabled={canDo(activity.id)}
-            onComplete={onComplete}
-          />
-        ))}
-      </ul>
+      {loading ? (
+        <p
+          className="py-8 text-center text-sm"
+          style={{
+            color: GOLD_TEXT,
+            fontFamily: "var(--font-pixel, ui-monospace, monospace)",
+          }}
+        >
+          Loading activities...
+        </p>
+      ) : error ? (
+        <p
+          className="py-8 text-center text-sm"
+          style={{
+            color: "#f8a08b",
+            fontFamily: "var(--font-pixel, ui-monospace, monospace)",
+          }}
+        >
+          Failed to load activities.
+        </p>
+      ) : visibleActivities.length === 0 ? (
+        <p
+          className="py-8 text-center text-sm"
+          style={{
+            color: GOLD_TEXT,
+            fontFamily: "var(--font-pixel, ui-monospace, monospace)",
+          }}
+        >
+          No activities available.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-5 px-1 py-1">
+          {visibleActivities.map((activity) => (
+            <ActivityItem
+              key={activity.id}
+              activity={activity}
+              done={doneIds.includes(activity.id)}
+              enabled={canDo(activity.id)}
+              onComplete={onComplete}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
