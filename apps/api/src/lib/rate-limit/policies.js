@@ -26,6 +26,30 @@ export const POLICIES = Object.freeze({
     sensitive: true,
     onStoreError: "fail-closed"
   },
+  // Password reset email abuse; also capped per account below.
+  "auth.forgot-password.ip": {
+    limit: 5,
+    windowMs: 3_600_000,
+    identity: "ip",
+    sensitive: true,
+    onStoreError: "fail-closed"
+  },
+  // Prevent flooding one inbox regardless of source IP.
+  "auth.forgot-password.email": {
+    limit: 3,
+    windowMs: 3_600_000,
+    identity: "email",
+    sensitive: true,
+    onStoreError: "fail-closed"
+  },
+  // Throttle reset token guessing and password-change attempts.
+  "auth.reset-password.ip": {
+    limit: 10,
+    windowMs: 3_600_000,
+    identity: "ip",
+    sensitive: true,
+    onStoreError: "fail-closed"
+  },
   // One gacha roll per new Terrarium; retries are idempotent.
   "terrariums.gacha": {
     limit: 5,
@@ -64,6 +88,14 @@ export const POLICIES = Object.freeze({
     identity: "ip",
     sensitive: false,
     onStoreError: "fail-open"
+  },
+  // Admin-only destructive cleanup.
+  "admin.delete": {
+    limit: 5,
+    windowMs: 60_000,
+    identity: "user",
+    sensitive: true,
+    onStoreError: "fail-closed"
   }
 });
 

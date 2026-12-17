@@ -3,13 +3,21 @@ import { useEffect, useRef } from "react";
 // This entry installs the eval-free polyfills instead.
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
-import { ringLayout, silhouetteCells } from "./decoration-pixels.js";
+import {
+  ACCENT_PALETTES,
+  CAT_PALETTE,
+  FLOWER_CENTER,
+  FLOWER_COLORS,
+  LEAF_COLORS,
+  LEAF_HIGHLIGHTS,
+  VINE_PALETTE,
+  ringLayout,
+  silhouetteCells
+} from "./decoration-pixels.js";
 
 const DESIGN_SIZE = 100;
 const SILHOUETTE_FILL = 0xf5f5ed;
 const SILHOUETTE_OUTLINE = 0x2f3b2c;
-const LEAF_COLORS = [0x6e956b, 0x9db094, 0x607c5a];
-const FLOWER_COLORS = [0xd8c9a8, 0xc9a7a0];
 
 function drawCells(graphic, cells, palette) {
   const groups = new Map();
@@ -53,10 +61,15 @@ function createRing() {
   const ring = new Container();
   const layout = ringLayout();
   const leaves = [];
+  const vineGroup = createPattern(layout.vine.cells, VINE_PALETTE);
+
+  vineGroup.alpha = 0.75;
+  ring.addChild(vineGroup);
 
   for (const leaf of layout.leaves) {
     const graphic = createPattern(leaf.cells, {
-      1: LEAF_COLORS[leaf.colorIndex]
+      1: LEAF_COLORS[leaf.colorIndex],
+      2: LEAF_HIGHLIGHTS[leaf.colorIndex]
     });
 
     graphic.rotation = leaf.angle;
@@ -65,12 +78,26 @@ function createRing() {
     ring.addChild(graphic);
   }
 
+  const accents = [];
+  const accentGroup = new Container();
+
+  for (const accent of layout.accents) {
+    const graphic = createPattern(accent.cells, ACCENT_PALETTES[accent.type]);
+
+    graphic.rotation = accent.angle;
+    graphic.alpha = accent.alpha;
+    accents.push({ graphic, ...accent });
+    accentGroup.addChild(graphic);
+  }
+
+  ring.addChild(accentGroup);
+
   const flowerGroup = new Container();
 
   for (const flower of layout.flowers) {
     const graphic = createPattern(flower.cells, {
       1: FLOWER_COLORS[flower.colorIndex],
-      2: 0xf5f5ed
+      2: FLOWER_CENTER
     });
 
     graphic.rotation = flower.angle;
@@ -82,41 +109,22 @@ function createRing() {
   const catLayout = layout.cat;
   const catContainer = new Container();
 
-  catContainer.position.set(
-    Math.cos(catLayout.angle) * catLayout.radius,
-    Math.sin(catLayout.angle) * catLayout.radius
-  );
-  catContainer.rotation = catLayout.rotation;
+  catContainer.position.set(catLayout.x, catLayout.y);
 
-  const catPalette = {
-    1: 0x1f2420,
-    h: 0x3a4238,
-    e: 0x9cc44a,
-    n: 0xd8a7a0
-  };
-  const catBody = createPattern(catLayout.bodyCells, catPalette);
-  const catHead = createPattern(catLayout.headCells, catPalette);
-  const catTail = createPattern(catLayout.tailCells, { 1: 0x1f2420 });
+  const catGraphic = createPattern(catLayout.cells, CAT_PALETTE);
 
-  catTail.pivot.set(-5, 0);
-  catTail.position.set(-5, 0);
-
-  // The head pivots at the neck so it can nod without moving the body.
-  const catHeadContainer = new Container();
-  catHeadContainer.addChild(catHead);
-
-  catContainer.addChild(catTail, catBody, catHeadContainer);
+  catContainer.addChild(catGraphic);
   ring.addChild(catContainer);
 
   return {
     ring,
     leaves,
+    accents,
+    vineGroup,
     flowerGroup,
     cat: {
       container: catContainer,
-      head: catHeadContainer,
-      body: catBody,
-      tail: catTail
+      baseY: catLayout.y
     }
   };
 }
@@ -135,12 +143,13 @@ export default function PomodoroDecoration({ active = true, onReady }) {
     let ring;
     let cat;
     let leaves = [];
+    let accents = [];
+    let vineGroup;
     let flowerGroup;
     let observer;
     let ready = false;
     let destroyed = false;
     let reduceMotion = motionQuery.matches;
-    let compact = false;
 
     onReady?.(false);
 
@@ -155,10 +164,9 @@ export default function PomodoroDecoration({ active = true, onReady }) {
         ring.rotation = 0;
 
         for (const leaf of leaves) leaf.graphic.rotation = leaf.baseAngle;
+        for (const accent of accents) accent.graphic.alpha = accent.alpha;
 
-        if (cat?.tail) cat.tail.rotation = 0;
-        if (cat?.head) cat.head.rotation = 0;
-        if (cat?.body) cat.body.y = 0;
+        if (cat?.container) cat.container.y = cat.baseY;
       }
 
       // Reduced motion shows the static decoration; no need to keep ticking.
@@ -200,15 +208,21 @@ export default function PomodoroDecoration({ active = true, onReady }) {
 
       // LOD: small circles drop flowers, then thin the foliage.
       const diameter = Math.min(width, height);
+      const compact = diameter < 200;
 
-      compact = diameter < 200;
-
+      if (vineGroup) vineGroup.visible = diameter >= 200;
       if (flowerGroup) flowerGroup.visible = diameter >= 260;
 
       leaves.forEach((leaf, index) => {
         leaf.graphic.visible = !compact || index % 3 === 0;
 
         if (reduceMotion) leaf.graphic.rotation = leaf.baseAngle;
+      });
+
+      accents.forEach((accent) => {
+        accent.graphic.visible = diameter >= accent.minDiameter;
+
+        if (reduceMotion) accent.graphic.alpha = accent.alpha;
       });
 
       // The ticker may be stopped (reduced motion), so paint the new layout.
@@ -228,9 +242,16 @@ export default function PomodoroDecoration({ active = true, onReady }) {
           leaf.baseAngle + Math.sin(time * 0.55 + index * 0.7) * 0.02;
       });
 
-      if (cat?.tail && !compact) cat.tail.rotation = Math.sin(time * 1.4) * 0.12;
-      if (cat?.head) cat.head.rotation = Math.sin(time * 0.9 + 1) * 0.03;
-      if (cat?.body) cat.body.y = Math.sin(time * 1.1) * 0.15;
+      accents.forEach((accent) => {
+        if (accent.twinkle && accent.graphic.visible) {
+          accent.graphic.alpha =
+            accent.alpha * (0.75 + Math.sin(time * 1.8 + accent.phase) * 0.25);
+        }
+      });
+
+      if (cat?.container) {
+        cat.container.y = cat.baseY + Math.sin(time * 1.1) * 0.2;
+      }
     }
 
     function handleVisibility() {
@@ -279,6 +300,8 @@ export default function PomodoroDecoration({ active = true, onReady }) {
       const decoration = createRing();
       ring = decoration.ring;
       leaves = decoration.leaves;
+      accents = decoration.accents;
+      vineGroup = decoration.vineGroup;
       flowerGroup = decoration.flowerGroup;
       ring.position.set(50, 50);
       cat = decoration.cat;

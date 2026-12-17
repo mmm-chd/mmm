@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ActivityPanel, PixelTabs } from "@/components/activities/ActivityPanel";
 import { AppShell } from "@/components/layout/AppShell";
 import { useTerrarium } from "@/store/useTerrarium";
@@ -18,7 +18,6 @@ export function TerrariumApp() {
   const terrarium = useTerrarium();
   const pomodoro = usePomodoro();
 
-  // Terrarium progression
   const [foliageStep, setFoliageStep] = useState(0);
   const [foundationStep, setFoundationStep] = useState(0);
   const [grassStep, setGrassStep] = useState(0);

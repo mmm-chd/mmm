@@ -5,8 +5,8 @@ import { Redis } from "@upstash/redis";
 import { Ratelimit } from "@upstash/ratelimit";
 
 export function createUpstashBackend({
-  url = process.env.UPSTASH_REDIS_REST_URL,
-  token = process.env.UPSTASH_REDIS_REST_TOKEN
+  url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL,
+  token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
 } = {}) {
   if (!url || !token) return null;
 
@@ -35,7 +35,9 @@ export function createUpstashBackend({
       const result = await limiterFor(policy).limit(key);
 
       return {
-        count: result.limit - result.remaining,
+        count: result.success
+          ? result.limit - result.remaining
+          : result.limit + 1,
         resetAt: result.reset
       };
     }

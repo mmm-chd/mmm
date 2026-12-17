@@ -31,6 +31,10 @@ function installStorage(initial = {}) {
 
 const future = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
+test("API_BASE defaults to the production origin without a trailing slash", () => {
+  assert.equal(API_BASE, "https://api-hesper.vercel.app");
+});
+
 test("loadAuth drops an expired stored session", async () => {
   const store = installStorage({
     [AUTH_KEY]: {

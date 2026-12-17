@@ -1,9 +1,17 @@
-// Pure biome gacha with soft/hard pity. Numeric balancing values are supplied
-// by configuration; this module does not define final product values.
+// Pure biome gacha with soft/hard pity.
+//
+// probability is the chance of obtaining ANY undiscovered biome, not a
+// specific one. Undiscovered biomes share it uniformly; discovered biomes
+// share the rest.
 
-function positiveNumber(value, name) {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new TypeError(`${name} must be a positive number.`);
+function positiveProbability(value, name) {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value <= 0 ||
+    value > 1
+  ) {
+    throw new TypeError(`${name} must be a probability between 0 and 1.`);
   }
 
   return value;
@@ -18,8 +26,14 @@ function counter(value, name) {
 }
 
 export function normalizeGachaConfig(config = {}) {
-  const baseWeight = positiveNumber(config.baseWeight, "baseWeight");
-  const softPityStep = positiveNumber(config.softPityStep, "softPityStep");
+  const baseProbability = positiveProbability(
+    config.baseProbability,
+    "baseProbability"
+  );
+  const softPityStep = positiveProbability(
+    config.softPityStep,
+    "softPityStep"
+  );
   const softPityStart = counter(config.softPityStart, "softPityStart");
   const hardPity = counter(config.hardPity, "hardPity");
 
@@ -27,14 +41,14 @@ export function normalizeGachaConfig(config = {}) {
     throw new TypeError("hardPity must be greater than softPityStart.");
   }
 
-  return { baseWeight, softPityStart, softPityStep, hardPity };
+  return { baseProbability, softPityStart, softPityStep, hardPity };
 }
 
 /**
- * Weight of every biome for the next roll.
- * Duplicates stay in the pool; soft pity only raises undiscovered biomes.
+ * Probability of every biome for the next pull.
+ * `pullsSinceNew` counts prior pulls since the last new biome.
  */
-export function gachaWeights({
+export function gachaProbabilities({
   biomes = [],
   discovered = [],
   pullsSinceNew = 0,
@@ -48,33 +62,52 @@ export function gachaWeights({
   const seen = new Set(discovered);
   const undiscovered = biomes.filter((id) => !seen.has(id));
   const pulls = counter(pullsSinceNew, "pullsSinceNew");
-  const softActive =
-    undiscovered.length > 0 && pulls >= normalized.softPityStart;
-  const newWeight = softActive
-    ? normalized.baseWeight *
-      (1 + normalized.softPityStep * (pulls - normalized.softPityStart + 1))
-    : normalized.baseWeight;
-  const entries = biomes.map((id) => ({
-    id,
-    weight: seen.has(id) ? normalized.baseWeight : newWeight
-  }));
-  const hardPity =
-    undiscovered.length > 0 && pulls >= normalized.hardPity;
+  const pullNumber = pulls + 1;
 
-  return { entries, undiscovered, hardPity, config: normalized };
-}
-
-function draw(entries, value) {
-  const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
-  let target = value * total;
-
-  for (const entry of entries) {
-    target -= entry.weight;
-
-    if (target < 0) return entry.id;
+  // Pity is inactive once everything is discovered: uniform, no guarantee.
+  if (undiscovered.length === 0) {
+    return {
+      entries: biomes.map((id) => ({ id, probability: 1 / biomes.length })),
+      probabilityNew: 0,
+      hardPity: false,
+      undiscovered,
+      pullNumber,
+      config: normalized
+    };
   }
 
-  return entries[entries.length - 1].id;
+  const hardPity = pullNumber >= normalized.hardPity;
+  const softActive = pullNumber > normalized.softPityStart;
+  const known = biomes.length - undiscovered.length;
+  // With nothing discovered yet there is nothing else to return.
+  const probabilityNew =
+    known === 0
+      ? 1
+      : hardPity
+        ? 1
+        : Math.min(
+            1,
+            normalized.baseProbability +
+              (softActive
+                ? normalized.softPityStep *
+                  (pullNumber - normalized.softPityStart)
+                : 0)
+          );
+  const entries = biomes.map((id) => ({
+    id,
+    probability: undiscovered.includes(id)
+      ? probabilityNew / undiscovered.length
+      : (1 - probabilityNew) / known
+  }));
+
+  return {
+    entries,
+    probabilityNew,
+    hardPity,
+    undiscovered,
+    pullNumber,
+    config: normalized
+  };
 }
 
 /**
@@ -88,24 +121,34 @@ export function selectBiome({
   config,
   random = Math.random
 }) {
-  const { entries, undiscovered, hardPity } = gachaWeights({
+  const { entries, probabilityNew, hardPity } = gachaProbabilities({
     biomes,
     discovered,
     pullsSinceNew,
     config
   });
-  const pool = hardPity
-    ? entries.filter((entry) => undiscovered.includes(entry.id))
-    : entries;
   const roll = random();
-  const biomeId = draw(pool, roll);
+  let cumulative = 0;
+  let biomeId = entries[entries.length - 1].id;
+
+  for (const entry of entries) {
+    cumulative += entry.probability;
+
+    if (roll < cumulative) {
+      biomeId = entry.id;
+      break;
+    }
+  }
+
+  const isNew = !discovered.includes(biomeId);
 
   return {
     biomeId,
     roll,
     hardPity,
-    isNew: !discovered.includes(biomeId),
-    pityAfter: discovered.includes(biomeId) ? pullsSinceNew + 1 : 0,
-    weights: pool
+    isNew,
+    pityAfter: isNew ? 0 : pullsSinceNew + 1,
+    probabilityNew,
+    probabilities: entries
   };
 }
