@@ -28,20 +28,47 @@ export async function apiRequest(path, options = {}) {
     headers = {},
     signal,
     expectedStatuses = [],
+    timeoutMs = 20_000,
   } = options;
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers: {
-      Accept: "application/json",
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    cache: "no-store",
-    signal,
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+  const abortFromCaller = () => controller.abort();
+
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", abortFromCaller, { once: true });
+  }
+
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (timedOut) throw new ApiError("Request timed out.", 0, null);
+    throw error;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", abortFromCaller);
+  }
 
   const responseText = await response.text();
 
@@ -54,7 +81,11 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    if (!expectedStatuses.includes(response.status)) {
+    const quiet =
+      expectedStatuses.includes(response.status) ||
+      (response.status === 401 && Boolean(token));
+
+    if (!quiet) {
       console.error("API request failed.", {
         path,
         method,

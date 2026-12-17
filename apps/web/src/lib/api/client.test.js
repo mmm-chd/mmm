@@ -10,6 +10,7 @@ function mockResponse(body, { ok = true, status = 200 } = {}) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -69,6 +70,30 @@ describe("apiRequest", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
+  it("times out hanging requests", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url, { signal } = {}) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          }),
+      ),
+    );
+
+    const request = apiRequest("/slow", { timeoutMs: 1000 });
+    const assertion = expect(request).rejects.toMatchObject({
+      message: "Request timed out.",
+      status: 0,
+    });
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await assertion;
+  });
+
   it("notifies the unauthorized handler only for token-bearing 401 responses", async () => {
     vi.stubGlobal(
       "fetch",
@@ -79,7 +104,9 @@ describe("apiRequest", () => {
         ),
       ),
     );
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     const handler = vi.fn();
     const clearHandler = setUnauthorizedHandler(handler);
@@ -89,6 +116,7 @@ describe("apiRequest", () => {
     ).rejects.toThrow("Authentication required.");
 
     expect(handler).toHaveBeenCalledTimes(1);
+    expect(errorSpy).not.toHaveBeenCalled();
 
     clearHandler();
 
