@@ -20,12 +20,26 @@ import {
   normalizeProgress
 } from "../src/domain/terrarium/progression.js";
 
-test("the catalog has the one implemented biome", () => {
-  assert.deepEqual([...BIOME_IDS], ["forest"]);
+test("the catalog has the implemented biomes", () => {
+  assert.deepEqual([...BIOME_IDS], ["forest", "tropical"]);
   assert.equal(isBiome("forest"), true);
+  assert.equal(isBiome("tropical"), true);
   assert.equal(isBiome("desert"), false);
   assert.equal(getBiome("unknown"), null);
   assert.equal(BIOMES.forest.label, "Hutan berlumut");
+  assert.equal(BIOMES.tropical.label, "Tropis");
+});
+
+test("the tropical definition resolves stored 1.1.1 Terrariums", () => {
+  const formation = getFormation("tropical", {
+    biome: 1,
+    manifest: 1,
+    formation: 1
+  });
+
+  assert.ok(formation);
+  assert.doesNotThrow(() => assertFormationDefinition(formation));
+  assert.equal(formationLength(formation), 27);
 });
 
 test("plant element ids are stable", () => {

@@ -5,6 +5,10 @@ export const BIOMES = Object.freeze({
   forest: {
     id: "forest",
     label: "Hutan berlumut"
+  },
+  tropical: {
+    id: "tropical",
+    label: "Tropis"
   }
 });
 

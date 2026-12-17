@@ -121,11 +121,6 @@ export function PomodoroSettings({ pomodoro }) {
     }
   }
 
-  function update(setter, value, min, max) {
-    setter(Math.min(max, Math.max(min, value)));
-    setSaved(false);
-  }
-
   return (
     <div
       className="flex flex-col gap-4 px-1 py-2 text-[#f6ead0]"
