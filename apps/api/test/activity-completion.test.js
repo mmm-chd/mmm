@@ -13,10 +13,10 @@ const USER = "user-1";
 const EARLY = Date.UTC(2026, 11, 15, 19, 0);
 // Example values; product gacha values are configurable.
 const GACHA_CONFIG = {
-  baseWeight: 1,
-  softPityStart: 5,
-  softPityStep: 0.5,
-  hardPity: 15
+  baseProbability: 0.3,
+  softPityStart: 3,
+  softPityStep: 0.1,
+  hardPity: 8
 };
 
 function createFake() {

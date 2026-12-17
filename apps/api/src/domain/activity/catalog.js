@@ -22,7 +22,9 @@ export const ACTIVITY_TAGS = Object.freeze([
   "quiet",
   "cozy",
   "playful",
-  "guided"
+  "kindness",
+  "social-connection",
+  "community"
 ]);
 
 const KIND = new Set(ACTIVITY_KINDS);
@@ -42,8 +44,7 @@ export const ACTIVITIES = Object.freeze([
   { id: "eat-together", label: "Makan bersama", kind: "social", tags: ["cozy", "playful"], active: true },
   { id: "play-together", label: "Bermain bersama teman", kind: "social", tags: ["playful"], active: true },
   { id: "share-story", label: "Berbagi cerita hari ini", kind: "social", tags: ["reflection", "cozy"], active: true },
-  // Tags need product review: no existing preference dimension fits clearly.
-  { id: "help-someone", label: "Membantu seseorang", kind: "social", tags: [], active: true },
+  { id: "help-someone", label: "Membantu seseorang", kind: "social", tags: ["kindness", "social-connection", "community"], active: true },
   { id: "say-thanks", label: "Mengucapkan terima kasih", kind: "social", tags: ["reflection"], active: true },
   { id: "spend-time", label: "Menghabiskan waktu bersama", kind: "social", tags: ["cozy"], active: true },
 

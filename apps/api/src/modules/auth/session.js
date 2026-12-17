@@ -91,3 +91,7 @@ export function bearerToken(request) {
 export function authenticate(request) {
   return findSession(bearerToken(request));
 }
+
+export function isAdmin(session) {
+  return session?.user?.role === "admin";
+}
