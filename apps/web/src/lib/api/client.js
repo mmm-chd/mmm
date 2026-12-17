@@ -1,6 +1,16 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
 
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
+}
+
 export class ApiError extends Error {
   constructor(message, status, data) {
     super(message);
@@ -11,7 +21,14 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { method = "GET", body, token, headers = {}, signal } = options;
+  const {
+    method = "GET",
+    body,
+    token,
+    headers = {},
+    signal,
+    expectedStatuses = [],
+  } = options;
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -37,16 +54,21 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    console.error("API ERROR:", {
-      path,
-      method,
-      status: response.status,
-      requestBody: body,
-      response: data,
-    });
+    if (!expectedStatuses.includes(response.status)) {
+      console.error("API request failed.", {
+        path,
+        method,
+        status: response.status,
+      });
+    }
+
+    if (response.status === 401 && token) unauthorizedHandler?.();
 
     throw new ApiError(
-      data?.message || data?.detail || `API request failed: ${response.status}`,
+      data?.error ||
+        data?.message ||
+        data?.detail ||
+        `API request failed: ${response.status}`,
       response.status,
       data,
     );
