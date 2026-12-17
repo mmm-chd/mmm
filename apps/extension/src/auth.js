@@ -1,7 +1,7 @@
-export const AUTH_KEY = "terrarium.auth";
+import { API_BASE } from "./api-base.js";
 
-// shortcut: local API only; replace with a build-time origin before release
-export const API_BASE = "http://localhost:3001";
+export const AUTH_KEY = "terrarium.auth";
+export { API_BASE };
 
 function normalizeAuth(value) {
   if (!value || typeof value !== "object") return null;

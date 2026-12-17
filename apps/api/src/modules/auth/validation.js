@@ -7,21 +7,37 @@ export function normalizeEmail(value) {
   return String(value ?? "").trim().toLowerCase();
 }
 
-export function validateCredentials(input) {
-  const email = normalizeEmail(input?.email);
-  const password = typeof input?.password === "string" ? input.password : "";
+export function validateEmail(value) {
+  const email = normalizeEmail(value);
 
-  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
-    return { error: "Enter a valid email address." };
-  }
+  return email.length <= 254 && EMAIL_PATTERN.test(email) ? email : null;
+}
+
+export function validatePassword(value) {
+  const password = typeof value === "string" ? value : "";
 
   if (
     password.length < PASSWORD_MIN_LENGTH ||
     password.length > PASSWORD_MAX_LENGTH
   ) {
-    return {
-      error: `Password must be between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters.`
-    };
+    return `Password must be between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters.`;
+  }
+
+  return null;
+}
+
+export function validateCredentials(input) {
+  const email = validateEmail(input?.email);
+
+  if (!email) {
+    return { error: "Enter a valid email address." };
+  }
+
+  const password = typeof input?.password === "string" ? input.password : "";
+  const passwordError = validatePassword(password);
+
+  if (passwordError) {
+    return { error: passwordError };
   }
 
   return { email, password };

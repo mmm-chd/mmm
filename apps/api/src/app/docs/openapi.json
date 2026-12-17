@@ -7,11 +7,7 @@
   },
   "servers": [{ "url": "/" }],
   "tags": [
-    { "name": "Auth", "description": "Register, login, logout, dan session." },
-    {
-      "name": "Terrarium",
-      "description": "Snapshot, konfigurasi, dan command runtime Pomodoro (legacy; gunakan /api/pomodoro/*)."
-    },
+    { "name": "Auth", "description": "Register, login, logout, session, dan reset password." },
     {
       "name": "Pomodoro",
       "description": "Snapshot, konfigurasi, dan command timer Pomodoro."
@@ -69,6 +65,45 @@
             "type": "string",
             "format": "password",
             "description": "Password akun. Tidak disimpan di client setelah login."
+          }
+        }
+      },
+      "ForgotPasswordInput": {
+        "type": "object",
+        "description": "Permintaan pengiriman link reset password ke email akun.",
+        "required": ["email"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email akun yang akan dikirimi link reset password."
+          }
+        }
+      },
+      "ResetPasswordInput": {
+        "type": "object",
+        "description": "Reset password memakai token dari email.",
+        "required": ["token", "password"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token reset password dari link email. Tidak boleh ditampilkan di UI atau log."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Password baru, 8–72 karakter."
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "description": "Response pesan generik.",
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Pesan informasi yang aman ditampilkan ke client."
           }
         }
       },
@@ -1132,6 +1167,117 @@
         }
       }
     },
+    "/api/auth/forgot-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Request password reset",
+        "description": "Mengirim link reset password via email jika akun terdaftar. Response selalu generik untuk mencegah enumerasi akun.",
+        "operationId": "forgotPassword",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ForgotPasswordInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Permintaan diterima; email dikirim hanya jika akun terdaftar.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MessageResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Format email tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "Terlalu banyak permintaan reset password.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Permintaan gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate-limit store tidak tersedia.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Reset password",
+        "description": "Mengganti password memakai token reset yang valid, lalu mencabut semua session user.",
+        "operationId": "resetPassword",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ResetPasswordInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password berhasil diganti dan semua session dicabut."
+          },
+          "400": {
+            "description": "Token tidak valid/kedaluwarsa atau password tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "Terlalu banyak percobaan reset password.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Reset password gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate-limit store tidak tersedia.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/logout": {
       "post": {
         "tags": ["Auth"],
@@ -1227,178 +1373,6 @@
           },
           "500": {
             "description": "Signing key tidak tersedia atau gagal menandatangani JWT.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/terrarium": {
-      "get": {
-        "tags": ["Terrarium"],
-        "summary": "Get terrarium snapshot",
-        "description": "Mengembalikan config, runtime turunan, dan waktu server. GET tidak mengubah revision; row default hanya dibuat sekali saat belum ada.",
-        "operationId": "getTerrarium",
-        "deprecated": true,
-        "security": [{ "bearerAuth": [] }],
-        "responses": {
-          "200": {
-            "description": "Snapshot Terrarium terbaru.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
-              }
-            }
-          },
-          "401": {
-            "description": "Session tidak valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          },
-          "500": {
-            "description": "Gagal memuat Terrarium.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/terrarium/commands": {
-      "post": {
-        "tags": ["Terrarium"],
-        "summary": "Apply a terrarium command",
-        "description": "Menerapkan start, end, addSets, atau extendWorkday secara atomik dan idempotent.",
-        "operationId": "applyTerrariumCommand",
-        "deprecated": true,
-        "security": [{ "bearerAuth": [] }],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/CommandInput" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Snapshot terbaru. Duplicate actionId juga mengembalikan 200.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
-              }
-            }
-          },
-          "400": {
-            "description": "Payload command tidak valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          },
-          "422": {
-            "description": "Payload valid secara struktur tetapi tidak valid secara semantik (tipe command, sets, atau minutes).",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          },
-          "401": {
-            "description": "Session tidak valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          },
-          "409": {
-            "description": "Revision mismatch atau command tidak valid untuk state saat ini.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/SnapshotError" }
-              }
-            }
-          },
-          "500": {
-            "description": "Command gagal diproses.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/terrarium/config": {
-      "put": {
-        "tags": ["Terrarium"],
-        "summary": "Update terrarium config",
-        "description": "Memperbarui config Pomodoro dan jam kerja user. expectedRevision wajib dan dibandingkan dengan revision config.",
-        "operationId": "updateTerrariumConfig",
-        "deprecated": true,
-        "security": [{ "bearerAuth": [] }],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/TerrariumConfigInput" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Config berhasil diperbarui. Response berisi snapshot terbaru.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/TerrariumSnapshot" }
-              }
-            }
-          },
-          "400": {
-            "description": "Config tidak valid secara struktur atau expectedRevision tidak ada.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          },
-          "422": {
-            "description": "Payload valid secara struktur tetapi nilai config atau timezone tidak valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          },
-          "401": {
-            "description": "Session tidak valid.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Error" }
-              }
-            }
-          },
-          "409": {
-            "description": "Session sedang berjalan atau expectedRevision tidak cocok.",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/SnapshotError" }
-              }
-            }
-          },
-          "500": {
-            "description": "Gagal menyimpan config.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
