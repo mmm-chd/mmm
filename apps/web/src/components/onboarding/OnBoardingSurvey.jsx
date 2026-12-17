@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useEffect, useRef, useState } from "react";
 import { SURVEY_QUESTIONS } from "@/data/surveyQuestions";
 
 /* ------------------------------------------------------------------ */
