@@ -179,6 +179,7 @@ export function usePomodoro() {
             setError(err.message || "Gagal menyinkronkan timer.");
           }
         }),
+      onError: setError,
     });
   }, [token, user?.id, refresh]);
 

@@ -155,6 +155,27 @@ export function TerrariumApp() {
         </div>
       </div>
 
+      {world.supportError && (
+        <div
+          role="alert"
+          className="fixed left-1/2 top-4 z-[130] flex -translate-x-1/2 items-center gap-3 border-2 border-[#60432f] bg-[#e4d3a7] px-4 py-2 shadow-[4px_4px_0_#60432f]"
+        >
+          <span
+            className="text-[10px] font-bold text-[#533b2b]"
+            style={{ fontFamily: "var(--font-pixel, ui-monospace, monospace)" }}
+          >
+            {world.supportError}
+          </span>
+          <button
+            type="button"
+            onClick={world.retry}
+            className="border border-[#60432f] bg-[#b9824e] px-2 py-1 text-[10px] font-bold text-[#fff0ce] transition hover:bg-[#a56f3e]"
+          >
+            RETRY
+          </button>
+        </div>
+      )}
+
       {/* ================================================== */}
       {/* ROOM NAVIGATION BUTTON */}
       {/* Always visible */}
