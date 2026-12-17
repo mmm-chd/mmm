@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 /* ---------- Waktu ---------- */
 
@@ -110,7 +109,7 @@ const DIAL_RUNS = (() => {
       String(i === 0 ? 12 : i),
       C + Math.sin(a) * 36,
       C - Math.cos(a) * 36,
-      "#6b3a22"
+      "#6b3a22",
     );
   }
 
@@ -161,17 +160,12 @@ function buildHand(theta) {
       if (along < -9 || along > LENGTH) continue;
 
       const perp = vx * px + vy * py;
-      const half =
-        along >= 0 ? 1.4 + 2.6 * (1 - along / LENGTH) : 2.4;
+      const half = along >= 0 ? 1.4 + 2.6 * (1 - along / LENGTH) : 2.4;
 
       if (Math.abs(perp) > half) continue;
 
       const color =
-        along > LENGTH - 7
-          ? "#4f2a18"
-          : perp < -0.8
-            ? "#b9784a"
-            : "#7a4325";
+        along > LENGTH - 7 ? "#4f2a18" : perp < -0.8 ? "#b9784a" : "#7a4325";
 
       hand.push({ x, y, color });
       filled.add(`${x},${y}`);
@@ -195,10 +189,7 @@ function PixelTimeClock({ label, value, onChange }) {
 
   const theta = ((minutes % 720) / 720) * Math.PI * 2;
 
-  const { hand, shadow } = useMemo(
-    () => buildHand(theta),
-    [theta]
-  );
+  const { hand, shadow } = useMemo(() => buildHand(theta), [theta]);
 
   function setTime(nextMinutes) {
     onChange(minutesToTime(nextMinutes));
@@ -210,13 +201,11 @@ function PixelTimeClock({ label, value, onChange }) {
     const dx = event.clientX - (rect.left + rect.width / 2);
     const dy = event.clientY - (rect.top + rect.height / 2);
 
-    let degrees =
-      Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+    let degrees = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
 
     degrees = (degrees + 360) % 360;
 
-    const newMod =
-      (Math.round(((degrees / 360) * 720) / 5) * 5) % 720;
+    const newMod = (Math.round(((degrees / 360) * 720) / 5) * 5) % 720;
 
     const prevMod = minutes % 720;
 
@@ -234,10 +223,7 @@ function PixelTimeClock({ label, value, onChange }) {
     if (event.key === "ArrowRight" || event.key === "ArrowUp") {
       event.preventDefault();
       setTime(minutes + step);
-    } else if (
-      event.key === "ArrowLeft" ||
-      event.key === "ArrowDown"
-    ) {
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
       event.preventDefault();
       setTime(minutes - step);
     }
@@ -312,27 +298,9 @@ function PixelTimeClock({ label, value, onChange }) {
           ))}
 
           {/* Poros */}
-          <rect
-            x={C - 4}
-            y={C - 5}
-            width="8"
-            height="10"
-            fill="#3a1d12"
-          />
-          <rect
-            x={C - 5}
-            y={C - 4}
-            width="10"
-            height="8"
-            fill="#3a1d12"
-          />
-          <rect
-            x={C - 3}
-            y={C - 3}
-            width="6"
-            height="6"
-            fill="#eaa640"
-          />
+          <rect x={C - 4} y={C - 5} width="8" height="10" fill="#3a1d12" />
+          <rect x={C - 5} y={C - 4} width="10" height="8" fill="#3a1d12" />
+          <rect x={C - 3} y={C - 3} width="6" height="6" fill="#eaa640" />
         </svg>
 
         {/* Angka waktu */}
@@ -360,11 +328,7 @@ function PixelTimeClock({ label, value, onChange }) {
               key={option.label}
               type="button"
               aria-pressed={active}
-              onClick={() =>
-                setTime(
-                  (minutes % 720) + (option.pm ? 720 : 0)
-                )
-              }
+              onClick={() => setTime((minutes % 720) + (option.pm ? 720 : 0))}
               className="w-14 py-1.5 text-xs font-bold tracking-widest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4f56a]"
               style={{
                 backgroundColor: active ? "#eaa640" : "#6a3f2a",
@@ -382,9 +346,7 @@ function PixelTimeClock({ label, value, onChange }) {
 
       {/* Input angka */}
       <div className="w-full p-2" style={PLATE}>
-        <label
-          className="mb-3 block text-center text-xs tracking-widest text-[#e3c9a0]"
-        >
+        <label className="mb-3 block text-center text-xs tracking-widest text-[#e3c9a0]">
           {label}
         </label>
 
@@ -409,70 +371,104 @@ function PixelTimeClock({ label, value, onChange }) {
 
 /* ---------- Work Schedule ---------- */
 
-export function WorkSchedule() {
+export function WorkSchedule({ pomodoro }) {
+  const { config, loading, saving, error, updateConfig } = pomodoro;
+
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
   const [saved, setSaved] = useState(false);
 
-  function handleSave() {
-    setSaved(true);
+  useEffect(() => {
+    if (!config) return;
+
+    setStartTime(config.startTime);
+    setEndTime(config.endTime);
+    setSaved(false);
+  }, [config?.revision]);
+
+  async function handleSave() {
+    if (!config) return;
+
+    try {
+      await updateConfig({
+        workMinutes: config.workMinutes,
+        breakMinutes: config.breakMinutes,
+        workSets: config.workSets,
+        startTime,
+        endTime,
+        timezone: config.timezone,
+      });
+
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
   }
 
   return (
     <div
-        className="flex flex-col gap-6 px-1 py-1 text-[#f6ead0]"
-        style={{ fontFamily: FONT }}
+      className="flex flex-col gap-6 px-1 py-1 text-[#f6ead0]"
+      style={{ fontFamily: FONT }}
     >
-        {/* Dua jam berdampingan */}
-        <div className="grid grid-cols-2 gap-2">
+      {/* Dua jam berdampingan */}
+      <div className="grid grid-cols-2 gap-2">
         {/* START */}
         <div className="flex min-w-0 flex-col items-center gap-2">
-            <p className="text-[10px] font-bold tracking-widest text-[#f8c765]">
+          <p className="text-[10px] font-bold tracking-widest text-[#f8c765]">
             Mulai Kerja
-            </p>
+          </p>
 
-            <PixelTimeClock
+          <PixelTimeClock
             value={startTime}
             onChange={(value) => {
-                setStartTime(value);
-                setSaved(false);
+              setStartTime(value);
+              setSaved(false);
             }}
-            />
+          />
         </div>
 
         {/* END */}
         <div className="flex min-w-0 flex-col items-center gap-2">
-            <p className="text-[10px] font-bold tracking-widest text-[#f8c765]">
+          <p className="text-[10px] font-bold tracking-widest text-[#f8c765]">
             Selesai Kerja
-            </p>
+          </p>
 
-            <PixelTimeClock
+          <PixelTimeClock
             value={endTime}
             onChange={(value) => {
-                setEndTime(value);
-                setSaved(false);
+              setEndTime(value);
+              setSaved(false);
             }}
-            />
+          />
         </div>
-        </div>
+      </div>
 
-        {/* SAVE */}
-        <button
+      {/* SAVE */}
+      <button
         type="button"
-        onClick={() => setSaved(true)}
-        className="mx-1 bg-[#eaa640] px-4 py-3 text-lg font-bold uppercase tracking-widest text-[#3a1d12] hover:brightness-110 active:translate-y-1"
+        onClick={handleSave}
+        disabled={loading || saving || !config}
+        className="mx-1 bg-[#eaa640] px-4 py-3 text-lg font-bold uppercase tracking-widest text-[#3a1d12] hover:brightness-110 active:translate-y-1 disabled:opacity-50"
         style={{
-            boxShadow: `${outline()}, inset 4px 4px 0 0 #f8c765, inset -4px -4px 0 0 #c47a2c`,
+          boxShadow: `${outline()}, inset 4px 4px 0 0 #f8c765, inset -4px -4px 0 0 #c47a2c`,
         }}
-        >
-        Save Schedule
-        </button>
+      >
+        {loading
+          ? "Loading..."
+          : saving
+            ? "Saving..."
+            : saved
+              ? "Schedule Saved!"
+              : "Save Schedule"}
+      </button>
 
-        {saved && (
+      {error && <p className="text-center text-[9px] text-red-300">{error}</p>}
+
+      {saved && (
         <p className="text-center text-sm text-[#d4f56a]">
-            Tersimpan: {startTime} — {endTime}
+          Tersimpan: {startTime} — {endTime}
         </p>
-        )}
+      )}
     </div>
-    );
+  );
 }

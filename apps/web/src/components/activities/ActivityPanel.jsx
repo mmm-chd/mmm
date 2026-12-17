@@ -141,20 +141,125 @@ const STYLES = `
   }
 `;
 
-// Panah pixel tanpa anti-aliasing.
-function PixelArrow({ pointsRight }) {
+// ---------------------------------------------------------------------------
+// Pixel icon (palet coklat tua saja)
+// o = outline, s = shadow, b = body, h = highlight, g = highlight terang
+// ---------------------------------------------------------------------------
+
+const PIXEL_BROWN = {
+  o: "#2b140b",
+  s: "#4a2616",
+  b: "#6e3d24",
+  h: "#9a6238",
+  g: "#c28a55",
+};
+
+function PixelArt({ rows, scale = 2 }) {
+  const h = rows.length;
+  const w = rows[0].length;
+  const rects = [];
+
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const c = row[x];
+      if (c === ".") {
+        x++;
+        continue;
+      }
+      let n = 1;
+      while (row[x + n] === c) n++;
+      rects.push(
+        <rect
+          key={`${x}-${y}`}
+          x={x}
+          y={y}
+          width={n}
+          height={1}
+          fill={PIXEL_BROWN[c]}
+        />
+      );
+      x += n;
+    }
+  });
+
   return (
     <svg
-      width="16"
-      height="28"
-      viewBox="0 0 16 28"
+      width={w * scale}
+      height={h * scale}
+      viewBox={`0 0 ${w} ${h}`}
       shapeRendering="crispEdges"
       aria-hidden="true"
-      style={{ transform: pointsRight ? "scaleX(-1)" : undefined }}
     >
-      {[12, 8, 4, 0, 4, 8, 12].map((x, row) => (
-        <rect key={row} x={x} y={row * 4} width="4" height="4" fill={INK} />
-      ))}
+      {rects}
+    </svg>
+  );
+}
+
+const GEAR_ROWS = [
+  "...ooo....ooo...",
+  "..ohhhoooohhbo..",
+  ".ohhbbbbbbbbbso.",
+  "ohhbbbbbbbbbbbso",
+  "ohhbbboooobbbbso",
+  "ohhbbo....obbbso",
+  ".ohbo......obso.",
+  ".ohbo......obso.",
+  ".ohbo......obso.",
+  ".ohbo......obso.",
+  "ohhbbo....obbsso",
+  "ohhbbboooobbbsso",
+  "ohbbbbbbbbbbbsso",
+  ".obbbbbbbbbbbso.",
+  "..obbboooobbso..",
+  "...ooo....ooo...",
+];
+
+const NOTEBOOK_ROWS = [
+  "............ooo.",
+  "..ooooooooossso.",
+  "..obhhhhhobbbo..",
+  "oggghhhhogggo...",
+  "..obhhhogggoo...",
+  "..obhhogggoho...",
+  "oggghohhhohho...",
+  "..obohhhohhho...",
+  "..obooohhhhho...",
+  "oggghhhhhhhho...",
+  "..obhbbbbbbho...",
+  "..obhhhhhhhho...",
+  "oggghbbbbbbho...",
+  "..obhhhhhhhho...",
+  "..obhbbbbhhho...",
+  "..ooooooooooo...",
+];
+
+function PixelGearIcon() {
+  return <PixelArt rows={GEAR_ROWS} scale={2} />;
+}
+
+function PixelNotebookIcon() {
+  return <PixelArt rows={NOTEBOOK_ROWS} scale={2} />;
+}
+
+function PixelPanelIcon({ side }) {
+  return side === "left" ? <PixelGearIcon /> : <PixelNotebookIcon />;
+}
+
+// ---------------------------------------------------------------------------
+
+// Panah pixel tanpa anti-aliasing.
+
+function PixelBoardIcon() {
+  return (
+    <svg width="28" height="32" viewBox="0 0 16 18"
+      shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M3 1h10v16H3z" fill="#3a1d12" />
+      <path d="M5 3h6v12H5z" fill="#f8c765" />
+      <path d="M6 5h2v2H6zm3 0h2v2H9z
+               M6 9h2v2H6zm3 0h2v2H9z
+               M6 13h2v1H6z" fill="#3a1d12" />
+      <path d="M7 0h2v2H7z" fill="#ffe0a8" />
     </svg>
   );
 }
@@ -314,7 +419,7 @@ export function ActivityPanel({
             boxShadow: `${outline(OUTLINE)}, ${bevel(SIGN_LIGHT, SIGN_DARK)}`,
           }}
         >
-          <PixelArrow pointsRight={isLeft ? !open : open} />
+          <PixelPanelIcon side={side} />
           <span aria-hidden="true">
             <Leaf x={-10} y={-14} size={3} turn={-25} flip />
           </span>
