@@ -143,3 +143,22 @@ test("the policy catalog is well formed", () => {
     }
   }
 });
+
+test("password reset policies match the approved limits", () => {
+  const expected = [
+    ["auth.forgot-password.ip", "ip", 5],
+    ["auth.forgot-password.email", "email", 3],
+    ["auth.reset-password.ip", "ip", 10]
+  ];
+
+  for (const [name, identity, limit] of expected) {
+    const policy = POLICIES[name];
+
+    assert.ok(policy, `${name} is missing`);
+    assert.equal(policy.identity, identity, name);
+    assert.equal(policy.limit, limit, name);
+    assert.equal(policy.windowMs, 3_600_000, name);
+    assert.equal(policy.sensitive, true, name);
+    assert.equal(policy.onStoreError, "fail-closed", name);
+  }
+});

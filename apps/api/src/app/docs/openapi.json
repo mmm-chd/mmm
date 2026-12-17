@@ -7,7 +7,7 @@
   },
   "servers": [{ "url": "/" }],
   "tags": [
-    { "name": "Auth", "description": "Register, login, logout, dan session." },
+    { "name": "Auth", "description": "Register, login, logout, session, dan reset password." },
     {
       "name": "Terrarium",
       "description": "Snapshot, konfigurasi, dan command runtime Pomodoro (legacy; gunakan /api/pomodoro/*)."
@@ -69,6 +69,45 @@
             "type": "string",
             "format": "password",
             "description": "Password akun. Tidak disimpan di client setelah login."
+          }
+        }
+      },
+      "ForgotPasswordInput": {
+        "type": "object",
+        "description": "Permintaan pengiriman link reset password ke email akun.",
+        "required": ["email"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email akun yang akan dikirimi link reset password."
+          }
+        }
+      },
+      "ResetPasswordInput": {
+        "type": "object",
+        "description": "Reset password memakai token dari email.",
+        "required": ["token", "password"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token reset password dari link email. Tidak boleh ditampilkan di UI atau log."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Password baru, 8–72 karakter."
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "description": "Response pesan generik.",
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Pesan informasi yang aman ditampilkan ke client."
           }
         }
       },
@@ -1123,6 +1162,117 @@
           },
           "500": {
             "description": "Login gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Request password reset",
+        "description": "Mengirim link reset password via email jika akun terdaftar. Response selalu generik untuk mencegah enumerasi akun.",
+        "operationId": "forgotPassword",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ForgotPasswordInput" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Permintaan diterima; email dikirim hanya jika akun terdaftar.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MessageResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Format email tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "Terlalu banyak permintaan reset password.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Permintaan gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate-limit store tidak tersedia.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Reset password",
+        "description": "Mengganti password memakai token reset yang valid, lalu mencabut semua session user.",
+        "operationId": "resetPassword",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ResetPasswordInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password berhasil diganti dan semua session dicabut."
+          },
+          "400": {
+            "description": "Token tidak valid/kedaluwarsa atau password tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": {
+            "description": "Terlalu banyak percobaan reset password.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "500": {
+            "description": "Reset password gagal diproses.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate-limit store tidak tersedia.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
