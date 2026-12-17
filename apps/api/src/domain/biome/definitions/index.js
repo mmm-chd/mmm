@@ -2,11 +2,9 @@
 // version instead of editing one that Terrariums may already reference.
 
 import { forestV1 } from "./forest.js";
-import { tropicalV1 } from "./tropical.js";
 
 export const BIOME_DEFINITIONS = Object.freeze({
-  forest: Object.freeze({ 1: forestV1 }),
-  tropical: Object.freeze({ 1: tropicalV1 })
+  forest: Object.freeze({ 1: forestV1 })
 });
 
 export function getBiomeDefinition(biomeId, version) {

@@ -9,11 +9,10 @@ test("listBiomes returns the static catalog without user data", () => {
 
   assert.deepEqual(
     items.map((item) => item.id),
-    ["forest", "tropical"]
+    ["forest"]
   );
   assert.equal(items[0].elements.length, 19);
   assert.equal(items[0].elements[0].type, "growth");
-  assert.equal(items[1].elements.length, 19);
   assert.equal("userId" in items[0], false);
 });
 
