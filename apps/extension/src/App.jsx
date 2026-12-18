@@ -572,7 +572,9 @@ function CarouselNav({ slide, onChange }) {
         >
           <span
             className={`h-[8px] w-[8px] rounded-full ${
-              slide === index ? "bg-[var(--color-primary)]" : "bg-[var(--color-dim)]"
+              slide === index
+                ? "bg-[var(--color-primary)]"
+                : "bg-[var(--color-dim)]"
             }`}
           />
         </button>
@@ -958,9 +960,10 @@ export default function App({ state, now, offline, actions }) {
           <div
             className={`${
               circleMorph ? "hidden" : "flex"
-            } shrink-0 justify-center py-[12px] transition-opacity duration-300 ease-out motion-reduce:transition-none`}
+            } relative shrink-0 items-center justify-center py-[12px] transition-opacity duration-300 ease-out motion-reduce:transition-none`}
             style={{ opacity: 1 - progress }}
           >
+            {/* Resize handle — tetap seperti sebelumnya */}
             <div
               onPointerDown={handleDragDown}
               onPointerMove={handleDragMove}
@@ -968,6 +971,45 @@ export default function App({ state, now, offline, actions }) {
               onPointerCancel={(event) => finishDrag(event, false)}
               className="pointer-events-auto relative h-[4px] w-[40px] cursor-ns-resize touch-none select-none rounded-full bg-[var(--color-secondary)] before:absolute before:-inset-[12px] before:content-['']"
             />
+
+            {/* Minimize button */}
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                actions.minimize();
+              }}
+              aria-label="Minimize Terrarium"
+              title="Minimize Terrarium"
+              className="
+    pointer-events-auto absolute right-[16px] top-1/2 z-[9999]
+    flex h-[34px] w-[34px] -translate-y-1/2
+    items-center justify-center
+    rounded-full
+    border-[3px] border-[#3b2418]
+    bg-[#9b6338]
+    text-[#f5d49a]
+    shadow-[inset_0_2px_0_#c18a55,inset_0_-3px_0_#704326,0_3px_0_#2b1a12]
+    transition-transform
+    hover:bg-[#ad7546]
+    active:translate-y-[calc(-50%+2px)]
+    active:shadow-[inset_0_2px_0_#8b5833,0_1px_0_#2b1a12]
+  "
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                shapeRendering="crispEdges"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2 5H5V8H7V10H9V8H11V5H14V9H12V11H10V13H6V11H4V9H2V5Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </button>
           </div>
 
           <div
@@ -1039,8 +1081,8 @@ export default function App({ state, now, offline, actions }) {
           style={{ opacity: progress }}
         >
           <img
-            src={logoUrl}
-            alt=""
+            src={chrome.runtime.getURL("icon.png")}
+            alt="Hesper"
             className="h-3/4 w-3/4 rounded-full"
             style={{ imageRendering: "pixelated" }}
           />
