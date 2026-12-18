@@ -28,7 +28,7 @@ export const activityService = {
         "Idempotency-Key": idempotencyKey,
       },
       body: { activityId },
-      expectedStatuses: [409],
+      expectedStatuses: [400, 404, 409, 422],
     });
   },
 };

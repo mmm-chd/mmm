@@ -82,6 +82,7 @@ export async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     const quiet =
+      response.status === 429 ||
       expectedStatuses.includes(response.status) ||
       (response.status === 401 && Boolean(token));
 

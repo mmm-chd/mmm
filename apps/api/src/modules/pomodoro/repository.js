@@ -10,20 +10,21 @@ export async function ensureTerrarium(userId, tx = getPrisma()) {
     tx.terrariumRuntime.findUnique({ where: { userId } })
   ]);
 
-  if (!config) {
-    config = await tx.terrariumConfig.upsert({
-      where: { userId },
-      update: {},
-      create: { userId }
-    });
-  }
-
-  if (!runtime) {
-    runtime = await tx.terrariumRuntime.upsert({
-      where: { userId },
-      update: {},
-      create: { userId }
-    });
+  if (!config || !runtime) {
+    [config, runtime] = await Promise.all([
+      config ??
+        tx.terrariumConfig.upsert({
+          where: { userId },
+          update: {},
+          create: { userId }
+        }),
+      runtime ??
+        tx.terrariumRuntime.upsert({
+          where: { userId },
+          update: {},
+          create: { userId }
+        })
+    ]);
   }
 
   return { config, runtime };

@@ -15,6 +15,7 @@ export const terrariumService = {
       method: "POST",
       token,
       signal,
+      expectedStatuses: [409],
     });
   },
 

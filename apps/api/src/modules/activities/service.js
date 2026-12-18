@@ -93,8 +93,9 @@ export async function completeActivity(
         };
       }
 
-      const completedActivityIds =
-        await repository.listCompletionActivityIds(daily.id, tx);
+      const completedActivityIds = daily.assignments
+        .filter((item) => item.completion)
+        .map((item) => item.activityId);
 
       if (completedActivityIds.includes(activity.id)) {
         return { status: 409, error: "Activity already completed today." };
@@ -134,6 +135,7 @@ export async function completeActivity(
           const replaced = await replaceInTransaction(userId, {
             repository: terrariums,
             tx,
+            terrarium: advanced.terrarium,
             gachaConfig,
             random,
             now
