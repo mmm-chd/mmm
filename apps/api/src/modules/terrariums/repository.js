@@ -1,7 +1,7 @@
 import { getPrisma } from "../../lib/prisma.js";
 
-export function transaction(work) {
-  return getPrisma().$transaction(work);
+export function transaction(work, options) {
+  return getPrisma().$transaction(work, options);
 }
 
 export function findActive(userId, tx = getPrisma()) {

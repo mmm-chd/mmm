@@ -1,43 +1,96 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Terrarium</title>
-    <link rel="stylesheet" href="popup.css" />
+    <title>Hesper</title>
+    <link rel="stylesheet" href="./popup.css" />
   </head>
-  <body>
-    <main class="popup">
-      <header class="brand">
-        <img src="icon-128.png" alt="" width="32" height="32" />
-        <div>
-          <strong>Terrarium</strong>
-          <p id="account" class="account"></p>
+
+  <body class="m-0 w-80 bg-[#6caaa8] p-3 text-[#414b40] [font-family:'Press_Start_2P',monospace]">
+
+    <main class="border-[4px] border-[#555e52] bg-[#c6cfb5] shadow-[4px_4px_0_#3d6660]">
+
+      <!-- WINDOW TITLE BAR -->
+      <header class="flex items-center justify-between border-b-[4px] border-[#737c68] bg-[#8dba9e] px-2 py-2">
+        <div class="flex items-center gap-2">
+          <img src="icon-128.png" width="20" height="20"
+            class="[image-rendering:pixelated]" />
+          <span class="text-[9px] text-[#405b48]">Hesper</span>
+        </div>
+
+        <div class="flex gap-1">
+          <span class="flex h-5 w-5 items-center justify-center border-2 border-[#697361] bg-[#d0d3bd] text-[8px]">_</span>
+          <span class="flex h-5 w-5 items-center justify-center border-2 border-[#697361] bg-[#d0d3bd] text-[8px]">□</span>
+          <span class="flex h-5 w-5 items-center justify-center border-2 border-[#697361] bg-[#d0d3bd] text-[8px]">×</span>
         </div>
       </header>
 
-      <form id="login-form" class="form">
-        <label>
-          Email
-          <input id="email" type="email" autocomplete="email" required />
-        </label>
+      <!-- DECORATIVE STATUS BAR -->
+      <div class="mx-3 flex items-center gap-2 border-y-2 border-[#9ba48c] py-2">
+        <span class="h-3 w-3 bg-[#779b72]"></span>
+        <span class="text-[7px]">Taking Breath AfterWork</span>
+      </div>
 
-        <label>
-          Password
-          <input
-            id="password"
-            type="password"
-            autocomplete="current-password"
-            required
-          />
-        </label>
+      <!-- LOGIN CONTENT -->
+      <section class="m-3 border-[3px] border-[#8d957d] bg-[#d6d9c3] p-3 shadow-[inset_2px_2px_0_#eef0d9]">
 
-        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <div class="mb-4">
+          <p class="text-[8px] leading-[2]">WELCOME BACK!</p>
+          <p class="mt-2 text-[7px] leading-[2] text-[#78836c]">
+            SIGN IN TO CONTINUE
+          </p>
+        </div>
 
-        <button id="login-button" type="submit">Sign in</button>
-      </form>
+        <form id="login-form" class="flex flex-col gap-3">
 
-      <button id="open-button" type="button" hidden>Open Terrarium</button>
+          <label class="flex flex-col gap-2 text-[7px]">
+            EMAIL
+            <input
+              id="email"
+              type="email"
+              autocomplete="email"
+              required
+              placeholder="YOUR EMAIL"
+              class="w-full border-[3px] border-[#78816c] bg-[#e9e9d5] px-2 py-3 text-[7px] text-[#414b40] shadow-[inset_2px_2px_0_#bdc3aa] outline-none placeholder:text-[#a0a58e] focus:border-[#718e71]"
+            />
+          </label>
+
+          <label class="flex flex-col gap-2 text-[7px]">
+            PASSWORD
+            <input
+              id="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="PASSWORD"
+              class="w-full border-[3px] border-[#78816c] bg-[#e9e9d5] px-2 py-3 text-[7px] text-[#414b40] shadow-[inset_2px_2px_0_#bdc3aa] outline-none placeholder:text-[#a0a58e] focus:border-[#718e71]"
+            />
+          </label>
+
+          <p id="status" class="m-0 min-h-4 text-[7px] leading-[2] text-[#a65e56]"
+            role="status" aria-live="polite"></p>
+
+          <button
+            id="login-button"
+            type="submit"
+            class="cursor-pointer border-[3px] border-[#56664f] bg-[#86a77e] px-3 py-3 text-[8px] text-[#f5f0d9] shadow-[3px_3px_0_#56664f] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0_#56664f] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            [ SIGN IN ]
+          </button>
+        </form>
+
+        <button
+          id="open-button"
+          type="button"
+          hidden
+          class="w-full cursor-pointer border-[3px] border-[#56664f] bg-[#86a77e] px-3 py-3 text-[8px] text-[#f5f0d9] shadow-[3px_3px_0_#56664f]"
+        >
+          [ OPEN TERRARIUM ]
+        </button>
+      </section>
+
     </main>
 
     <script type="module" src="popup.js"></script>

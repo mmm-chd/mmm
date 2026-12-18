@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { ActivityPanel, PixelTabs } from "@/components/activities/ActivityPanel";
+import {
+  ActivityPanel,
+  PixelTabs,
+} from "@/components/activities/ActivityPanel";
 import { SceneDevPanel } from "@/components/dev/SceneDevPanel";
 import { AppShell } from "@/components/layout/AppShell";
 import { useTerrariumWorld } from "@/hooks/useTerrariumWorld";
@@ -27,10 +30,10 @@ export function TerrariumApp() {
 
   // Activity state
   const [activeTab, setActiveTab] = useState(ACTIVITY_TABS[0].id);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   // Settings state
-  const [scheduleOpen, setScheduleOpen] = useState(true);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState("schedule");
 
   // Room navigation
@@ -131,9 +134,7 @@ export function TerrariumApp() {
         <div
           className="absolute left-0 top-0 h-full w-full transition-transform duration-700 ease-in-out"
           style={{
-            transform: showCollection
-              ? "translateX(-100%)"
-              : "translateX(0)",
+            transform: showCollection ? "translateX(-100%)" : "translateX(0)",
             willChange: "transform",
           }}
         >
@@ -164,9 +165,7 @@ export function TerrariumApp() {
         <div
           className="absolute left-0 top-0 h-full w-full transition-transform duration-700 ease-in-out"
           style={{
-            transform: showCollection
-              ? "translateX(0)"
-              : "translateX(100%)",
+            transform: showCollection ? "translateX(0)" : "translateX(100%)",
             willChange: "transform",
           }}
         >
@@ -199,11 +198,6 @@ export function TerrariumApp() {
         </div>
       )}
 
-      {/* ================================================== */}
-      {/* ROOM NAVIGATION BUTTON */}
-      {/* Always visible */}
-      {/* ================================================== */}
-
       <button
         type="button"
         onClick={toggleCollection}
@@ -215,19 +209,25 @@ export function TerrariumApp() {
             "0 -4px 0 var(--color-ink), 0 4px 0 var(--color-ink), -4px 0 0 var(--color-ink), 4px 0 0 var(--color-ink), inset 4px 4px 0 #a77a4d, inset -4px -4px 0 #49301f",
         }}
       >
-        <span className="text-base">
-          {showCollection ? "◀" : "▦"}
-        </span>
+        <span className="text-base">{showCollection ? "◀" : "▦"}</span>
 
-        <span>
-          {showCollection ? "BACK" : "COLLECTION"}
-        </span>
+        <span>{showCollection ? "BACK" : "COLLECTION"}</span>
       </button>
 
-      {/* ================================================== */}
-      {/* TERRARIUM UI PANELS */}
-      {/* Hidden while visiting Collection Room */}
-      {/* ================================================== */}
+      <button
+        type="button"
+        onClick={logout}
+        className="fixed right-5 top-5 z-[130] flex items-center gap-2 px-4 py-3 text-xs font-bold tracking-wider text-[var(--color-paper-raised)] transition-transform hover:-translate-y-1 active:translate-y-1"
+        style={{
+          fontFamily: "var(--font-pixel, ui-monospace, monospace)",
+          backgroundColor: "#68452c",
+          boxShadow:
+            "0 -4px 0 var(--color-ink), 0 4px 0 var(--color-ink), -4px 0 0 var(--color-ink), 4px 0 0 var(--color-ink), inset 4px 4px 0 #a77a4d, inset -4px -4px 0 #49301f",
+        }}
+      >
+        <span className="text-base">↪</span>
+        <span>LOGOUT</span>
+      </button>
 
       {!showCollection && (
         <>
@@ -281,14 +281,6 @@ export function TerrariumApp() {
             ) : (
               <PomodoroSettings pomodoro={pomodoro} />
             )}
-
-            <button
-              type="button"
-              onClick={logout}
-              className="mt-6 w-full rounded-lg border border-[var(--color-ink)]/20 px-4 py-3 text-xs font-bold tracking-wider text-[#6d4a2a] transition hover:bg-[var(--color-ink)]/10"
-            >
-              LOG OUT
-            </button>
           </ActivityPanel>
         </>
       )}

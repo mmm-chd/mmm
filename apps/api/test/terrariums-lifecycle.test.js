@@ -110,6 +110,29 @@ test("ensureActive creates the first Terrarium through gacha", async () => {
   assert.equal(repository.state.pity.get(USER).totalPulls, 1);
 });
 
+test("ensureActive retries one transient transaction failure", async () => {
+  const repository = createFakeRepository();
+  const transaction = repository.transaction;
+  let calls = 0;
+
+  repository.transaction = (work, options) => {
+    calls += 1;
+
+    if (calls === 1) {
+      const error = new Error("pool timeout");
+      error.code = "P2024";
+      throw error;
+    }
+
+    return transaction(work, options);
+  };
+
+  const terrarium = await createActive(repository);
+
+  assert.equal(calls, 2);
+  assert.equal(terrarium.status, "active");
+});
+
 test("ensureActive reuses the active Terrarium without another roll", async () => {
   const repository = createFakeRepository();
   const first = await createActive(repository);

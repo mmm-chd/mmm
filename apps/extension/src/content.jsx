@@ -17,6 +17,7 @@ import {
   toggleTask,
   updateTask
 } from "./state";
+import { Application, Container, Graphics } from "pixi.js";
 import {
   requestTerrariumSync,
   sendTerrariumCommand
@@ -300,7 +301,143 @@ function Overlay() {
   );
 }
 
+
+
+
 function NoticeDialog({ notice, onDismiss }) {
+  const canvasHostRef = useRef(null);
+
+  useEffect(() => {
+    let app;
+    let observer;
+    let disposed = false;
+
+    async function initialize() {
+      const host = canvasHostRef.current;
+      if (!host) return;
+
+      app = new Application();
+
+      await app.init({
+        width: host.clientWidth,
+        height: host.clientHeight,
+        backgroundAlpha: 0,
+        antialias: false,
+        resolution: 1,
+        autoDensity: false,
+        roundPixels: true,
+        preference: "webgl",
+      });
+
+      if (disposed) {
+        app.destroy(true);
+        return;
+      }
+
+      app.canvas.style.width = "100%";
+      app.canvas.style.height = "100%";
+      app.canvas.style.position = "absolute";
+      app.canvas.style.inset = "0";
+      app.canvas.style.imageRendering = "pixelated";
+      app.canvas.style.pointerEvents = "none";
+
+      host.appendChild(app.canvas);
+
+      const graphics = new Graphics();
+      app.stage.addChild(graphics);
+
+      const rect = (x, y, w, h, color) => {
+        graphics.rect(
+          Math.round(x),
+          Math.round(y),
+          Math.round(w),
+          Math.round(h)
+        ).fill(color);
+      };
+
+      function draw() {
+        const w = Math.floor(host.clientWidth);
+        const h = Math.floor(host.clientHeight);
+
+        if (!w || !h) return;
+
+        app.renderer.resize(w, h);
+        graphics.clear();
+
+        // Drop shadow
+        rect(8, 8, w - 8, h - 8, 0x251810);
+
+        // Outer frame
+        rect(0, 0, w - 8, h - 8, 0x302016);
+
+        // Wooden frame
+        rect(5, 5, w - 18, h - 18, 0x704027);
+        rect(9, 9, w - 26, h - 26, 0x9b5b32);
+        rect(13, 13, w - 34, h - 34, 0x58321f);
+
+        // Main orange panel
+        rect(19, 19, w - 46, h - 46, 0xed922d);
+
+        // Header
+        rect(19, 19, w - 46, 45, 0x713e20);
+        rect(19, 60, w - 46, 4, 0x452719);
+
+        // Header highlight
+        rect(24, 23, w - 56, 3, 0xb66a36);
+
+        // Pixel corners
+        rect(0, 0, 17, 5, 0x302016);
+        rect(0, 0, 5, 17, 0x302016);
+        rect(w - 25, 0, 17, 5, 0x302016);
+        rect(w - 13, 0, 5, 17, 0x302016);
+
+        rect(0, h - 25, 5, 17, 0x302016);
+        rect(0, h - 13, 17, 5, 0x302016);
+        rect(w - 25, h - 13, 17, 5, 0x302016);
+        rect(w - 13, h - 25, 5, 17, 0x302016);
+
+        // Wooden highlight
+        rect(9, 9, w - 27, 3, 0xc47b45);
+        rect(9, 9, 3, h - 27, 0xc47b45);
+
+        // Decorative pixel blocks
+        const decoration = [
+          [w - 77, 82, 8, 8, 0x704020],
+          [w - 61, 82, 8, 8, 0x704020],
+          [w - 45, 82, 8, 8, 0x704020],
+          [w - 61, 98, 8, 8, 0x704020],
+          [w - 77, 114, 8, 8, 0x704020],
+          [w - 45, 114, 8, 8, 0x704020],
+          [w - 69, 137, 12, 12, 0xf2c34d],
+          [w - 45, 137, 12, 12, 0xf2c34d],
+        ];
+
+        for (const [x, y, rw, rh, color] of decoration) {
+          rect(x, y, rw, rh, color);
+        }
+
+        // Small gold corner ornaments
+        rect(25, 25, 5, 5, 0xf0c16b);
+        rect(w - 42, 25, 5, 5, 0xf0c16b);
+        rect(25, h - 42, 5, 5, 0xf0c16b);
+        rect(w - 42, h - 42, 5, 5, 0xf0c16b);
+      }
+
+      observer = new ResizeObserver(draw);
+      observer.observe(host);
+
+      draw();
+    }
+
+    initialize();
+
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      app?.destroy(true);
+    };
+  }, []);
+
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.key === "Escape") onDismiss();
@@ -313,7 +450,7 @@ function NoticeDialog({ notice, onDismiss }) {
 
   return (
     <div
-      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-[16px]"
+      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#151b1b]/65 p-5"
       onClick={onDismiss}
     >
       <div
@@ -321,34 +458,58 @@ function NoticeDialog({ notice, onDismiss }) {
         aria-modal="true"
         aria-label="Terrarium notice"
         onClick={(event) => event.stopPropagation()}
-        className={`terrarium-dialog w-[min(420px,100%)] rounded-[16px] border bg-[var(--color-paper-raised)] p-[16px] text-center shadow-2xl ${
-          notice.error ? "border-[var(--color-danger)]" : "border-[var(--color-secondary)]"
-        }`}
+        className="relative w-[min(430px,100%)]"
       >
-        <p
-          className={`text-[13px] font-medium ${
-            notice.error ? "text-[var(--color-danger)]" : "text-[var(--color-primary-hover)]"
-          }`}
-        >
-          {notice.title}
-        </p>
-        {notice.detail ? (
-          <p className="mt-[4px] text-[11px] leading-relaxed text-[var(--color-secondary)]">
-            {notice.detail}
-          </p>
-        ) : null}
-        <button
-          type="button"
-          autoFocus
-          onClick={onDismiss}
-          className="mt-[12px] rounded-[8px] border border-[var(--color-secondary)] bg-[var(--color-paper)] px-[12px] py-[4px] text-[11px] font-medium text-[var(--color-primary-hover)] transition-opacity duration-[120ms] hover:opacity-80"
-        >
-          Close
-        </button>
+        {/* PixiJS background */}
+        <div
+          ref={canvasHostRef}
+          className="absolute inset-0"
+          aria-hidden="true"
+        />
+
+        {/* HTML content */}
+        <div className="relative z-10 px-[30px] pb-[25px] pt-[25px]">
+
+          {/* Header */}
+          <div className="mb-[30px] flex min-h-[24px] items-center gap-3 pl-[3px]">
+            <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center border-[2px] border-[#f4c875] bg-[#e69a3d] text-[14px] font-bold text-[#633719]">
+              {notice.error ? "!" : "✓"}
+            </span>
+
+            <h2 className="text-[10px] leading-[1.8] text-[#fff0c6] [font-family:'Press_Start_2P',monospace]">
+              {notice.title}
+            </h2>
+          </div>
+
+          {/* Message */}
+          <div className="min-h-[65px] max-w-[75%]">
+            <p className="break-words text-[9px] leading-[2.2] text-[#60391f] [font-family:'Press_Start_2P',monospace]">
+              {notice.detail || "Something happened in your terrarium."}
+            </p>
+          </div>
+
+          {/* Footer */}
+          <div className="mt-[22px] flex items-center justify-between gap-3">
+            <span className="text-[7px] text-[#80502a] [font-family:'Press_Start_2P',monospace]">
+              HESPER SYSTEM
+            </span>
+
+            <button
+              type="button"
+              autoFocus
+              onClick={onDismiss}
+              className="cursor-pointer border-[3px] border-[#63391f] bg-[#f3c65c] px-4 py-3 text-[8px] text-[#58371e] shadow-[3px_3px_0_#63391f] [font-family:'Press_Start_2P',monospace] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0_#63391f] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
+            >
+              CLOSE
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
+
+
 
 function mount() {
   if (!document.documentElement) return null;
