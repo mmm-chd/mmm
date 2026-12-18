@@ -57,7 +57,7 @@ function TodoEditor({
             }
           : undefined
       }
-      className="rounded-[12px] border border-[#e6e8db] bg-[#fffef9] p-[8px]"
+      className="rounded-[12px] border border-[var(--color-secondary)] bg-[var(--color-paper-raised)] p-[8px]"
     >
       <input
         autoFocus
@@ -72,20 +72,20 @@ function TodoEditor({
         }}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full rounded-[8px] border border-[#e6e8db] bg-[#fffef9] px-[8px] py-[6px] text-[12px] outline-none focus:border-[#607c5a]"
+        className="w-full rounded-[8px] border border-[var(--color-secondary)] bg-[var(--color-paper-raised)] px-[8px] py-[6px] text-[12px] outline-none focus:border-[var(--color-primary)]"
       />
       <div className="mt-[8px] flex justify-end gap-[8px]">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-[8px] px-[8px] py-[4px] text-[10px] text-[#879080]"
+          className="rounded-[8px] px-[8px] py-[4px] text-[10px] text-[var(--color-secondary)]"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={!allowEmpty && !value.trim()}
-          className="rounded-[8px] bg-[#607c5a] px-[10px] py-[4px] text-[10px] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:opacity-40"
+          className="rounded-[8px] bg-[var(--color-primary)] px-[10px] py-[4px] text-[10px] font-semibold text-[color:var(--color-paper-raised)] transition-colors duration-[120ms] hover:bg-[var(--color-primary-hover)] disabled:opacity-40"
         >
           Save
         </button>
@@ -158,11 +158,11 @@ function TodoSlide({ todo, corner, actions }) {
   }
 
   return (
-    <div className="pointer-events-auto touch-pan-y relative flex h-full min-h-0 flex-col overflow-hidden rounded-[16px] border border-[#e6e8db] bg-[#fffef9] px-[clamp(16px,1.5vw,24px)] py-[16px]">
+    <div className="pointer-events-auto touch-pan-y relative flex h-full min-h-0 flex-col overflow-hidden rounded-[16px] border border-[var(--color-secondary)] bg-[var(--color-paper-raised)] px-[clamp(16px,1.5vw,24px)] py-[16px]">
       <CornerHandle corner={corner} className="left-0 top-0" />
       <div className="flex shrink-0 items-baseline justify-between">
         <h2 className="text-[14px] font-semibold">Today's tasks</h2>
-        <span className="text-[12px] text-[#879080]">
+        <span className="text-[12px] text-[var(--color-secondary)]">
           {doneCount} / {todo.length}
         </span>
       </div>
@@ -185,7 +185,7 @@ function TodoSlide({ todo, corner, actions }) {
       <div className="mt-[12px] min-h-0 flex-1 overflow-y-auto">
         {todo.length === 0 ? (
           !adding && (
-            <p className="mt-[40px] text-center text-[12px] text-[#879080]">
+            <p className="mt-[40px] text-center text-[12px] text-[var(--color-secondary)]">
               No tasks today
             </p>
           )
@@ -214,7 +214,7 @@ function TodoSlide({ todo, corner, actions }) {
                 <div
                   key={task.id}
                   onClick={() => startEdit(task)}
-                  className="cursor-text rounded-[12px] border border-[#e6e8db] bg-[#fffef9] px-[12px] py-[8px]"
+                  className="cursor-text rounded-[12px] border border-[var(--color-secondary)] bg-[var(--color-paper-raised)] px-[12px] py-[8px]"
                 >
                   <div className="flex items-center gap-[12px]">
                     <input
@@ -223,12 +223,12 @@ function TodoSlide({ todo, corner, actions }) {
                       onClick={(event) => event.stopPropagation()}
                       onChange={() => actions.toggleTask(task.id)}
                       aria-label={`Toggle ${task.title}`}
-                      className="accent-[#6c8964]"
+                      className="accent-[var(--color-primary)]"
                     />
                     <button
                       type="button"
                       className={`min-w-0 flex-1 truncate text-left text-[12px] ${
-                        task.done ? "text-[#a2a99b] line-through" : ""
+                        task.done ? "text-[var(--color-dim)] line-through" : ""
                       }`}
                     >
                       {task.title}
@@ -245,7 +245,7 @@ function TodoSlide({ todo, corner, actions }) {
         <button
           type="button"
           onClick={startAdd}
-          className="mt-[12px] shrink-0 rounded-[12px] border border-[#d8dfd2] px-[12px] py-[8px] text-[12px] font-semibold text-[#526c50]"
+          className="mt-[12px] shrink-0 rounded-[12px] border border-[var(--color-secondary)] px-[12px] py-[8px] text-[12px] font-semibold text-[var(--color-primary-hover)]"
         >
           + Add task
         </button>
@@ -284,7 +284,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
         className={`pointer-events-auto touch-pan-y relative isolate flex aspect-square items-center justify-center ${
           decorationReady
             ? ""
-            : "rounded-full border border-[#e6e8db] bg-[#f5f5ed] shadow-sm"
+            : "rounded-full border border-[var(--color-secondary)] bg-[var(--color-paper)] shadow-sm"
         }`}
         style={{ width: "min(100%, 100cqh)" }}
       >
@@ -298,7 +298,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
             className="left-[18%] top-[18%] -translate-x-1/2 -translate-y-1/2"
           />
           <p
-            className="font-semibold text-[#607c5a]"
+            className="font-semibold text-[var(--color-primary)]"
             style={{
               fontSize: "clamp(9px, 3cqmin, 13px)",
               letterSpacing: "0.16em"
@@ -316,14 +316,14 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
             {formatClock(remaining)}
           </p>
           <p
-            className="mt-[4px] text-[#879080]"
+            className="mt-[4px] text-[var(--color-secondary)]"
             style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
           >
             Set {pomodoro.setIndex} / {pomodoro.totalSets}
           </p>
           {offline ? (
             <p
-              className="mt-[4px] flex items-center gap-[4px] text-[#b4675e]"
+              className="mt-[4px] flex items-center gap-[4px] text-[var(--color-danger)]"
               style={{ fontSize: "clamp(9px, 2.8cqmin, 12px)" }}
             >
               <span className="inline-block h-[6px] w-[6px] rounded-full bg-current" />
@@ -331,7 +331,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
             </p>
           ) : null}
           <p
-            className="text-[#879080]"
+            className="text-[var(--color-secondary)]"
             style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
           >
             {workdayOver
@@ -344,7 +344,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
           {work.state === "working" ? (
             <button
               onClick={actions.end}
-              className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
+              className="mt-[8px] rounded-[12px] bg-[var(--color-primary)] font-semibold text-[color:var(--color-paper-raised)] transition-colors duration-[120ms] hover:bg-[var(--color-primary-hover)]"
               style={{
                 padding: "2.2cqmin 5cqmin",
                 fontSize: "clamp(10px, 3.2cqmin, 13px)"
@@ -356,7 +356,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
             <button
               onClick={actions.start}
               disabled={startDisabled}
-              className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-[8px] rounded-[12px] bg-[var(--color-primary)] font-semibold text-[color:var(--color-paper-raised)] transition-colors duration-[120ms] hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               style={{
                 padding: "2.2cqmin 5cqmin",
                 fontSize: "clamp(10px, 3.2cqmin, 13px)"
@@ -388,7 +388,7 @@ function CarouselNav({ slide, onChange }) {
         >
           <span
             className={`h-[8px] w-[8px] rounded-full ${
-              slide === index ? "bg-[#607c5a]" : "bg-[#c9d1c3]"
+              slide === index ? "bg-[var(--color-primary)]" : "bg-[var(--color-dim)]"
             }`}
           />
         </button>
@@ -750,7 +750,7 @@ export default function App({ state, now, offline, actions }) {
   return (
     <main
       ref={rootRef}
-      className="pointer-events-none flex h-dvh w-full overflow-hidden bg-transparent font-sans text-[#354936]"
+      className="pointer-events-none flex h-dvh w-full overflow-hidden bg-transparent font-sans text-[var(--color-ink)]"
     >
       <section
         className={`terrarium-surface absolute overflow-hidden ${
@@ -766,7 +766,7 @@ export default function App({ state, now, offline, actions }) {
       >
         <div
           aria-hidden="true"
-          className="absolute inset-0 rounded-[inherit] border border-[#e6e8db] bg-[#f5f5ed] transition-opacity duration-300 ease-out motion-reduce:transition-none"
+          className="absolute inset-0 rounded-[inherit] border border-[var(--color-secondary)] bg-[var(--color-paper)] transition-opacity duration-300 ease-out motion-reduce:transition-none"
           style={{ opacity: progress }}
         />
 
@@ -786,7 +786,7 @@ export default function App({ state, now, offline, actions }) {
               onPointerMove={handleDragMove}
               onPointerUp={(event) => finishDrag(event, true)}
               onPointerCancel={(event) => finishDrag(event, false)}
-              className="pointer-events-auto relative h-[4px] w-[40px] cursor-ns-resize touch-none select-none rounded-full bg-[#b9c4b1] before:absolute before:-inset-[12px] before:content-['']"
+              className="pointer-events-auto relative h-[4px] w-[40px] cursor-ns-resize touch-none select-none rounded-full bg-[var(--color-secondary)] before:absolute before:-inset-[12px] before:content-['']"
             />
           </div>
 

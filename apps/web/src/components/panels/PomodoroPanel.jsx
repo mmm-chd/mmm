@@ -6,15 +6,15 @@ const FOCUS_SECONDS = 25 * 60;
 const BREAK_SECONDS = 10 * 60;
 const TOTAL_SETS = 4;
 
-const OUTLINE = "#2a1a14";
-const BARK = "#7a4a2f";
-const BARK_LIGHT = "#a86c43";
-const BARK_DARK = "#4f2e20";
-const SOIL = "#3f291f";
-const SOIL_DARK = "#2c1b15";
-const SIGN = "#eaa640";
-const SIGN_LIGHT = "#f8c765";
-const SIGN_DARK = "#c47a2c";
+const OUTLINE = "var(--color-ink)";
+const BARK = "var(--color-wood)";
+const BARK_LIGHT = "var(--color-wood-light)";
+const BARK_DARK = "var(--color-wood-dark)";
+const SOIL = "var(--color-soil)";
+const SOIL_DARK = "var(--color-soil)";
+const SIGN = "var(--color-accent)";
+const SIGN_LIGHT = "var(--color-accent-light)";
+const SIGN_DARK = "var(--color-accent)";
 
 // Tinggi pegangan. Hourglass 22 baris x scale 2 = 44px, jadi pegangan dibuat 52px.
 const HANDLE_HEIGHT = 52;
@@ -65,13 +65,13 @@ const STYLES = `
   }
 
   .pixel-pomo-button {
-    box-shadow: 0 4px 0 #263b24, inset 3px 3px 0 #a1bd7c;
+    box-shadow: 0 4px 0 var(--color-primary-hover), inset 3px 3px 0 var(--color-primary-on-dark);
     transition: transform 100ms steps(2, end);
   }
 
   .pixel-pomo-button:active {
     transform: translateY(3px);
-    box-shadow: 0 1px 0 #263b24, inset 3px 3px 0 #a1bd7c;
+    box-shadow: 0 1px 0 var(--color-primary-hover), inset 3px 3px 0 var(--color-primary-on-dark);
   }
 
   .pixel-pomo-button:focus-visible {
@@ -332,9 +332,9 @@ export function PomodoroPanel({ pomodoro }) {
             <p
               className="text-4xl font-bold leading-none tracking-wider"
               style={{
-                color: "#ffe0a8",
+                color: "var(--color-accent-light)",
                 fontFamily: "var(--font-pixel, monospace)",
-                textShadow: "3px 3px 0 #2a1a14",
+                textShadow: "3px 3px 0 var(--color-ink)",
                 fontVariantNumeric: "tabular-nums",
               }}
               aria-live="off"
@@ -367,7 +367,7 @@ export function PomodoroPanel({ pomodoro }) {
               type="button"
               onClick={handleTimerAction}
               disabled={saving}
-              className="pixel-pomo-button mt-1 border-2 border-[#263b24]
+              className="pixel-pomo-button mt-1 border-2 border-[var(--color-primary-hover)]
                 bg-[#718b52] px-5 py-1.5 text-[10px] font-bold
                 tracking-wider text-[#fff4d8] disabled:cursor-not-allowed
                 disabled:opacity-50"

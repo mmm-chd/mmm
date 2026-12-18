@@ -34,7 +34,7 @@ function sendWorkState(state) {
 }
 
 const BUTTON =
-  "border-2 border-[color:var(--color-ink,#2b2d42)] px-2 py-1 disabled:opacity-40";
+  "border-2 border-[color:var(--color-ink)] px-2 py-1 disabled:opacity-40";
 
 /**
  * @param {{ isDemo: boolean, workState: string, connected: boolean }} props
@@ -43,7 +43,7 @@ export function DevPanel({ isDemo, workState, connected }) {
   if (process.env.NODE_ENV === "production") return null;
 
   return (
-    <details className="border-2 border-dashed border-[color:var(--color-ink,#2b2d42)] p-2 text-xs">
+    <details className="border-2 border-dashed border-[color:var(--color-ink)] p-2 text-xs">
       <summary className="cursor-pointer font-bold">Panel dev (tidak tampil di produksi)</summary>
 
       <div className="mt-2 space-y-3">

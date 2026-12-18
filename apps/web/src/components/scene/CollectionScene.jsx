@@ -723,30 +723,30 @@ export function CollectionScene({
           {/* INFO SLOT */}
           <div className="absolute left-6 top-6 border-2 border-[#60432f] bg-[#e4d3a7] px-5 py-3 shadow-[4px_4px_0_#60432f]">
             <div className="flex flex-col gap-1">
-              <span className="font-mono text-xs text-[#856345]">
+              <span className="font-mono text-xs text-[var(--color-wood-light)]">
                 COLLECTION SLOT
               </span>
 
-              <span className="font-mono text-xl font-bold text-[#533b2b]">
+              <span className="font-mono text-xl font-bold text-[var(--color-wood-dark)]">
                 SLOT {String(selectedSlot).padStart(2, "0")}
               </span>
 
               {selectedItem ? (
                 <>
-                  <span className="font-mono text-sm font-bold text-[#533b2b]">
+                  <span className="font-mono text-sm font-bold text-[var(--color-wood-dark)]">
                     {selectedBiomeLabel}
                   </span>
-                  <span className="font-mono text-xs text-[#856345]">
+                  <span className="font-mono text-xs text-[var(--color-wood-light)]">
                     COMPLETED {formatArchiveDate(selectedItem.completedAt)}
                   </span>
                   {selectedCollectionItem && (
-                    <span className="font-mono text-xs text-[#856345]">
+                    <span className="font-mono text-xs text-[var(--color-wood-light)]">
                       OBTAINED {selectedCollectionItem.obtainedCount}x
                     </span>
                   )}
                 </>
               ) : (
-                <span className="font-mono text-xs text-[#856345]">
+                <span className="font-mono text-xs text-[var(--color-wood-light)]">
                   EMPTY — WAITING FOR TERRARIUM
                 </span>
               )}
@@ -757,7 +757,7 @@ export function CollectionScene({
           <button
             type="button"
             onClick={handleBack}
-            className="pointer-events-auto absolute right-6 top-6 border-2 border-[#493322] bg-[#b9824e] px-5 py-3 font-mono text-sm font-bold text-[#fff0ce] shadow-[4px_4px_0_#493322] transition-transform hover:-translate-y-1 active:translate-y-0"
+            className="pointer-events-auto absolute right-6 top-6 border-2 border-[var(--color-ink)] bg-[var(--color-wood)] px-5 py-3 font-mono text-sm font-bold text-[var(--color-paper-raised)] shadow-[4px_4px_0_var(--color-ink)] transition-transform hover:-translate-y-1 active:translate-y-0"
           >
             ← BACK TO SHELF
           </button>
@@ -765,13 +765,13 @@ export function CollectionScene({
       ) : (
         <div className="pointer-events-none absolute left-6 top-6 z-10 border-2 border-[#60432f] bg-[#e4d3a7] px-5 py-3 shadow-[4px_4px_0_#60432f]">
           <div className="flex flex-col gap-1">
-            <span className="font-mono text-xs text-[#856345]">
+            <span className="font-mono text-xs text-[var(--color-wood-light)]">
               COLLECTION
             </span>
-            <span className="font-mono text-sm font-bold text-[#533b2b]">
+            <span className="font-mono text-sm font-bold text-[var(--color-wood-dark)]">
               BIOMES {collectionCount}/{biomes.length}
             </span>
-            <span className="font-mono text-xs text-[#856345]">
+            <span className="font-mono text-xs text-[var(--color-wood-light)]">
               ARCHIVED {archive.length} · PULLS {collection?.pity?.totalPulls ?? 0}
             </span>
           </div>

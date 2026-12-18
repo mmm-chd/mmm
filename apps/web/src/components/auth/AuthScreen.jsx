@@ -119,8 +119,8 @@ export function AuthScreen({
   return (
     <main className="fixed inset-0 flex items-center justify-center bg-[#080e0a] px-6 text-[#e5eddf]">
       {isResetComplete ? (
-        <section className="w-full max-w-md rounded-2xl border border-[#a2bd8b]/20 bg-[#142017] p-8">
-          <p className="mb-3 text-xs tracking-[0.3em] text-[#a2bd8b]">
+        <section className="w-full max-w-md rounded-2xl border border-[var(--color-primary-on-dark)]/20 bg-[var(--color-night)] p-8">
+          <p className="mb-3 text-xs tracking-[0.3em] text-[var(--color-primary-on-dark)]">
             YOUR LITTLE PLACE TO GROW
           </p>
 
@@ -129,7 +129,7 @@ export function AuthScreen({
 
           <p
             role="status"
-            className="mb-5 rounded-lg border border-[#a2bd8b]/20 bg-black/20 px-4 py-3 text-sm text-[#cfe0c2]"
+            className="mb-5 rounded-lg border border-[var(--color-primary-on-dark)]/20 bg-black/20 px-4 py-3 text-sm text-[#cfe0c2]"
           >
             {notice}
           </p>
@@ -144,7 +144,7 @@ export function AuthScreen({
           <button
             type="button"
             onClick={() => switchMode("login")}
-            className="w-full rounded-lg bg-[#a2bd8b] py-3 font-medium text-[#142017] transition hover:bg-[#bfd5a9]"
+            className="w-full rounded-lg bg-[var(--color-primary-on-dark)] py-3 font-medium text-[var(--color-night)] transition hover:bg-[var(--color-primary-on-dark-hover)]"
           >
             Back to login
           </button>
@@ -152,9 +152,9 @@ export function AuthScreen({
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="w-full max-w-md rounded-2xl border border-[#a2bd8b]/20 bg-[#142017] p-8"
+          className="w-full max-w-md rounded-2xl border border-[var(--color-primary-on-dark)]/20 bg-[var(--color-night)] p-8"
         >
-          <p className="mb-3 text-xs tracking-[0.3em] text-[#a2bd8b]">
+          <p className="mb-3 text-xs tracking-[0.3em] text-[var(--color-primary-on-dark)]">
             YOUR LITTLE PLACE TO GROW
           </p>
 
@@ -173,7 +173,7 @@ export function AuthScreen({
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="mb-5 w-full rounded-lg border border-[#a2bd8b]/20 bg-black/20 px-4 py-3 outline-none focus:border-[#a2bd8b]"
+                className="mb-5 w-full rounded-lg border border-[var(--color-primary-on-dark)]/20 bg-black/20 px-4 py-3 outline-none focus:border-[var(--color-primary-on-dark)]"
                 placeholder="hello@example.com"
               />
             </>
@@ -206,7 +206,7 @@ export function AuthScreen({
                 }
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mb-5 w-full rounded-lg border border-[#a2bd8b]/20 bg-black/20 px-4 py-3 outline-none focus:border-[#a2bd8b]"
+                className="mb-5 w-full rounded-lg border border-[var(--color-primary-on-dark)]/20 bg-black/20 px-4 py-3 outline-none focus:border-[var(--color-primary-on-dark)]"
                 placeholder={
                   mode === "reset" ? "At least 8 characters" : "Your password"
                 }
@@ -226,7 +226,7 @@ export function AuthScreen({
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="mb-5 w-full rounded-lg border border-[#a2bd8b]/20 bg-black/20 px-4 py-3 outline-none focus:border-[#a2bd8b]"
+                className="mb-5 w-full rounded-lg border border-[var(--color-primary-on-dark)]/20 bg-black/20 px-4 py-3 outline-none focus:border-[var(--color-primary-on-dark)]"
                 placeholder="Repeat your new password"
               />
             </>
@@ -247,7 +247,7 @@ export function AuthScreen({
           <button
             type="submit"
             disabled={loading || (mode === "reset" && !resetToken)}
-            className="w-full rounded-lg bg-[#a2bd8b] py-3 font-medium text-[#142017] transition hover:bg-[#bfd5a9] disabled:opacity-50"
+            className="w-full rounded-lg bg-[var(--color-primary-on-dark)] py-3 font-medium text-[var(--color-night)] transition hover:bg-[var(--color-primary-on-dark-hover)] disabled:opacity-50"
           >
             {loading
               ? "Please wait..."
