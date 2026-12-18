@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Application, Graphics } from "pixi.js";
 import {
   extendEndTime,
   isBeforeWorkday,
   isWorkdayOver,
   localDateKey,
   phaseDurationMs,
-  remainingMs
+  remainingMs,
 } from "./pomodoro.js";
 import PomodoroDecoration from "./PomodoroDecoration.jsx";
 
@@ -32,6 +33,79 @@ function effectiveEndTime(state, now) {
     : state.config.endTime;
 }
 
+const MARGIN = 16; // jarak frame ke tepi, dipakai Pixi dan layout CSS
+
+function drawFrame(frame, w, h) {
+  frame.clear();
+
+  // seeded random supaya serat kayu tidak berubah tiap redraw
+  let seed = 11;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  // Outline luar + dasar kayu
+  frame.rect(0, 0, w, h).fill(0x2b1a12);
+  frame.rect(4, 4, w - 8, h - 8).fill(0x8a5330);
+
+  // Papan horizontal
+  const plank = 30;
+  for (let y = 4; y < h - 4; y += plank) {
+    const ph = Math.min(plank, h - 4 - y);
+    frame.rect(4, y, w - 8, 3).fill(0xa6683c); // highlight atas
+    if (ph > 6) frame.rect(4, y + ph - 4, w - 8, 4).fill(0x6b3d22); // sambungan
+
+    // serat kayu: garis pendek acak
+    for (let i = 0; i < Math.floor(w / 28); i += 1) {
+      const gx = 8 + rand() * (w - 40);
+      const gy = y + 8 + rand() * Math.max(1, ph - 18);
+      frame.rect(gx, gy, 10 + rand() * 18, 3).fill(0x74441f);
+    }
+  }
+
+  // Bevel luar
+  frame.rect(4, 4, w - 8, 3).fill(0xc28a50);
+  frame.rect(4, 4, 3, h - 8).fill(0xb07842);
+  frame.rect(w - 7, 4, 3, h - 8).fill(0x5e3318);
+  frame.rect(4, h - 7, w - 8, 3).fill(0x5e3318);
+
+  // Papan nama (header)
+  const sx = MARGIN;
+  const sw = w - MARGIN * 2;
+  frame.rect(sx, 14, sw, 40).fill(0x2b1a12);
+  frame.rect(sx + 3, 17, sw - 6, 34).fill(0x7a4627);
+  frame.rect(sx + 3, 17, sw - 6, 4).fill(0xa6683c);
+  frame.rect(sx + 3, 47, sw - 6, 4).fill(0x5e3318);
+  // paku di ujung papan nama
+  frame.rect(sx + 8, 30, 4, 4).fill(0xe8c690);
+  frame.rect(sx + sw - 12, 30, 4, 4).fill(0xe8c690);
+
+  // Panel gelap (wadah list)
+  const py = 64;
+  const pw = w - MARGIN * 2;
+  const ph = h - py - MARGIN;
+  frame.rect(sx, py, pw, ph).fill(0x2b1a12);
+  frame.rect(sx + 3, py + 3, pw - 6, ph - 6).fill(0x3d2519);
+  frame.rect(sx + 3, py + 3, pw - 6, 3).fill(0x2b1a12); // bayangan dalam atas
+  frame.rect(sx + 3, py + ph - 6, pw - 6, 3).fill(0x56341f); // highlight dalam bawah
+
+  // Daun kecil menjuntai di tepi atas
+  const leaves = [
+    [6, 2],
+    [22, 6],
+    [w * 0.38, 3],
+    [w * 0.62, 5],
+    [w - 30, 2],
+    [w - 12, 8],
+  ];
+  for (const [lx, ly] of leaves) {
+    frame.rect(lx, ly, 10, 8).fill(0x4f8a3a);
+    frame.rect(lx + 2, ly - 2, 6, 3).fill(0x6fb04a);
+    frame.rect(lx + 6, ly + 4, 4, 4).fill(0x3b6b2c);
+  }
+}
+
 function TodoEditor({
   value,
   onChange,
@@ -39,7 +113,7 @@ function TodoEditor({
   onCancel,
   placeholder,
   allowEmpty = false,
-  saveOnBlur = false
+  saveOnBlur = false,
 }) {
   const cancelRef = useRef(false);
 
@@ -57,7 +131,7 @@ function TodoEditor({
             }
           : undefined
       }
-      className="rounded-[12px] border border-[#e6e8db] bg-[#fffef9] p-[8px]"
+      className="border-2 border-[#2b1a12] bg-[#e8c690] p-[8px] shadow-[0_3px_0_#2b1a12]"
     >
       <input
         autoFocus
@@ -72,20 +146,20 @@ function TodoEditor({
         }}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full rounded-[8px] border border-[#e6e8db] bg-[#fffef9] px-[8px] py-[6px] text-[12px] outline-none focus:border-[#607c5a]"
+        className="font-pixel w-full border-2 border-[#2b1a12] bg-[#fff3d0] px-[8px] py-[5px] text-[13px] text-[#3d2519] outline-none placeholder:text-[#a58b64] focus:bg-white"
       />
       <div className="mt-[8px] flex justify-end gap-[8px]">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-[8px] px-[8px] py-[4px] text-[10px] text-[#879080]"
+          className="font-pixel border-2 border-[#2b1a12] bg-[#a6683c] px-[10px] py-[3px] text-[11px] font-bold uppercase tracking-wider text-[#fff3d0] shadow-[0_2px_0_#2b1a12] active:translate-y-[2px] active:shadow-none"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={!allowEmpty && !value.trim()}
-          className="rounded-[8px] bg-[#607c5a] px-[10px] py-[4px] text-[10px] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:opacity-40"
+          className="font-pixel border-2 border-[#2b1a12] bg-[#e8a63e] px-[10px] py-[3px] text-[11px] font-bold uppercase tracking-wider text-[#2b1a12] shadow-[0_2px_0_#9a5a22] active:translate-y-[2px] active:shadow-none disabled:opacity-40"
         >
           Save
         </button>
@@ -94,31 +168,91 @@ function TodoEditor({
   );
 }
 
-function CornerHandle({ corner, className = "" }) {
-  return (
-    <button
-      type="button"
-      aria-label="Minimize Terrarium"
-      onPointerDown={(event) => {
-        // Keep the corner gesture out of the carousel swipe.
-        event.stopPropagation();
-        corner.down(event);
-      }}
-      onPointerMove={corner.move}
-      onPointerUp={(event) => corner.finish(event, true)}
-      onPointerCancel={(event) => corner.finish(event, false)}
-      onClick={corner.click}
-      className={`absolute z-10 h-[32px] w-[32px] cursor-nwse-resize touch-none select-none ${className}`}
-    />
-  );
-}
-
 function TodoSlide({ todo, corner, actions }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState("");
+
+  const frameRef = useRef(null);
   const doneCount = todo.filter((task) => task.done).length;
+
+  // PIXI.JS FRAME: digambar ulang tiap ukuran berubah
+  useEffect(() => {
+    const host = frameRef.current;
+    if (!host) return undefined;
+
+    let app;
+    let frame;
+    let observer;
+    let disposed = false;
+
+    async function initFrame() {
+      const width = Math.max(1, host.clientWidth);
+      const height = Math.max(1, host.clientHeight);
+
+      app = new Application();
+
+      await app.init({
+        width,
+        height,
+        backgroundAlpha: 0,
+        antialias: false,
+        resolution: 1,
+        autoDensity: false,
+        roundPixels: true,
+        preference: "webgl",
+      });
+
+      if (disposed) {
+        app.destroy(true);
+        return;
+      }
+
+      const canvas = app.canvas;
+      canvas.style.position = "absolute";
+      canvas.style.inset = "0";
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.style.imageRendering = "pixelated";
+      canvas.style.pointerEvents = "none";
+      host.appendChild(canvas);
+
+      frame = new Graphics();
+      app.stage.addChild(frame);
+      drawFrame(frame, width, height);
+      app.renderer.render(app.stage);
+
+      let lastW = width;
+      let lastH = height;
+
+      observer = new ResizeObserver(() => {
+        if (disposed || !app) return;
+
+        const w = Math.max(1, host.clientWidth);
+        const h = Math.max(1, host.clientHeight);
+
+        // Lewati kalau ukuran sebenarnya tidak berubah.
+        if (w === lastW && h === lastH) return;
+        lastW = w;
+        lastH = h;
+
+        app.renderer.resize(w, h);
+        drawFrame(frame, w, h);
+        // Render langsung supaya tidak ada frame kosong di antara resize dan draw.
+        app.renderer.render(app.stage);
+      });
+      observer.observe(host);
+    }
+
+    initFrame();
+
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      app?.destroy(true);
+    };
+  }, []);
 
   function startAdd() {
     setAdding(true);
@@ -128,7 +262,6 @@ function TodoSlide({ todo, corner, actions }) {
 
   function saveAdd() {
     const title = draft.trim();
-
     if (!title) return;
 
     actions.addTask(title);
@@ -158,103 +291,154 @@ function TodoSlide({ todo, corner, actions }) {
   }
 
   return (
-    <div className="pointer-events-auto touch-pan-y relative flex h-full min-h-0 flex-col overflow-hidden rounded-[16px] border border-[#e6e8db] bg-[#fffef9] px-[clamp(16px,1.5vw,24px)] py-[16px]">
-      <CornerHandle corner={corner} className="left-0 top-0" />
-      <div className="flex shrink-0 items-baseline justify-between">
-        <h2 className="text-[14px] font-semibold">Today's tasks</h2>
-        <span className="text-[12px] text-[#879080]">
-          {doneCount} / {todo.length}
-        </span>
-      </div>
+    <div className="pointer-events-auto touch-pan-y relative h-full min-h-0 overflow-hidden">
+      {/* PIXI FRAME */}
+      <div
+        ref={frameRef}
+        className="pointer-events-none absolute inset-0 z-0"
+      />
 
-      {adding && (
-        <div className="mt-[12px] shrink-0">
-          <TodoEditor
-            value={draft}
-            onChange={setDraft}
-            onSave={saveAdd}
-            onCancel={() => {
-              setAdding(false);
-              setDraft("");
-            }}
-            placeholder="New task title"
-          />
+      {/* CONTENT: margin sama dengan MARGIN di drawFrame */}
+      <div className="relative z-10 flex h-full min-h-0 flex-col px-[16px] pt-[14px] pb-[16px]">
+        <CornerHandle corner={corner} className="left-0 top-0" />
+
+        {/* Papan nama */}
+        <div className="flex h-[40px] shrink-0 items-center justify-between px-[14px]">
+          <h2 className="font-pixel text-[16px] font-bold uppercase tracking-[0.12em] text-[#f6c667] [text-shadow:2px_2px_0_#2b1a12]">
+            Today's tasks
+          </h2>
+
+          <span className="font-pixel border-2 border-[#2b1a12] bg-[#e8a63e] px-[6px] py-[1px] text-[12px] font-bold text-[#2b1a12] shadow-[0_2px_0_#9a5a22]">
+            {doneCount}/{todo.length}
+          </span>
         </div>
-      )}
 
-      <div className="mt-[12px] min-h-0 flex-1 overflow-y-auto">
-        {todo.length === 0 ? (
-          !adding && (
-            <p className="mt-[40px] text-center text-[12px] text-[#879080]">
-              No tasks today
-            </p>
-          )
-        ) : (
-          <div className="grid gap-[8px]">
-            {todo.map((task) => {
-              if (editingId === task.id) {
-                return (
-                  <TodoEditor
-                    key={task.id}
-                    value={editDraft}
-                    onChange={setEditDraft}
-                    onSave={saveEdit}
-                    onCancel={() => {
-                      setEditingId(null);
-                      setEditDraft("");
-                    }}
-                    placeholder="Task title"
-                    allowEmpty
-                    saveOnBlur
-                  />
-                );
-              }
+        {/* Panel gelap */}
+        <div className="mt-[10px] flex min-h-0 flex-1 flex-col px-[10px] pt-[10px] pb-[10px]">
+          {adding && (
+            <div className="mb-[10px] shrink-0">
+              <TodoEditor
+                value={draft}
+                onChange={setDraft}
+                onSave={saveAdd}
+                onCancel={() => {
+                  setAdding(false);
+                  setDraft("");
+                }}
+                placeholder="New task title"
+              />
+            </div>
+          )}
 
-              return (
-                <div
-                  key={task.id}
-                  onClick={() => startEdit(task)}
-                  className="cursor-text rounded-[12px] border border-[#e6e8db] bg-[#fffef9] px-[12px] py-[8px]"
-                >
-                  <div className="flex items-center gap-[12px]">
-                    <input
-                      type="checkbox"
-                      checked={task.done}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={() => actions.toggleTask(task.id)}
-                      aria-label={`Toggle ${task.title}`}
-                      className="accent-[#6c8964]"
-                    />
-                    <button
-                      type="button"
-                      className={`min-w-0 flex-1 truncate text-left text-[12px] ${
-                        task.done ? "text-[#a2a99b] line-through" : ""
+          <div className="pixel-scroll min-h-0 flex-1 overflow-y-auto pr-[4px]">
+            {todo.length === 0 ? (
+              !adding && (
+                <p className="font-pixel mt-[32px] text-center text-[13px] uppercase tracking-wider text-[#a58b64]">
+                  No tasks today
+                </p>
+              )
+            ) : (
+              <div className="grid gap-[8px] pb-[3px]">
+                {todo.map((task) => {
+                  if (editingId === task.id) {
+                    return (
+                      <TodoEditor
+                        key={task.id}
+                        value={editDraft}
+                        onChange={setEditDraft}
+                        onSave={saveEdit}
+                        onCancel={() => {
+                          setEditingId(null);
+                          setEditDraft("");
+                        }}
+                        placeholder="Task title"
+                        allowEmpty
+                        saveOnBlur
+                      />
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={task.id}
+                      onClick={() => startEdit(task)}
+                      className={`cursor-text border-2 border-[#2b1a12] px-[10px] py-[7px] shadow-[0_3px_0_#2b1a12] transition-transform hover:-translate-y-[1px] ${
+                        task.done
+                          ? "bg-[#b89a6a]"
+                          : "bg-[#e8c690] hover:bg-[#f0d3a0]"
                       }`}
                     >
-                      {task.title}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                      <div className="flex items-center gap-[10px]">
+                        <input
+                          type="checkbox"
+                          checked={task.done}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={() => actions.toggleTask(task.id)}
+                          aria-label={`Toggle ${task.title}`}
+                          className="h-[16px] w-[16px] shrink-0 cursor-pointer appearance-none border-2 border-[#2b1a12] bg-[#fff3d0] checked:bg-[#5f9e43] checked:shadow-[inset_0_0_0_2px_#fff3d0]"
+                        />
 
-      {!adding && (
-        <button
-          type="button"
-          onClick={startAdd}
-          className="mt-[12px] shrink-0 rounded-[12px] border border-[#d8dfd2] px-[12px] py-[8px] text-[12px] font-semibold text-[#526c50]"
-        >
-          + Add task
-        </button>
-      )}
+                        <button
+                          type="button"
+                          className={`font-pixel min-w-0 flex-1 truncate text-left text-[13px] ${
+                            task.done
+                              ? "text-[#6b5535] line-through"
+                              : "text-[#3d2519]"
+                          }`}
+                        >
+                          {task.title}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {!adding && (
+            <button
+              type="button"
+              onClick={startAdd}
+              className="font-pixel mt-[10px] shrink-0 border-2 border-[#2b1a12] bg-[#e8a63e] px-[12px] py-[8px] text-[13px] font-bold uppercase tracking-[0.14em] text-[#2b1a12] shadow-[0_4px_0_#9a5a22] transition-transform hover:bg-[#f0b24c] active:translate-y-[4px] active:shadow-none"
+            >
+              + Add task
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline }) {
+function CornerHandle({ corner, className = "" }) {
+  return (
+    <button
+      type="button"
+      aria-label="Minimize Terrarium"
+      onPointerDown={(event) => {
+        // Keep the corner gesture out of the carousel swipe.
+        event.stopPropagation();
+        corner.down(event);
+      }}
+      onPointerMove={corner.move}
+      onPointerUp={(event) => corner.finish(event, true)}
+      onPointerCancel={(event) => corner.finish(event, false)}
+      onClick={corner.click}
+      className={`absolute z-10 h-[32px] w-[32px] cursor-nwse-resize touch-none select-none ${className}`}
+    />
+  );
+}
+
+function PomodoroSlide({
+  state,
+  now,
+  corner,
+  actions,
+  active,
+  circleRef,
+  offline,
+}) {
   const { work, pomodoro, config } = state;
   const [decorationReady, setDecorationReady] = useState(false);
   const remaining = pomodoro.phase
@@ -301,7 +485,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
             className="font-semibold text-[#607c5a]"
             style={{
               fontSize: "clamp(9px, 3cqmin, 13px)",
-              letterSpacing: "0.16em"
+              letterSpacing: "0.16em",
             }}
           >
             {phaseLabel}
@@ -310,7 +494,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
             className="font-serif tracking-wider"
             style={{
               fontSize: "clamp(30px, 16cqmin, 72px)",
-              lineHeight: 1
+              lineHeight: 1,
             }}
           >
             {formatClock(remaining)}
@@ -347,7 +531,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
               className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
               style={{
                 padding: "2.2cqmin 5cqmin",
-                fontSize: "clamp(10px, 3.2cqmin, 13px)"
+                fontSize: "clamp(10px, 3.2cqmin, 13px)",
               }}
             >
               End session
@@ -359,7 +543,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
               className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
               style={{
                 padding: "2.2cqmin 5cqmin",
-                fontSize: "clamp(10px, 3.2cqmin, 13px)"
+                fontSize: "clamp(10px, 3.2cqmin, 13px)",
               }}
             >
               Start
@@ -422,13 +606,11 @@ export default function App({ state, now, offline, actions }) {
   const [snap, setSnap] = useState(false);
   const [viewport, setViewport] = useState(() => ({
     width: window.innerWidth,
-    height: window.innerHeight
+    height: window.innerHeight,
   }));
   // The overlay host is a right-anchored strip, so the widget is positioned
   // inside its own width, not the viewport width.
-  const [containerWidth, setContainerWidth] = useState(
-    () => window.innerWidth
-  );
+  const [containerWidth, setContainerWidth] = useState(() => window.innerWidth);
   const rootRef = useRef(null);
   const dragRef = useRef(null);
   const swipeRef = useRef(null);
@@ -446,11 +628,11 @@ export default function App({ state, now, offline, actions }) {
   const height = preview ?? view.height;
   const expandedHeight = Math.min(
     viewport.height,
-    Math.max(120, Math.round((viewport.height * height) / 100))
+    Math.max(120, Math.round((viewport.height * height) / 100)),
   );
   const minimizedSize = Math.min(
     56,
-    Math.max(44, Math.round(Math.min(viewport.width, viewport.height) * 0.12))
+    Math.max(44, Math.round(Math.min(viewport.width, viewport.height) * 0.12)),
   );
   const logoUrl = chrome.runtime.getURL("icon-128.png");
 
@@ -462,7 +644,7 @@ export default function App({ state, now, offline, actions }) {
     setContainerWidth(root.clientWidth);
 
     const observer = new ResizeObserver(() =>
-      setContainerWidth(root.clientWidth)
+      setContainerWidth(root.clientWidth),
     );
 
     observer.observe(root);
@@ -502,18 +684,18 @@ export default function App({ state, now, offline, actions }) {
     bottom: 0,
     width: containerWidth,
     height: expandedHeight,
-    radius: 16
+    radius: 16,
   };
   const geometry = {
     left: lerp(
       base.left,
       containerWidth - minimizedSize - MINIMIZED_MARGIN,
-      progress
+      progress,
     ),
     width: lerp(base.width, minimizedSize, progress),
     height: lerp(base.height, minimizedSize, progress),
     bottom: lerp(base.bottom, MINIMIZED_MARGIN, progress),
-    radius: lerp(base.radius, minimizedSize / 2, progress)
+    radius: lerp(base.radius, minimizedSize / 2, progress),
   };
 
   function handleDragDown(event) {
@@ -522,7 +704,7 @@ export default function App({ state, now, offline, actions }) {
       startY: event.clientY,
       startHeight: height,
       lastHeight: height,
-      active: false
+      active: false,
     };
   }
 
@@ -544,7 +726,7 @@ export default function App({ state, now, offline, actions }) {
     const nextHeight = clamp(
       drag.startHeight + (delta / viewport.height) * 100,
       MIN_EXPANDED_HEIGHT,
-      100
+      100,
     );
 
     drag.lastHeight = nextHeight;
@@ -565,7 +747,7 @@ export default function App({ state, now, offline, actions }) {
       const target = snapPoints.reduce((nearest, point) =>
         Math.abs(point - finalHeight) < Math.abs(nearest - finalHeight)
           ? point
-          : nearest
+          : nearest,
       );
 
       actions.commitHeight(target);
@@ -592,7 +774,7 @@ export default function App({ state, now, offline, actions }) {
           bottom: host.bottom - circle.bottom - 4,
           width: circle.width + 8,
           height: circle.width + 8,
-          radius: (circle.width + 8) / 2
+          radius: (circle.width + 8) / 2,
         }
       : null;
 
@@ -603,7 +785,7 @@ export default function App({ state, now, offline, actions }) {
       progress: 0,
       active: false,
       vectorX: viewport.width - MINIMIZED_MARGIN - rect.left,
-      vectorY: viewport.height - MINIMIZED_MARGIN - rect.top
+      vectorY: viewport.height - MINIMIZED_MARGIN - rect.top,
     };
   }
 
@@ -634,7 +816,7 @@ export default function App({ state, now, offline, actions }) {
         : clamp(
             (dx * corner.vectorX + dy * corner.vectorY) / lengthSquared,
             0,
-            1
+            1,
           );
 
     corner.progress = nextProgress;
@@ -694,7 +876,7 @@ export default function App({ state, now, offline, actions }) {
       startX: event.clientX,
       startY: event.clientY,
       axis: null,
-      active: false
+      active: false,
     };
   }
 
@@ -735,16 +917,14 @@ export default function App({ state, now, offline, actions }) {
 
     if (Math.abs(dx) < 40) return;
 
-    setSlide(
-      clamp(slide + (dx < 0 ? -1 : 1), 0, SLIDES.length - 1)
-    );
+    setSlide(clamp(slide + (dx < 0 ? -1 : 1), 0, SLIDES.length - 1));
   }
 
   const corner = {
     down: handleCornerDown,
     move: handleCornerMove,
     finish: finishCorner,
-    click: handleCornerClick
+    click: handleCornerClick,
   };
 
   return (
@@ -761,7 +941,7 @@ export default function App({ state, now, offline, actions }) {
           bottom: `${geometry.bottom}px`,
           width: `${geometry.width}px`,
           height: `${geometry.height}px`,
-          borderRadius: `${geometry.radius}px`
+          borderRadius: `${geometry.radius}px`,
         }}
       >
         <div
@@ -813,7 +993,11 @@ export default function App({ state, now, offline, actions }) {
                   slide === 0 ? "terrarium-slide--active" : ""
                 }`}
               >
-                <TodoSlide todo={state.todo} corner={corner} actions={actions} />
+                <TodoSlide
+                  todo={state.todo}
+                  corner={corner}
+                  actions={actions}
+                />
               </div>
               <div
                 className={`terrarium-slide h-full w-1/2 ${
