@@ -19,6 +19,7 @@ import {
 } from "./state";
 import { Application, Container, Graphics } from "pixi.js";
 import {
+  requestTerrariumRefresh,
   requestTerrariumSync,
   sendTerrariumCommand
 } from "./terrarium-api.js";
@@ -90,6 +91,7 @@ function Overlay() {
 
   const running = state?.work.state === WORK_STATE.WORKING;
   const widgetOpen = state?.view.mode === "expanded";
+  const clockNow = now + (state?.clockOffsetMs ?? 0);
 
   function refreshConfig() {
     syncConfig().then((result) => {
@@ -120,12 +122,19 @@ function Overlay() {
       if (document.visibilityState !== "visible") return;
 
       setNow(Date.now());
-      syncPomodoro();
-      // visibility is the fallback when the service worker is asleep
-      refreshConfig();
+      syncPomodoro(
+        Date.now() + (stateRef.current?.clockOffsetMs ?? 0)
+      );
+      // visibility/online is the fallback when the service worker is asleep
+      requestTerrariumRefresh();
+    }
+
+    function handleOnline() {
+      requestTerrariumRefresh();
     }
 
     document.addEventListener("visibilitychange", handleVisible);
+    window.addEventListener("online", handleOnline);
     loadAuth().then(setAuth);
     requestTerrariumSync();
     loadState().then((current) => {
@@ -138,6 +147,7 @@ function Overlay() {
       stopState();
       stopAuth();
       document.removeEventListener("visibilitychange", handleVisible);
+      window.removeEventListener("online", handleOnline);
     };
   }, []);
 
@@ -147,8 +157,14 @@ function Overlay() {
     setNow(Date.now());
 
     const tick = setInterval(() => setNow(Date.now()), 1000);
+    const refresh = setInterval(() => {
+      if (document.visibilityState === "visible") requestTerrariumRefresh();
+    }, 12_000);
 
-    return () => clearInterval(tick);
+    return () => {
+      clearInterval(tick);
+      clearInterval(refresh);
+    };
   }, [auth, running, widgetOpen]);
 
   useEffect(() => {
@@ -209,12 +225,20 @@ function Overlay() {
   useEffect(() => {
     if (!state || state.work.state !== WORK_STATE.WORKING) return;
 
-    const endAt = workdayEnd(now, state.pomodoro.endTime, state.config.timezone);
-    const phaseDue = state.pomodoro.endsAt !== null && now >= state.pomodoro.endsAt;
-    const dayDue = endAt !== null && now >= endAt;
+    const endAt = workdayEnd(
+      clockNow,
+      state.pomodoro.endTime,
+      state.config.timezone
+    );
+    const phaseDue =
+      state.pomodoro.endsAt !== null && clockNow >= state.pomodoro.endsAt;
+    const dayDue = endAt !== null && clockNow >= endAt;
 
-    if (phaseDue || dayDue) syncPomodoro();
-  }, [state, now]);
+    if (phaseDue || dayDue) {
+      syncPomodoro(clockNow);
+      requestTerrariumRefresh();
+    }
+  }, [state, clockNow]);
 
   useEffect(() => {
     if (state) publishWorkState(state.work);
@@ -281,7 +305,7 @@ function Overlay() {
     <>
       <App
         state={state}
-        now={now}
+        now={clockNow}
         offline={offline}
         actions={{
           commitHeight: (height) => setView({ height }),

@@ -124,7 +124,8 @@ export function subscribePomodoroRealtime({
 
         if (cancelled || !client) return;
 
-        client.realtime.setAuth(jwt);
+        await client.realtime.setAuth(jwt);
+        if (cancelled) return;
         scheduleTokenRefresh();
       } catch (error) {
         if (cancelled || error?.status === 401) return;
@@ -158,7 +159,9 @@ export function subscribePomodoroRealtime({
         if (cancelled) return;
       }
 
-      client.realtime.setAuth(jwt);
+      await client.realtime.setAuth(jwt);
+
+      if (cancelled) return;
 
       const current = client.channel(`terrarium:${userId ?? "user"}`);
       channel = current;
