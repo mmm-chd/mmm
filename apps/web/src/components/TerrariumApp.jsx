@@ -17,6 +17,7 @@ import { WorkSchedule } from "@/components/panels/WorkSchedule";
 import { PomodoroSettings } from "@/components/panels/PomodoroSettings";
 import { CollectionScene } from "@/components/scene/CollectionScene";
 import { usePomodoro } from "@/hooks/usePomodoro";
+import { GrowthLoading } from "@/components/loading/GrowthLoading";
 
 const SETTINGS_TABS = [
   { id: "schedule", label: "WORK HOURS" },
@@ -27,6 +28,7 @@ export function TerrariumApp() {
   const { logout } = useAuth();
   const world = useTerrariumWorld();
   const pomodoro = usePomodoro();
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
   // Activity state
   const [activeTab, setActiveTab] = useState(ACTIVITY_TABS[0].id);
@@ -216,7 +218,7 @@ export function TerrariumApp() {
 
       <button
         type="button"
-        onClick={logout}
+        onClick={() => setLogoutDialogOpen(true)}
         className="fixed right-5 top-5 z-[130] flex items-center gap-2 px-4 py-3 text-xs font-bold tracking-wider text-[var(--color-paper-raised)] transition-transform hover:-translate-y-1 active:translate-y-1"
         style={{
           fontFamily: "var(--font-pixel, ui-monospace, monospace)",
@@ -297,6 +299,59 @@ export function TerrariumApp() {
           onReset={() => setSceneOverrides({})}
         />
       )}
+
+      {logoutDialogOpen && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-[#1c241c]/65 p-5"
+          onClick={() => setLogoutDialogOpen(false)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="logout-title"
+            aria-describedby="logout-description"
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-[360px] border-[4px] border-[#2b1a12] bg-[#8a5330] p-[5px] shadow-[6px_6px_0_#2b1a12]"
+          >
+            <div className="border-[3px] border-[#2b1a12] bg-[#e8c690] p-5 text-center">
+              <div className="mb-4 text-3xl">🚪</div>
+
+              <h2
+                id="logout-title"
+                className="font-pixel text-[15px] font-bold uppercase text-[#3d2519]"
+              >
+                Leaving already?
+              </h2>
+
+              <p
+                id="logout-description"
+                className="mt-3 text-xs leading-6 text-[#68452c]"
+              >
+                Are you sure you want to log out from your little world?
+              </p>
+
+              <div className="mt-6 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setLogoutDialogOpen(false)}
+                  className="font-pixel flex-1 border-[3px] border-[#2b1a12] bg-[#a6683c] px-3 py-3 text-[10px] font-bold text-[#fff3d0] shadow-[0_3px_0_#2b1a12] active:translate-y-[3px] active:shadow-none"
+                >
+                  CANCEL
+                </button>
+
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="font-pixel flex-1 border-[3px] border-[#2b1a12] bg-[#d77b4b] px-3 py-3 text-[10px] font-bold text-[#fff3d0] shadow-[0_3px_0_#2b1a12] active:translate-y-[3px] active:shadow-none"
+                >
+                  LOG OUT
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {world.completingActivityId !== null && <GrowthLoading />}
     </AppShell>
   );
 }
