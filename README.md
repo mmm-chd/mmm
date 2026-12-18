@@ -1,16 +1,12 @@
 <div align="center">
 
-<!--
-Logo: save the brand mark to docs/assets/logo/techcom-logo.png,
-then replace this comment with:
-<img src="docs/assets/logo/techcom-logo.png" alt="TechCom logo" width="110" />
--->
+<img src="docs/assets/logo/app-icon.svg" alt="Hesper logo" width="96" />
 
-# TechCom
+# Hesper
 
 **Your Productivity Companion, Right Where You Work.**
 
-A pnpm + Turborepo monorepo with Next.js applications for the website and API, plus a Vite + React browser extension.
+Web app interaktif untuk menemani hari kerjamu, didukung API Next.js, extension browser, dan paket JavaScript bersama di dalam satu monorepo pnpm + Turborepo.
 
 <br />
 
@@ -24,96 +20,117 @@ A pnpm + Turborepo monorepo with Next.js applications for the website and API, p
 [![ESLint](https://img.shields.io/badge/ESLint-10-4B32C3?style=flat-square&logo=eslint&logoColor=white)](https://eslint.org)
 
 <!--
-Hero visual: save a product preview to docs/assets/banners/hero.png
-(recommended 1600x600), then replace this comment with:
-<img src="docs/assets/banners/hero.png" alt="TechCom product preview" width="100%" />
+Hero visual: simpan pratinjau produk ke docs/assets/banners/hero.png
+(rekomendasi 1600x600), lalu ganti komentar ini dengan:
+<img src="docs/assets/banners/hero.png" alt="Hesper product preview" width="100%" />
 -->
 
 </div>
 
 ---
 
-## About
+## Tentang
 
-## Core Features
+### Masalah
 
-## System Architecture
+Pekerjaan kantor fisik masih dominan, tetapi remote dan hybrid work kini menjadi bagian tetap dari cara orang bekerja. Fleksibilitas itu datang dengan biaya: batas fisik yang dulu memisahkan kerja dan kehidupan pribadi ikut hilang. Tidak ada perjalanan pulang, tidak ada ritual penutup hari, dan tidak ada jadwal kantor yang menandai kapan kerja selesai. Jam kerja melebur ke waktu pribadi — **work-life blur**.
 
-## Technology Stack
+Dampaknya terlihat pada kesejahteraan. Laporan global Gallup 2026 mencatat hanya 33% pekerja full remote yang _thriving_, sementara 67% _struggling_ atau _suffering_ ([sumber](https://www.hrstacks.com/remote-work-statistics/)).
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Web** | Next.js 16.5, React 19.3, Tailwind CSS 4.1, JavaScript |
-| **API** | Next.js 16.5, React 19.3, CSS Modules, JavaScript |
-| **Extension** | React 19.3, Vite 6.3, Chromium Side Panel (Manifest V3), JavaScript |
-| **Shared** | `@techcom/shared` JavaScript package |
-| **Tooling** | pnpm 12.26, Turborepo 2.5, ESLint 10 |
-| **Runtime** | Node.js 22 (`.nvmrc`), minimum `>= 20.9.0` |
+### Apa itu Hesper?
 
-## Project Structure
+Hesper adalah **digital life companion** yang menemui pekerja remote tepat di tempat mereka bekerja: browser. Hesper menggabungkan web app interaktif dengan extension ringan:
+
+- **Saat jam kerja** — Pomodoro timer yang dapat dipersonalisasi berjalan di extension, di atas tools yang sudah dipakai. Ritme fokus mengikuti preferensi pengguna, bukan SOP kantor yang kaku.
+- **Saat jam kerja selesai** — **Personal Terrarium Growth** mengubah akhir hari kerja menjadi transisi yang lembut. Aktivitas opsional, aktif maupun pasif, menciptakan jeda antara kerja dan waktu setelah kerja; menyelesaikannya menumbuhkan terrarium pribadi sekaligus membangun kebiasaan.
+- **Personalisasi** — preferensi onboarding membentuk aktivitas dan pengalaman, sehingga rutinitas dan terrarium tiap pengguna berbeda.
+
+## Fitur Utama
+
+| Fitur                             | Apa yang dilakukan                                                                                                                                                                                                    |
+| :-------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pomodoro fleksibel**            | Timer fokus dan istirahat dengan durasi kerja, durasi istirahat, jumlah set, jam kerja, dan timezone yang bisa diatur sendiri.                                                                                        |
+| **Extension di atas tools kerja** | Widget ringkas yang tampil di atas halaman web yang sedang dibuka, dengan tampilan minimized/expanded serta slide To-do dan Pomodoro.                                                                                 |
+| **Personal Terrarium Growth**     | Setelah jam kerja berakhir, aktivitas opsional dari empat kategori (Gerak badan, Terhubung, Tenang, Kreatif) menjadi jeda; tiap penyelesaian menumbuhkan tanaman (seed → sprout → leaf → bloom), maksimal 3 per hari. |
+| **Berbasis preferensi**           | Pertanyaan onboarding membentuk aktivitas dan pengalaman yang ditampilkan untuk tiap pengguna.                                                                                                                        |
+
+## Arsitektur Sistem
+
+## Teknologi
+
+| Lapisan       | Teknologi                                                                       |
+| :------------ | :------------------------------------------------------------------------------ |
+| **Web**       | Next.js 16.5, React 19.3, Tailwind CSS 4.1, JavaScript                          |
+| **API**       | Next.js 16.5, React 19.3, CSS Modules, JavaScript                               |
+| **Extension** | React 19.3, Vite 6.3, Chromium MV3 (content script overlay + popup), JavaScript |
+| **Shared**    | `@techcom/shared` paket JavaScript                                              |
+| **Tooling**   | pnpm 12.26, Turborepo 2.5, ESLint 10                                            |
+| **Runtime**   | Node.js 22 (`.nvmrc`), minimum `>= 20.9.0`                                      |
+
+## Struktur Proyek
 
 ```text
-techcom/
+hesper/
 ├── apps/
-│   ├── api/                      # Next.js App Router application (Backend API)
+│   ├── api/                      # Aplikasi Next.js App Router (Backend API)
 │   │   ├── src/app/
 │   │   ├── public/
 │   │   └── package.json
 │   │
-│   ├── web/                      # Next.js App Router application (Frontend Website)
-│   │   ├── src/app/              # Pages, layout, and Tailwind styles
+│   ├── web/                      # Aplikasi Next.js App Router (Website Frontend)
+│   │   ├── src/app/              # Halaman, layout, dan style Tailwind
 │   │   └── package.json
 │   │
-│   └── extension/                # Chromium MV3 side panel (React + Vite)
+│   └── extension/                # Extension Chromium MV3 (React + Vite)
 │       ├── src/
 │       ├── public/manifest.json
 │       ├── vite.config.js
 │       └── package.json
 │
 ├── packages/
-│   └── shared/                   # @techcom/shared JavaScript package
+│   └── shared/                   # Paket JavaScript @techcom/shared
 │       ├── src/
 │       └── package.json
 │
 ├── docs/
-│   └── assets/                   # README visual assets
+│   └── assets/                   # Aset visual README
 │
-├── .nvmrc                        # Node.js version
-├── eslint.config.js              # Root ESLint configuration
-├── turbo.json                    # Turborepo task pipeline
-├── pnpm-workspace.yaml           # pnpm workspace configuration
-├── package.json                  # Root scripts and tooling
-└── pnpm-lock.yaml                # Workspace dependency lockfile
+├── .nvmrc                        # Versi Node.js
+├── eslint.config.js              # Konfigurasi ESLint root
+├── turbo.json                    # Pipeline task Turborepo
+├── pnpm-workspace.yaml           # Konfigurasi workspace pnpm
+├── package.json                  # Script dan tooling root
+└── pnpm-lock.yaml                # Lockfile dependensi workspace
 ```
 
-The extension currently targets Chromium's native Side Panel API (Manifest V3). Firefox is not configured.
+Extension saat ini berjalan sebagai content script overlay Manifest V3 di semua halaman web, dilengkapi popup dan halaman options. Firefox belum dikonfigurasi.
 
-## Getting Started
+## Memulai
 
-### Prerequisites
+### Prasyarat
 
-| Requirement | Version |
-| :--- | :--- |
-| [Node.js](https://nodejs.org) | `22` (`.nvmrc`), minimum `>= 20.9.0` (required by Next.js 16) |
-| [pnpm](https://pnpm.io) | `12.26.0` (pinned in `package.json`) |
+| Kebutuhan                     | Versi                                                        |
+| :---------------------------- | :----------------------------------------------------------- |
+| [Node.js](https://nodejs.org) | `22` (`.nvmrc`), minimum `>= 20.9.0` (dibutuhkan Next.js 16) |
+| [pnpm](https://pnpm.io)       | `12.26.0` (dipin di `package.json`)                          |
 
-Enable the pinned package manager through Corepack:
+Aktifkan package manager yang dipin melalui Corepack:
 
 ```bash
 corepack enable
 ```
 
-### Installation
+### Instalasi
 
-Install every workspace dependency from the repository root:
+Pasang seluruh dependensi workspace dari root repository:
 
 ```bash
 pnpm install
 ```
 
-### Running Locally
+### Menjalankan Secara Lokal
 
-Run each application from the repository root:
+Jalankan tiap aplikasi dari root repository:
 
 ```bash
 pnpm --filter @techcom/web dev
@@ -121,17 +138,17 @@ pnpm --filter @techcom/api dev
 pnpm --filter @techcom/extension dev
 ```
 
-| Application | URL |
-| :--- | :--- |
-| Web | [http://localhost:3000](http://localhost:3000) |
-| API | [http://localhost:3001](http://localhost:3001) |
+| Aplikasi  | URL                                            |
+| :-------- | :--------------------------------------------- |
+| Web       | [http://localhost:3000](http://localhost:3000) |
+| API       | [http://localhost:3001](http://localhost:3001) |
 | Extension | [http://localhost:5173](http://localhost:5173) |
 
-`pnpm dev` runs all workspace dev servers. Web uses port 3000 and the API uses port 3001, so they can run together.
+`pnpm dev` menjalankan semua dev server workspace. Web memakai port 3000 dan API memakai port 3001, sehingga keduanya bisa berjalan bersamaan.
 
-| Command | Description |
-| :--- | :--- |
-| `pnpm dev` | Run all workspace dev servers (web on 3000, API on 3001) |
-| `pnpm build` | Build all workspaces |
-| `pnpm lint` | Lint all workspaces |
-| `pnpm typecheck` | Placeholder; the applications are JavaScript |
+| Command          | Deskripsi                                                      |
+| :--------------- | :------------------------------------------------------------- |
+| `pnpm dev`       | Jalankan semua dev server workspace (web di 3000, API di 3001) |
+| `pnpm build`     | Build semua workspace                                          |
+| `pnpm lint`      | Lint semua workspace                                           |
+| `pnpm typecheck` | Placeholder; aplikasi memakai JavaScript                       |
