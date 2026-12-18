@@ -1,4 +1,8 @@
 import { randomBytes } from "node:crypto";
+import {
+  isRetryableTransactionError,
+  waitBeforeTransactionRetry
+} from "../../lib/retry.js";
 import { BIOME_IDS } from "../../domain/biome/catalog.js";
 import { selectBiome } from "../../domain/biome/gacha.js";
 import { resolveDefinitions } from "../../domain/terrarium/registry.js";
@@ -232,22 +236,32 @@ async function createNext(userId, options) {
 export async function ensureActive(userId, options = {}) {
   const { repository = prismaRepository, ...rest } = options;
 
-  try {
-    return await repository.transaction(async (tx) => {
-      const existing = await repository.findActive(userId, tx);
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await repository.transaction(
+        async (tx) => {
+          const existing = await repository.findActive(userId, tx);
 
-      if (existing) return existing;
+          if (existing) return existing;
 
-      return createNext(userId, { repository, tx, ...rest });
-    });
-  } catch (error) {
-    if (error?.code === "P2002") {
-      const active = await repository.findActive(userId);
+          return createNext(userId, { repository, tx, ...rest });
+        },
+        { maxWait: 10_000, timeout: 15_000 }
+      );
+    } catch (error) {
+      if (error?.code === "P2002") {
+        const active = await repository.findActive(userId);
 
-      if (active) return active;
+        if (active) return active;
+      }
+
+      if (isRetryableTransactionError(error) && attempt < 2) {
+        await waitBeforeTransactionRetry(attempt);
+        continue;
+      }
+
+      throw error;
     }
-
-    throw error;
   }
 }
 
