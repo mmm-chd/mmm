@@ -11,6 +11,15 @@ export const pomodoroService = {
     });
   },
 
+  // Membuat JWT singkat untuk Supabase Realtime.
+  async getRealtimeToken({ token, signal } = {}) {
+    return apiRequest("/api/realtime/token", {
+      method: "GET",
+      token,
+      signal,
+    });
+  },
+
   // Mengubah konfigurasi Pomodoro.
   async updateConfig({
     token,
@@ -27,6 +36,7 @@ export const pomodoroService = {
       method: "PUT",
       token,
       signal,
+      expectedStatuses: [409, 422],
       body: {
         workMinutes,
         breakMinutes,
@@ -51,6 +61,7 @@ export const pomodoroService = {
       method: "POST",
       token,
       signal,
+      expectedStatuses: [409],
       body: {
         actionId: crypto.randomUUID(),
         expectedRevision,

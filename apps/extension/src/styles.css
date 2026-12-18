@@ -3,13 +3,32 @@
 @source "../public/options.html";
 @source "../public/popup.html";
 :host {
+  /* Product palette. Keep in sync with apps/web/src/app/globals.css and
+     apps/extension/public/tokens.css. */
+  --color-ink: #2a1a14;
+  --color-paper: #f5f5ed;
+  --color-paper-raised: #fff8e7;
+  --color-primary: #3f7d4e;
+  --color-primary-hover: #2f623c;
+  --color-primary-on-dark: #a2bd8b;
+  --color-accent: #eaa640;
+  --color-accent-light: #f8c765;
+  --color-wood: #7a4a2f;
+  --color-wood-light: #a86c43;
+  --color-wood-dark: #4f2e20;
+  --color-soil: #3f291f;
+  --color-focus: #d4f56a;
+  --color-secondary: #7d6b56;
+  --color-dim: #a08f79;
+  --color-danger: #b4675e;
+
   display: block;
   width: 100%;
   height: 100%;
   font-family: Arial, sans-serif;
   /* Pins inherited text size so a page's root font-size cannot scale the UI. */
   font-size: 16px;
-  color: #354936;
+  color: var(--color-ink);
 }
 
 * {

@@ -3,9 +3,31 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Application, Container, Graphics } from "pixi.js";
+import { BIOMES } from "@/config/biomes";
 
 const WORLD_WIDTH = 1280;
 const WORLD_HEIGHT = 720;
+const EMPTY_ARCHIVE = Object.freeze([]);
+const EMPTY_BIOMES = Object.freeze([]);
+
+const JAR_PALETTE = {
+  forest: { plant: 0x5c9134, soil: 0x6b4a2f },
+  desert: { plant: 0x9ca55d, soil: 0xc9a66b },
+  tropical: { plant: 0x2f8f6f, soil: 0x52372c },
+};
+
+function formatArchiveDate(value) {
+  if (!value) return "-";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+
+  return date.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 const SHELF = {
   x: 330,
@@ -328,10 +350,44 @@ function createRoomDetails(scene) {
 }
 
 /* =========================================================
+   ARCHIVED JARS
+========================================================= */
+
+function drawShelfJars(scene, archive, slots) {
+  const items = Array.isArray(archive) ? archive : [];
+
+  items.slice(0, slots.length).forEach((item, index) => {
+    const slot = slots[index];
+    const palette = JAR_PALETTE[item.biomeId] ?? JAR_PALETTE.forest;
+    const jarWidth = Math.max(36, Math.min(64, slot.width - 28));
+    const jarHeight = Math.max(44, Math.min(72, slot.height - 32));
+    const left = slot.centerX - jarWidth / 2;
+    const top = slot.y + 18 + (slot.height - 32 - jarHeight) / 2;
+
+    rect(scene, left - 4, top + jarHeight, jarWidth + 8, 5, 0x34251c, 0.25);
+    rect(scene, left - 4, top, jarWidth + 8, 8, 0x8a6b47);
+    rect(scene, left, top + 8, jarWidth, jarHeight - 8, 0xcfe8d8, 0.55);
+    rect(scene, left + 4, top + jarHeight - 18, jarWidth - 8, 12, palette.soil, 0.9);
+
+    const plantWidth = Math.max(10, Math.round(jarWidth * 0.35));
+    rect(
+      scene,
+      slot.centerX - plantWidth / 2,
+      top + 18,
+      plantWidth,
+      jarHeight - 36,
+      palette.plant,
+      0.9,
+    );
+    rect(scene, left + 4, top + 12, 3, jarHeight * 0.55, 0xffffff, 0.2);
+  });
+}
+
+/* =========================================================
    COMPLETE ROOM
 ========================================================= */
 
-function createCollectionRoom(onSlotClick) {
+function createCollectionRoom(onSlotClick, archive) {
   const scene = new Container();
 
   createWall(scene);
@@ -342,7 +398,8 @@ function createCollectionRoom(onSlotClick) {
   createFloorPlant(scene);
   createRug(scene);
 
-  createShelfSlots(scene, onSlotClick);
+  const slots = createShelfSlots(scene, onSlotClick);
+  drawShelfJars(scene, archive, slots);
 
   return scene;
 }
@@ -351,7 +408,11 @@ function createCollectionRoom(onSlotClick) {
    PIXI SCENE
 ========================================================= */
 
-export function CollectionScene() {
+export function CollectionScene({
+  archive = EMPTY_ARCHIVE,
+  biomes = EMPTY_BIOMES,
+  collection = null,
+}) {
   const containerRef = useRef(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
 
@@ -487,7 +548,7 @@ export function CollectionScene() {
         app.stage.addChild(viewport);
         viewport.addChild(camera);
 
-        const room = createCollectionRoom(handleSlotClick);
+        const room = createCollectionRoom(handleSlotClick, archive);
         camera.addChild(room);
 
         /* -------------------------------------
@@ -615,7 +676,7 @@ export function CollectionScene() {
 
       destroyApp();
     };
-  }, []);
+  }, [archive]);
 
   /* -----------------------------------------
      BACK TO SHELF
@@ -629,28 +690,66 @@ export function CollectionScene() {
     );
   };
 
+  const biomeLabels = new Map(
+    (Array.isArray(biomes) ? biomes : []).map((biome) => [
+      biome.id,
+      biome.label,
+    ]),
+  );
+  const selectedItem =
+    selectedSlot !== null ? archive[selectedSlot - 1] ?? null : null;
+  const selectedBiomeLabel = selectedItem
+    ? biomeLabels.get(selectedItem.biomeId) ??
+      BIOMES[selectedItem.biomeId]?.label ??
+      selectedItem.biomeId
+    : "";
+  const selectedCollectionItem = selectedItem
+    ? (collection?.items ?? []).find(
+        (item) => item.biomeId === selectedItem.biomeId,
+      )
+    : null;
+  const collectionCount = Array.isArray(collection?.items)
+    ? collection.items.length
+    : 0;
+
   return (
     <div
       ref={containerRef}
       className="absolute inset-0 h-full w-full overflow-hidden"
     >
-      {selectedSlot !== null && (
+      {selectedSlot !== null ? (
         <div className="absolute inset-0 z-20 pointer-events-none p-6">
 
           {/* INFO SLOT */}
           <div className="absolute left-6 top-6 border-2 border-[#60432f] bg-[#e4d3a7] px-5 py-3 shadow-[4px_4px_0_#60432f]">
             <div className="flex flex-col gap-1">
-              <span className="font-mono text-xs text-[#856345]">
+              <span className="font-mono text-xs text-[var(--color-wood-light)]">
                 COLLECTION SLOT
               </span>
 
-              <span className="font-mono text-xl font-bold text-[#533b2b]">
+              <span className="font-mono text-xl font-bold text-[var(--color-wood-dark)]">
                 SLOT {String(selectedSlot).padStart(2, "0")}
               </span>
 
-              <span className="font-mono text-xs text-[#856345]">
-                EMPTY — WAITING FOR TERRARIUM
-              </span>
+              {selectedItem ? (
+                <>
+                  <span className="font-mono text-sm font-bold text-[var(--color-wood-dark)]">
+                    {selectedBiomeLabel}
+                  </span>
+                  <span className="font-mono text-xs text-[var(--color-wood-light)]">
+                    COMPLETED {formatArchiveDate(selectedItem.completedAt)}
+                  </span>
+                  {selectedCollectionItem && (
+                    <span className="font-mono text-xs text-[var(--color-wood-light)]">
+                      OBTAINED {selectedCollectionItem.obtainedCount}x
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="font-mono text-xs text-[var(--color-wood-light)]">
+                  EMPTY — WAITING FOR TERRARIUM
+                </span>
+              )}
             </div>
           </div>
 
@@ -658,10 +757,24 @@ export function CollectionScene() {
           <button
             type="button"
             onClick={handleBack}
-            className="pointer-events-auto absolute right-6 top-6 border-2 border-[#493322] bg-[#b9824e] px-5 py-3 font-mono text-sm font-bold text-[#fff0ce] shadow-[4px_4px_0_#493322] transition-transform hover:-translate-y-1 active:translate-y-0"
+            className="pointer-events-auto absolute right-6 top-6 border-2 border-[var(--color-ink)] bg-[var(--color-wood)] px-5 py-3 font-mono text-sm font-bold text-[var(--color-paper-raised)] shadow-[4px_4px_0_var(--color-ink)] transition-transform hover:-translate-y-1 active:translate-y-0"
           >
             ← BACK TO SHELF
           </button>
+        </div>
+      ) : (
+        <div className="pointer-events-none absolute left-6 top-6 z-10 border-2 border-[#60432f] bg-[#e4d3a7] px-5 py-3 shadow-[4px_4px_0_#60432f]">
+          <div className="flex flex-col gap-1">
+            <span className="font-mono text-xs text-[var(--color-wood-light)]">
+              COLLECTION
+            </span>
+            <span className="font-mono text-sm font-bold text-[var(--color-wood-dark)]">
+              BIOMES {collectionCount}/{biomes.length}
+            </span>
+            <span className="font-mono text-xs text-[var(--color-wood-light)]">
+              ARCHIVED {archive.length} · PULLS {collection?.pity?.totalPulls ?? 0}
+            </span>
+          </div>
         </div>
       )}
     </div>

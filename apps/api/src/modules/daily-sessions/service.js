@@ -1,12 +1,18 @@
 import { logicalDate } from "../../domain/time/logical-date.js";
 import {
   ACTIVITY_KINDS,
-  activeActivitiesByKind
+  FOG_ACTIVITY_ID,
+  activeActivitiesByKind,
+  getActivity
 } from "../../domain/activity/catalog.js";
 import {
   preferenceTagsFromAnswers,
   selectActivity
 } from "../../domain/assignment/select.js";
+import {
+  isRetryableTransactionError,
+  waitBeforeTransactionRetry
+} from "../../lib/retry.js";
 import * as prismaRepository from "./repository.js";
 import * as prismaPreferences from "../onboarding/repository.js";
 
@@ -43,12 +49,44 @@ export async function ensureAssignmentsInTransaction(
 
   await repository.lockSession(session.id, tx);
 
-  if (session.assignments.length === ASSIGNMENTS_PER_DAY) return session;
+  const hasFogAssignment = session.assignments.some(
+    (assignment) => assignment.activityId === FOG_ACTIVITY_ID
+  );
 
-  // 1-3 rows mean a partial/corrupt state; assignments are reproducible.
+  if (session.assignments.length === ASSIGNMENTS_PER_DAY) {
+    if (hasFogAssignment) return session;
+
+    // Backfill without deleting completed assignments. Prefer the calm slot
+    // so the remaining assignments still cover distinct kinds when possible.
+    const openAssignment =
+      session.assignments.find(
+        (assignment) =>
+          !assignment.completion &&
+          getActivity(assignment.activityId)?.kind === "calm"
+      ) ??
+      session.assignments.find((assignment) => !assignment.completion);
+
+    if (!openAssignment) return session;
+
+    await repository.deleteAssignment(openAssignment.id, tx);
+    await repository.createAssignments(
+      [
+        {
+          dailySessionId: session.id,
+          activityId: FOG_ACTIVITY_ID,
+          position: openAssignment.position
+        }
+      ],
+      tx
+    );
+
+    return repository.findSessionWithAssignments(userId, date, tx);
+  }
+
+  // Regenerate incomplete assignments.
   if (session.assignments.length > 0) {
     console.warn(
-      "Terrarium: partial daily assignments regenerated.",
+      "Terrarium: incomplete daily assignments regenerated.",
       session.id
     );
     await repository.deleteAssignments(session.id, tx);
@@ -60,13 +98,16 @@ export async function ensureAssignmentsInTransaction(
   const rows = [];
 
   for (const kind of ACTIVITY_KINDS) {
-    const selected = selectActivity({
-      candidates: activeActivitiesByKind(kind),
-      preferenceTags,
-      userId,
-      date: key,
-      kind
-    });
+    const selected =
+      kind === "calm"
+        ? getActivity(FOG_ACTIVITY_ID)
+        : selectActivity({
+            candidates: activeActivitiesByKind(kind),
+            preferenceTags,
+            userId,
+            date: key,
+            kind
+          });
 
     if (selected) {
       rows.push({
@@ -93,11 +134,27 @@ export async function currentSession(
 ) {
   const date = logicalDate(now);
 
-  await ensureSessionRow(userId, date, repository);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await ensureSessionRow(userId, date, repository);
 
-  return repository.transaction((tx) =>
-    ensureAssignmentsInTransaction(userId, date, { tx, repository, preferences })
-  );
+      const session = await repository.transaction((tx) =>
+        ensureAssignmentsInTransaction(userId, date, {
+          tx,
+          repository,
+          preferences
+        })
+      );
+
+      if (session) return session;
+    } catch (error) {
+      if (!isRetryableTransactionError(error) || attempt === 2) throw error;
+    }
+
+    if (attempt < 2) await waitBeforeTransactionRetry(attempt);
+  }
+
+  throw new Error("Daily session could not be loaded.");
 }
 
 /** Client-facing shape of the current session. */
@@ -109,7 +166,8 @@ export async function currentSessionView(userId, options = {}) {
     date: session.date.toISOString().slice(0, 10),
     activities: session.assignments.map((assignment) => ({
       activityId: assignment.activityId,
-      position: assignment.position
+      position: assignment.position,
+      completed: Boolean(assignment.completion)
     }))
   };
 }

@@ -11,6 +11,7 @@
     "typecheck": "node -e \"console.log('JavaScript app: no TypeScript check configured')\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@techcom/shared": "workspace:*",
     "next": "16.5.0",
     "pixi.js": "^8.23.0",

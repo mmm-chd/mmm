@@ -18,6 +18,13 @@ test("isAllowedOrigin permits extension and local web origins in development", (
     true
   );
   assert.equal(
+    isAllowedOrigin("http://127.0.0.1:3000", {
+      nodeEnv: "development",
+      webOrigin: "http://localhost:3000"
+    }),
+    true
+  );
+  assert.equal(
     isAllowedOrigin("https://example.com", { nodeEnv: "development" }),
     false
   );
@@ -59,11 +66,13 @@ test("isAllowedOrigin rejects a missing origin", () => {
   assert.equal(isAllowedOrigin(null, { nodeEnv: "development" }), false);
 });
 
-test("corsHeaders reflects the origin and allows auth headers", () => {
+test("corsHeaders reflects the origin and allows request headers", () => {
   const headers = corsHeaders(EXTENSION);
 
   assert.equal(headers["Access-Control-Allow-Origin"], EXTENSION);
   assert.match(headers["Access-Control-Allow-Headers"], /Authorization/);
+  assert.match(headers["Access-Control-Allow-Headers"], /Idempotency-Key/);
   assert.match(headers["Access-Control-Allow-Methods"], /OPTIONS/);
+  assert.match(headers["Access-Control-Allow-Methods"], /DELETE/);
   assert.equal(headers.Vary, "Origin");
 });

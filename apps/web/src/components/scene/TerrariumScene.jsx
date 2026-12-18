@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Application, Container, Graphics } from "pixi.js";
 
 import { createGlassFogLayer } from "./layers/GlassFogLayer";
@@ -69,18 +69,22 @@ function createRoomLayer() {
 // Membuat seluruh scene terrarium.
 
 
-function createScene(
-  config,
-  plants,
-  foundationStep,
-  foliageStep,
-  grassStep,
-  fireflyStep,
-  treeStep,
-  bambooStep,
-  logStep,
-
-) {
+function createScene(config, props = {}, ticker) {
+  const {
+    plants = [],
+    foundationStep = 0,
+    grassStep = 0,
+    fireflyStep = 0,
+    treeStep = 0,
+    bambooStep = 0,
+    lanternStep = 0,
+    logStep = 0,
+    houseStep = 0,
+    leafStep = 0,
+    flowerStep = 0,
+    glassStep = 0,
+    onGlassCleared = null,
+  } = props;
   const scene = new Container();
 
   scene.addChild(createRoomLayer());
@@ -91,7 +95,9 @@ function createScene(
   const areaWidth = right - left;
   const areaHeight = surfaceY - top;
 
-  const glassFog = createGlassFogLayer(config);
+  const glassFog = createGlassFogLayer(config, {
+    onCleared: onGlassCleared,
+  });
 
   // Foundation
   const foundation = createFoundationLayer(
@@ -103,6 +109,7 @@ function createScene(
     offsetY: -5,
     tilt: -15,
   });
+  log.setPhase(logStep, ticker);
   const bamboo = createBambooLayer(config, [
     // Rumpun kiri
     { offsetX: -345, offsetY: -20, scale: 0.90 },
@@ -118,6 +125,7 @@ function createScene(
 
   // House
   const house = createHouseLayer(config);
+  house.setPhase(houseStep, ticker);
   const trees = createTreeLayer(config, [
     // Forest belakang
     {
@@ -148,12 +156,14 @@ function createScene(
     offsetY: -25,
     tilt: -7,
   });
+  lantern.setPhase(lanternStep, ticker);
   // Foliage
   const foliage = createFoliageLayer(plants, config);
   const leaf = createLeafLayer(config, {
     offsetX: 1700,
     offsetY: -10,
   });
+  leaf.setPhase(leafStep, ticker);
   // Mask foliage
   const foliageMask = new Graphics();
 
@@ -200,6 +210,8 @@ function createScene(
     offsetY: 250,
     autoBloom: false,
   });
+  flowers.setPhase(flowerStep);
+  glassFog.setPhase(glassStep, ticker);
 
   // Posisi kedua layer rumput harus sama.
   grass.grassBack.position.set(left, top + 15);
@@ -285,6 +297,7 @@ export function TerrariumScene({
   leafStep=0,
   flowerStep=0,
   glassStep=0,
+  onGlassCleared,
   jarSeed = 20261208,
 }) {
   const hostRef = useRef(null);
@@ -298,15 +311,28 @@ export function TerrariumScene({
 
   // Simpan props terbaru agar proses rebuild selalu memakai nilai terbaru
   const propsRef = useRef({});
+  const glassCallbackRef = useRef(onGlassCleared);
+
+  glassCallbackRef.current = onGlassCleared;
+
+  const handleGlassCleared = useCallback(() => {
+    glassCallbackRef.current?.();
+  }, []);
 
   propsRef.current = {
     plants,
     foundationStep,
-    foliageStep,
     grassStep,
     fireflyStep,
     treeStep,
     bambooStep,
+    lanternStep,
+    logStep,
+    houseStep,
+    leafStep,
+    flowerStep,
+    glassStep,
+    onGlassCleared: handleGlassCleared,
     jarShape,
     jarSeed,
   };
@@ -326,33 +352,12 @@ export function TerrariumScene({
       if (disposed || !appRef.current) return;
 
       try {
-        const {
-          plants,
-          foundationStep,
-          foliageStep,
-          grassStep,
-          fireflyStep,
-          treeStep,
-          bambooStep,
-          jarShape,
-          jarSeed,
-        } = propsRef.current;
-
         const config = createJarConfig({
-          shapeId: jarShape,
-          seed: jarSeed,
+          shapeId: propsRef.current.jarShape,
+          seed: propsRef.current.jarSeed,
         });
 
-        const built = createScene(
-          config,
-          plants,
-          foundationStep,
-          foliageStep,
-          grassStep,
-          fireflyStep,
-          treeStep,
-          bambooStep
-        );
+        const built = createScene(config, propsRef.current, pixiApp.ticker);
 
         animationRef.current = built.animatedLayers;
 
@@ -508,14 +513,7 @@ export function TerrariumScene({
     });
 
     try {
-      const built = createScene(
-        config,
-        current.plants,
-        current.foundationStep,
-        current.foliageStep,
-        current.grassStep,
-        current.fireflyStep
-      );
+      const built = createScene(config, current, appRef.current.ticker);
 
       animationRef.current = built.animatedLayers;
 

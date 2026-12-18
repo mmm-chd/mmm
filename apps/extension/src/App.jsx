@@ -468,7 +468,7 @@ function PomodoroSlide({
         className={`pointer-events-auto touch-pan-y relative isolate flex aspect-square items-center justify-center ${
           decorationReady
             ? ""
-            : "rounded-full border border-[#e6e8db] bg-[#f5f5ed] shadow-sm"
+            : "rounded-full border border-[var(--color-secondary)] bg-[var(--color-paper)] shadow-sm"
         }`}
         style={{ width: "min(100%, 100cqh)" }}
       >
@@ -482,7 +482,7 @@ function PomodoroSlide({
             className="left-[18%] top-[18%] -translate-x-1/2 -translate-y-1/2"
           />
           <p
-            className="font-semibold text-[#607c5a]"
+            className="font-semibold text-[var(--color-primary)]"
             style={{
               fontSize: "clamp(9px, 3cqmin, 13px)",
               letterSpacing: "0.16em",
@@ -500,14 +500,14 @@ function PomodoroSlide({
             {formatClock(remaining)}
           </p>
           <p
-            className="mt-[4px] text-[#879080]"
+            className="mt-[4px] text-[var(--color-secondary)]"
             style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
           >
             Set {pomodoro.setIndex} / {pomodoro.totalSets}
           </p>
           {offline ? (
             <p
-              className="mt-[4px] flex items-center gap-[4px] text-[#b4675e]"
+              className="mt-[4px] flex items-center gap-[4px] text-[var(--color-danger)]"
               style={{ fontSize: "clamp(9px, 2.8cqmin, 12px)" }}
             >
               <span className="inline-block h-[6px] w-[6px] rounded-full bg-current" />
@@ -515,7 +515,7 @@ function PomodoroSlide({
             </p>
           ) : null}
           <p
-            className="text-[#879080]"
+            className="text-[var(--color-secondary)]"
             style={{ fontSize: "clamp(10px, 3.4cqmin, 14px)" }}
           >
             {workdayOver
@@ -528,7 +528,7 @@ function PomodoroSlide({
           {work.state === "working" ? (
             <button
               onClick={actions.end}
-              className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50]"
+              className="mt-[8px] rounded-[12px] bg-[var(--color-primary)] font-semibold text-[color:var(--color-paper-raised)] transition-colors duration-[120ms] hover:bg-[var(--color-primary-hover)]"
               style={{
                 padding: "2.2cqmin 5cqmin",
                 fontSize: "clamp(10px, 3.2cqmin, 13px)",
@@ -540,7 +540,7 @@ function PomodoroSlide({
             <button
               onClick={actions.start}
               disabled={startDisabled}
-              className="mt-[8px] rounded-[12px] bg-[#607c5a] font-semibold text-white transition-colors duration-[120ms] hover:bg-[#526c50] disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-[8px] rounded-[12px] bg-[var(--color-primary)] font-semibold text-[color:var(--color-paper-raised)] transition-colors duration-[120ms] hover:bg-[var(--color-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               style={{
                 padding: "2.2cqmin 5cqmin",
                 fontSize: "clamp(10px, 3.2cqmin, 13px)",
@@ -572,7 +572,7 @@ function CarouselNav({ slide, onChange }) {
         >
           <span
             className={`h-[8px] w-[8px] rounded-full ${
-              slide === index ? "bg-[#607c5a]" : "bg-[#c9d1c3]"
+              slide === index ? "bg-[var(--color-primary)]" : "bg-[var(--color-dim)]"
             }`}
           />
         </button>
@@ -930,7 +930,7 @@ export default function App({ state, now, offline, actions }) {
   return (
     <main
       ref={rootRef}
-      className="pointer-events-none flex h-dvh w-full overflow-hidden bg-transparent font-sans text-[#354936]"
+      className="pointer-events-none flex h-dvh w-full overflow-hidden bg-transparent font-sans text-[var(--color-ink)]"
     >
       <section
         className={`terrarium-surface absolute overflow-hidden ${
@@ -946,7 +946,7 @@ export default function App({ state, now, offline, actions }) {
       >
         <div
           aria-hidden="true"
-          className="absolute inset-0 rounded-[inherit] border border-[#e6e8db] bg-[#f5f5ed] transition-opacity duration-300 ease-out motion-reduce:transition-none"
+          className="absolute inset-0 rounded-[inherit] border border-[var(--color-secondary)] bg-[var(--color-paper)] transition-opacity duration-300 ease-out motion-reduce:transition-none"
           style={{ opacity: progress }}
         />
 
@@ -966,7 +966,7 @@ export default function App({ state, now, offline, actions }) {
               onPointerMove={handleDragMove}
               onPointerUp={(event) => finishDrag(event, true)}
               onPointerCancel={(event) => finishDrag(event, false)}
-              className="pointer-events-auto relative h-[4px] w-[40px] cursor-ns-resize touch-none select-none rounded-full bg-[#b9c4b1] before:absolute before:-inset-[12px] before:content-['']"
+              className="pointer-events-auto relative h-[4px] w-[40px] cursor-ns-resize touch-none select-none rounded-full bg-[var(--color-secondary)] before:absolute before:-inset-[12px] before:content-['']"
             />
           </div>
 

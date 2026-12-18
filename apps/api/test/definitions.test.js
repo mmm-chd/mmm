@@ -20,9 +20,10 @@ import {
   normalizeProgress
 } from "../src/domain/terrarium/progression.js";
 
-test("the catalog has the one implemented biome", () => {
+test("the catalog has the implemented biome", () => {
   assert.deepEqual([...BIOME_IDS], ["forest"]);
   assert.equal(isBiome("forest"), true);
+  assert.equal(isBiome("tropical"), false);
   assert.equal(isBiome("desert"), false);
   assert.equal(getBiome("unknown"), null);
   assert.equal(BIOMES.forest.label, "Hutan berlumut");

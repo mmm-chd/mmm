@@ -1,5 +1,5 @@
 const BOX =
-  "border-4 border-[color:var(--color-ink,#2b2d42)] bg-[color:var(--color-paper,#fff8e7)] p-4 shadow-[4px_4px_0_0_var(--color-ink,#2b2d42)]";
+  "border-4 border-[color:var(--color-ink)] bg-[color:var(--color-paper-raised)] p-4 shadow-[4px_4px_0_0_var(--color-ink)]";
 
 /**
  * @param {Object} props

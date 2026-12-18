@@ -57,7 +57,14 @@ function createFakeRepository() {
       }
     },
     createAssignments: async (rows) => {
-      assignments.push(...rows);
+      assignments.push(
+        ...rows.map((row) => ({ id: `assignment-${++id}`, ...row }))
+      );
+    },
+    deleteAssignment: async (assignmentId) => {
+      const index = assignments.findIndex((row) => row.id === assignmentId);
+
+      if (index >= 0) assignments.splice(index, 1);
     }
   };
 }
@@ -109,6 +116,120 @@ test("assignments cover one activity per kind and stay stable", async () => {
   );
 });
 
+test("the calm assignment is always the fog activity", async () => {
+  const repository = createFakeRepository();
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+  const calm = session.assignments.filter(
+    (row) => getActivity(row.activityId).kind === "calm"
+  );
+
+  assert.equal(calm.length, 1);
+  assert.equal(calm[0].activityId, "clean-fog");
+  assert.equal(session.assignments.length, 4);
+});
+
+test("a full session without fog is regenerated when it has no completions", async () => {
+  const repository = createFakeRepository();
+
+  await currentSession(USER, { now: EARLY, repository, preferences });
+
+  const replacement = ["walk", "read", "doodle", "journal"];
+
+  repository.assignments.forEach((row, index) => {
+    row.activityId = replacement[index];
+  });
+
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+
+  assert.equal(session.assignments.length, 4);
+  assert.ok(
+    session.assignments.some((row) => row.activityId === "clean-fog")
+  );
+});
+
+test("a full session is backfilled without deleting completions", async () => {
+  const repository = createFakeRepository();
+
+  await currentSession(USER, { now: EARLY, repository, preferences });
+
+  const replacement = ["walk", "read", "doodle", "journal"];
+
+  repository.assignments.forEach((row, index) => {
+    row.activityId = replacement[index];
+  });
+  repository.assignments[0].completion = { id: "completion-1" };
+
+  const completedActivityId = repository.assignments[0].activityId;
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+
+  assert.ok(
+    session.assignments.some((row) => row.activityId === "clean-fog")
+  );
+  assert.equal(session.assignments.length, 4);
+  assert.ok(
+    session.assignments.find((row) => row.activityId === completedActivityId)
+      ?.completion
+  );
+});
+
+test("a fully completed session without fog is preserved", async () => {
+  const repository = createFakeRepository();
+
+  await currentSession(USER, { now: EARLY, repository, preferences });
+
+  const replacement = ["walk", "read", "doodle", "journal"];
+
+  repository.assignments.forEach((row, index) => {
+    row.activityId = replacement[index];
+    row.completion = { id: `completion-${index}` };
+  });
+
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+
+  assert.equal(
+    session.assignments.some((row) => row.activityId === "clean-fog"),
+    false
+  );
+});
+
+test("currentSessionView reports completed assignments", async () => {
+  const repository = createFakeRepository();
+
+  await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+
+  repository.assignments[0].completion = { id: "completion-1" };
+
+  const view = await currentSessionView(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+  const completed = view.activities.filter((row) => row.completed);
+
+  assert.equal(completed.length, 1);
+  assert.equal(completed[0].activityId, repository.assignments[0].activityId);
+});
+
 test("currentSession starts a new session after the 04:00 boundary", async () => {
   const repository = createFakeRepository();
   const first = await currentSession(USER, {
@@ -148,6 +269,33 @@ test("currentSession survives a concurrent create", async () => {
   });
 
   assert.equal(session.id, existing.id);
+});
+
+test("currentSession retries one transient transaction failure", async () => {
+  const repository = createFakeRepository();
+  const transaction = repository.transaction;
+  let calls = 0;
+
+  repository.transaction = (work) => {
+    calls += 1;
+
+    if (calls === 1) {
+      const error = new Error("write conflict");
+      error.code = "P2034";
+      throw error;
+    }
+
+    return transaction(work);
+  };
+
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(session.assignments.length, 4);
 });
 
 test("currentSessionView exposes the date and assignments", async () => {

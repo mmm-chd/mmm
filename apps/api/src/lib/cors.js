@@ -17,16 +17,19 @@ export function isAllowedOrigin(
     return extensionOrigin ? origin === extensionOrigin : nodeEnv !== "production";
   }
 
+  if (nodeEnv !== "production" && DEV_WEB_ORIGINS.has(origin)) return true;
+
   if (webOrigin) return origin === webOrigin;
 
-  return nodeEnv !== "production" && DEV_WEB_ORIGINS.has(origin);
+  return false;
 }
 
 export function corsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers":
+      "Authorization, Content-Type, Idempotency-Key",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin"
   };
