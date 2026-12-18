@@ -1,9 +1,30 @@
 @import "tailwindcss";
 
 :root {
+  /* Product palette. Keep in sync with the token blocks in
+     apps/extension/src/styles.css and apps/extension/public/tokens.css. */
+  --color-ink: #2a1a14;
+  --color-paper: #f5f5ed;
+  --color-paper-raised: #fff8e7;
+  --color-primary: #3f7d4e;
+  --color-primary-hover: #2f623c;
+  --color-primary-on-dark: #a2bd8b;
+  --color-primary-on-dark-hover: #bfd5a9;
+  --color-accent: #eaa640;
+  --color-accent-light: #f8c765;
+  --color-wood: #7a4a2f;
+  --color-wood-light: #a86c43;
+  --color-wood-dark: #4f2e20;
+  --color-soil: #3f291f;
+  --color-night: #142017;
+  --color-focus: #d4f56a;
+  --color-secondary: #7d6b56;
+  --color-dim: #a08f79;
+  --color-danger: #b4675e;
+
   font-family: Arial, sans-serif;
-  color: #344536;
-  background: #f5f5ed;
+  color: var(--color-ink);
+  background: var(--color-paper);
 }
 
 * {

@@ -76,7 +76,7 @@ export function TerrariumApp() {
       <AppShell>
         <div
           role="status"
-          className="flex min-h-screen items-center justify-center bg-[#a8b5a0] px-6 text-[#26372c]"
+          className="flex min-h-screen items-center justify-center bg-[var(--color-paper)] px-6 text-[var(--color-ink)]"
         >
           <p
             className="text-center text-sm"
@@ -94,7 +94,7 @@ export function TerrariumApp() {
       <AppShell>
         <div
           role="alert"
-          className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#a8b5a0] px-6 text-center text-[#26372c]"
+          className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[var(--color-paper)] px-6 text-center text-[var(--color-ink)]"
         >
           <p
             className="text-sm"
@@ -105,7 +105,7 @@ export function TerrariumApp() {
           <button
             type="button"
             onClick={world.retry}
-            className="rounded-lg bg-[#33503c] px-5 py-3 text-sm text-[#edf1e8] transition hover:bg-[#26372c]"
+            className="rounded-lg bg-[var(--color-primary)] px-5 py-3 text-sm text-[#edf1e8] transition hover:bg-[var(--color-ink)]"
           >
             Try again
           </button>
@@ -184,7 +184,7 @@ export function TerrariumApp() {
           className="fixed left-1/2 top-4 z-[130] flex -translate-x-1/2 items-center gap-3 border-2 border-[#60432f] bg-[#e4d3a7] px-4 py-2 shadow-[4px_4px_0_#60432f]"
         >
           <span
-            className="text-[10px] font-bold text-[#533b2b]"
+            className="text-[10px] font-bold text-[var(--color-wood-dark)]"
             style={{ fontFamily: "var(--font-pixel, ui-monospace, monospace)" }}
           >
             {world.supportError}
@@ -192,7 +192,7 @@ export function TerrariumApp() {
           <button
             type="button"
             onClick={world.retry}
-            className="border border-[#60432f] bg-[#b9824e] px-2 py-1 text-[10px] font-bold text-[#fff0ce] transition hover:bg-[#a56f3e]"
+            className="border border-[#60432f] bg-[var(--color-wood)] px-2 py-1 text-[10px] font-bold text-[var(--color-paper-raised)] transition hover:bg-[#a56f3e]"
           >
             RETRY
           </button>
@@ -207,12 +207,12 @@ export function TerrariumApp() {
       <button
         type="button"
         onClick={toggleCollection}
-        className="fixed bottom-5 right-5 z-[120] flex items-center gap-2 px-4 py-3 text-xs font-bold tracking-wider text-[#f6ead0] transition-transform hover:-translate-y-1 active:translate-y-1"
+        className="fixed bottom-5 right-5 z-[120] flex items-center gap-2 px-4 py-3 text-xs font-bold tracking-wider text-[var(--color-paper-raised)] transition-transform hover:-translate-y-1 active:translate-y-1"
         style={{
           fontFamily: "var(--font-pixel, ui-monospace, monospace)",
           backgroundColor: "#68452c",
           boxShadow:
-            "0 -4px 0 #2a1a14, 0 4px 0 #2a1a14, -4px 0 0 #2a1a14, 4px 0 0 #2a1a14, inset 4px 4px 0 #a77a4d, inset -4px -4px 0 #49301f",
+            "0 -4px 0 var(--color-ink), 0 4px 0 var(--color-ink), -4px 0 0 var(--color-ink), 4px 0 0 var(--color-ink), inset 4px 4px 0 #a77a4d, inset -4px -4px 0 #49301f",
         }}
       >
         <span className="text-base">
@@ -285,7 +285,7 @@ export function TerrariumApp() {
             <button
               type="button"
               onClick={logout}
-              className="mt-6 w-full rounded-lg border border-[#2a1a14]/20 px-4 py-3 text-xs font-bold tracking-wider text-[#6d4a2a] transition hover:bg-[#2a1a14]/10"
+              className="mt-6 w-full rounded-lg border border-[var(--color-ink)]/20 px-4 py-3 text-xs font-bold tracking-wider text-[#6d4a2a] transition hover:bg-[var(--color-ink)]/10"
             >
               LOG OUT
             </button>

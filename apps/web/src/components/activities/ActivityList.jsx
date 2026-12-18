@@ -4,10 +4,10 @@
 import { useActivities } from "@/hooks/useActivities";
 import { useAuth } from "@/context/AuthContext";
 
-const OUTLINE = "#2a1a14";
-const GOLD = "#f2b84b";
-const GOLD_DARK = "#b8651f";
-const GOLD_TEXT = "#f8c765";
+const OUTLINE = "var(--color-ink)";
+const GOLD = "var(--color-accent)";
+const GOLD_DARK = "var(--color-accent)";
+const GOLD_TEXT = "var(--color-accent-light)";
 
 // Bingkai papan: garis tepi gelap bersudut terpotong + dua lapis emas.
 const plateShadow = (done) =>
@@ -16,7 +16,7 @@ const plateShadow = (done) =>
     `0 4px 0 0 ${OUTLINE}`,
     `-4px 0 0 0 ${OUTLINE}`,
     `4px 0 0 0 ${OUTLINE}`,
-    `inset 0 0 0 4px ${done ? "#9a7a3c" : GOLD}`,
+    `inset 0 0 0 4px ${done ? "var(--color-wood)" : GOLD}`,
     `inset 0 0 0 8px ${done ? "#6d4a2a" : GOLD_DARK}`,
   ].join(", ");
 
@@ -48,7 +48,7 @@ function Corner({ right, done }) {
           y={y}
           width="1"
           height="1"
-          fill={done ? "#9a7a3c" : GOLD_TEXT}
+          fill={done ? "var(--color-wood)" : GOLD_TEXT}
         />
       ))}
     </svg>
@@ -74,9 +74,9 @@ function PixelCheck({ id, checked, disabled, onChange }) {
           peer-focus-visible:outline peer-focus-visible:outline-4
           peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#d4f56a]"
         style={{
-          backgroundColor: checked ? GOLD : "#3a1a10",
+          backgroundColor: checked ? GOLD : "var(--color-ink)",
           boxShadow: `0 -3px 0 0 ${OUTLINE}, 0 3px 0 0 ${OUTLINE}, -3px 0 0 0 ${OUTLINE}, 3px 0 0 0 ${OUTLINE}, inset 3px 3px 0 0 ${
-            checked ? "#ffe0a8" : "#1f0f09"
+            checked ? "var(--color-accent-light)" : "#1f0f09"
           }, inset -3px -3px 0 0 ${checked ? GOLD_DARK : "#5a2c1b"}`,
         }}
       >
@@ -97,7 +97,7 @@ function PixelCheck({ id, checked, disabled, onChange }) {
                 y={y}
                 width="1"
                 height="1"
-                fill="#3a1d12"
+                fill="var(--color-ink)"
               />
             ))}
           </svg>
@@ -124,7 +124,7 @@ function ActivityItem({ activity, done, enabled, onComplete }) {
           enabled ? "cursor-pointer" : "cursor-default"
         } ${locked ? "opacity-60" : ""}`}
         style={{
-          backgroundColor: done ? "#4a2a1e" : "#702d1c",
+          backgroundColor: done ? "var(--color-wood-dark)" : "var(--color-wood)",
           boxShadow: plateShadow(done),
           fontFamily: "var(--font-pixel, ui-monospace, monospace)",
         }}
@@ -211,7 +211,7 @@ export function ActivityList({
           role="alert"
           className="py-8 text-center text-sm"
           style={{
-            color: "#f8a08b",
+            color: "var(--color-danger)",
             fontFamily: "var(--font-pixel, ui-monospace, monospace)",
           }}
         >
@@ -224,7 +224,7 @@ export function ActivityList({
               role="alert"
               className="mb-4 px-2 text-center text-sm"
               style={{
-                color: "#f8a08b",
+                color: "var(--color-danger)",
                 fontFamily: "var(--font-pixel, ui-monospace, monospace)",
               }}
             >

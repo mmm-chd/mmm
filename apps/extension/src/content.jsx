@@ -321,19 +321,19 @@ function NoticeDialog({ notice, onDismiss }) {
         aria-modal="true"
         aria-label="Terrarium notice"
         onClick={(event) => event.stopPropagation()}
-        className={`terrarium-dialog w-[min(420px,100%)] rounded-[16px] border bg-[#fdfbf6] p-[16px] text-center shadow-2xl ${
-          notice.error ? "border-[#e7c9c4]" : "border-[#d8dfd2]"
+        className={`terrarium-dialog w-[min(420px,100%)] rounded-[16px] border bg-[var(--color-paper-raised)] p-[16px] text-center shadow-2xl ${
+          notice.error ? "border-[var(--color-danger)]" : "border-[var(--color-secondary)]"
         }`}
       >
         <p
           className={`text-[13px] font-medium ${
-            notice.error ? "text-[#8f4f47]" : "text-[#526c50]"
+            notice.error ? "text-[var(--color-danger)]" : "text-[var(--color-primary-hover)]"
           }`}
         >
           {notice.title}
         </p>
         {notice.detail ? (
-          <p className="mt-[4px] text-[11px] leading-relaxed text-[#879080]">
+          <p className="mt-[4px] text-[11px] leading-relaxed text-[var(--color-secondary)]">
             {notice.detail}
           </p>
         ) : null}
@@ -341,7 +341,7 @@ function NoticeDialog({ notice, onDismiss }) {
           type="button"
           autoFocus
           onClick={onDismiss}
-          className="mt-[12px] rounded-[8px] border border-[#e6e8db] bg-[#f5f5ed] px-[12px] py-[4px] text-[11px] font-medium text-[#526c50] transition-opacity duration-[120ms] hover:opacity-80"
+          className="mt-[12px] rounded-[8px] border border-[var(--color-secondary)] bg-[var(--color-paper)] px-[12px] py-[4px] text-[11px] font-medium text-[var(--color-primary-hover)] transition-opacity duration-[120ms] hover:opacity-80"
         >
           Close
         </button>

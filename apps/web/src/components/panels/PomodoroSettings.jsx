@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 const FONT = "var(--font-pixel, ui-monospace, monospace)";
-const OUTLINE = "#2a1a14";
+const OUTLINE = "var(--color-ink)";
 
 const pixelShadow = (color = OUTLINE) =>
   `0 -3px 0 ${color}, 0 3px 0 ${color}, -3px 0 0 ${color}, 3px 0 0 ${color}`;
@@ -16,9 +16,9 @@ function PixelButton({ children, onClick, disabled = false }) {
       disabled={disabled}
       className="flex h-9 w-9 items-center justify-center text-lg font-bold disabled:opacity-40"
       style={{
-        backgroundColor: "#8a5234",
-        color: "#f6ead0",
-        boxShadow: `${pixelShadow()}, inset 3px 3px 0 #aa7048, inset -3px -3px 0 #59321f`,
+        backgroundColor: "var(--color-wood)",
+        color: "var(--color-paper-raised)",
+        boxShadow: `${pixelShadow()}, inset 3px 3px 0 var(--color-wood-light), inset -3px -3px 0 var(--color-wood-dark)`,
         fontFamily: FONT,
       }}
     >
@@ -34,14 +34,14 @@ function PixelSetting({
   unit,
   onDecrease,
   onIncrease,
-  color = "#eaa640",
+  color = "var(--color-accent)",
 }) {
   return (
     <div
       className="flex flex-col gap-3 p-3"
       style={{
-        backgroundColor: "#3b261c",
-        boxShadow: `${pixelShadow()}, inset 3px 3px 0 #543625`,
+        backgroundColor: "var(--color-soil)",
+        boxShadow: `${pixelShadow()}, inset 3px 3px 0 var(--color-wood-dark)`,
       }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -49,7 +49,7 @@ function PixelSetting({
           <p className="text-[10px] font-bold tracking-wider" style={{ color }}>
             {title}
           </p>
-          <p className="mt-1 text-[8px] leading-relaxed text-[#b99a78]">
+          <p className="mt-1 text-[8px] leading-relaxed text-[var(--color-secondary)]">
             {subtitle}
           </p>
         </div>
@@ -64,7 +64,7 @@ function PixelSetting({
             >
               {value}
             </p>
-            <p className="text-[8px] text-[#d9b991]">{unit}</p>
+            <p className="text-[8px] text-[var(--color-secondary)]">{unit}</p>
           </div>
 
           <PixelButton onClick={onIncrease}>+</PixelButton>
@@ -123,7 +123,7 @@ export function PomodoroSettings({ pomodoro }) {
 
   return (
     <div
-      className="flex flex-col gap-4 px-1 py-2 text-[#f6ead0]"
+      className="flex flex-col gap-4 px-1 py-2 text-[var(--color-paper-raised)]"
       style={{ fontFamily: FONT }}
     >
       {/* Work */}
@@ -132,7 +132,7 @@ export function PomodoroSettings({ pomodoro }) {
         subtitle="Duration for each work session"
         value={workDuration}
         unit="MINUTES"
-        color="#f8c765"
+        color="var(--color-accent-light)"
         onDecrease={() => update(setWorkDuration, workDuration - 5, 15, 90)}
         onIncrease={() => update(setWorkDuration, workDuration + 5, 15, 90)}
       />
@@ -152,8 +152,8 @@ export function PomodoroSettings({ pomodoro }) {
       <div
         className="flex flex-col gap-3 p-3"
         style={{
-          backgroundColor: "#3b261c",
-          boxShadow: `${pixelShadow()}, inset 3px 3px 0 #543625`,
+          backgroundColor: "var(--color-soil)",
+          boxShadow: `${pixelShadow()}, inset 3px 3px 0 var(--color-wood-dark)`,
         }}
       >
         <div className="flex items-center justify-between">
@@ -161,7 +161,7 @@ export function PomodoroSettings({ pomodoro }) {
             <p className="text-[10px] font-bold tracking-wider text-[#e6a9d0]">
               03 / TOTAL SETS
             </p>
-            <p className="mt-1 text-[8px] text-[#b99a78]">
+            <p className="mt-1 text-[8px] text-[var(--color-secondary)]">
               Number of focus sessions
             </p>
           </div>
@@ -209,16 +209,16 @@ export function PomodoroSettings({ pomodoro }) {
           boxShadow: `${pixelShadow()}, inset 3px 3px 0 #392419`,
         }}
       >
-        <p className="text-[9px] tracking-widest text-[#b99a78]">
+        <p className="text-[9px] tracking-widest text-[var(--color-secondary)]">
           ESTIMATED TOTAL TIME
         </p>
 
-        <p className="text-2xl font-bold text-[#f8c765] tabular-nums">
+        <p className="text-2xl font-bold text-[var(--color-accent-light)] tabular-nums">
           {hours > 0 ? `${hours}H ` : ""}
           {minutes}M
         </p>
 
-        <p className="text-[8px] text-[#b99a78]">
+        <p className="text-[8px] text-[var(--color-secondary)]">
           {totalSets} FOCUS SESSIONS · {totalSets - 1} BREAKS
         </p>
       </div>
@@ -228,11 +228,11 @@ export function PomodoroSettings({ pomodoro }) {
         type="button"
         onClick={handleSave}
         disabled={loading || saving || !config}
-        className="w-full py-3 text-xs font-bold tracking-widest text-[#3a1d12] active:translate-y-1 disabled:opacity-50"
+        className="w-full py-3 text-xs font-bold tracking-widest text-[var(--color-ink)] active:translate-y-1 disabled:opacity-50"
         style={{
-          backgroundColor: "#eaa640",
+          backgroundColor: "var(--color-accent)",
           boxShadow:
-            "0 -3px 0 #2a1a14, 0 3px 0 #2a1a14, -3px 0 0 #2a1a14, 3px 0 0 #2a1a14, inset 3px 3px 0 #f8c765, inset -3px -3px 0 #c47a2c",
+            "0 -3px 0 var(--color-ink), 0 3px 0 var(--color-ink), -3px 0 0 var(--color-ink), 3px 0 0 var(--color-ink), inset 3px 3px 0 var(--color-accent-light), inset -3px -3px 0 var(--color-accent)",
         }}
       >
         {loading

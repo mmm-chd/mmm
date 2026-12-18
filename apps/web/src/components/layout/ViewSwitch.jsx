@@ -2,7 +2,7 @@ import { COPY } from "@/config/copy";
 import { VIEW } from "@/config/views";
 
 const BUTTON =
-  "border-2 border-[color:var(--color-ink,#2b2d42)] px-3 py-1 text-sm aria-pressed:bg-[color:var(--color-ink,#2b2d42)] aria-pressed:text-[color:var(--color-paper,#fff8e7)]";
+  "border-2 border-[color:var(--color-ink)] px-3 py-1 text-sm aria-pressed:bg-[color:var(--color-ink)] aria-pressed:text-[color:var(--color-paper-raised)]";
 
 /**
  * @param {Object} props

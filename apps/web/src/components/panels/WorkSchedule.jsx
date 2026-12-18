@@ -19,15 +19,15 @@ function minutesToTime(minutes) {
 
 /* ---------- Palet & helper pixel ---------- */
 
-const OUTLINE = "#2a1a14";
+const OUTLINE = "var(--color-ink)";
 const FONT = "var(--font-pixel, ui-monospace, monospace)";
 
 const outline = (c = OUTLINE, s = 4) =>
   `0 -${s}px 0 0 ${c}, 0 ${s}px 0 0 ${c}, -${s}px 0 0 0 ${c}, ${s}px 0 0 0 ${c}`;
 
 const PLATE = {
-  backgroundColor: "#2c1b15",
-  boxShadow: `${outline()}, inset 4px 4px 0 0 #1c100c, inset -4px -4px 0 0 #5a3624`,
+  backgroundColor: "var(--color-soil)",
+  boxShadow: `${outline()}, inset 4px 4px 0 0 var(--color-ink), inset -4px -4px 0 0 var(--color-wood-dark)`,
 };
 
 /* ---------- Gambar jam pixel ---------- */
@@ -55,7 +55,7 @@ function faceColor(x, y) {
   const diag = u + v;
 
   if (d > 32) return null;
-  if (d > 31) return "#2a1a14";
+  if (d > 31) return "var(--color-ink)";
 
   if (d > 26) {
     if (d > 27 && d <= 30 && diag < 40) return "#b5562f";
@@ -65,7 +65,7 @@ function faceColor(x, y) {
     return "#7d4427";
   }
 
-  if (d > 25) return "#3a1d12";
+  if (d > 25) return "var(--color-ink)";
 
   if (d > 22) {
     return diag < 64 ? "#c9a77e" : "#dfc595";
@@ -231,7 +231,7 @@ function PixelTimeClock({ label, value, onChange }) {
 
   return (
     <div className="flex min-w-0 flex-col items-center gap-2">
-      <p className="text-xs font-bold tracking-widest text-[#f8c765]">
+      <p className="text-xs font-bold tracking-widest text-[var(--color-accent-light)]">
         {label}
       </p>
 
@@ -298,14 +298,14 @@ function PixelTimeClock({ label, value, onChange }) {
           ))}
 
           {/* Poros */}
-          <rect x={C - 4} y={C - 5} width="8" height="10" fill="#3a1d12" />
-          <rect x={C - 5} y={C - 4} width="10" height="8" fill="#3a1d12" />
-          <rect x={C - 3} y={C - 3} width="6" height="6" fill="#eaa640" />
+          <rect x={C - 4} y={C - 5} width="8" height="10" fill="var(--color-ink)" />
+          <rect x={C - 5} y={C - 4} width="10" height="8" fill="var(--color-ink)" />
+          <rect x={C - 3} y={C - 3} width="6" height="6" fill="var(--color-accent)" />
         </svg>
 
         {/* Angka waktu */}
         <div
-          className="pointer-events-none absolute bottom-[22%] left-1/2 -translate-x-1/2 px-1 py-0.5 text-[10px] font-bold text-[#3a1d12]"
+          className="pointer-events-none absolute bottom-[22%] left-1/2 -translate-x-1/2 px-1 py-0.5 text-[10px] font-bold text-[var(--color-ink)]"
           style={{
             backgroundColor: "#ead9ac",
             boxShadow: outline("#6b3a22", 2),
@@ -331,11 +331,11 @@ function PixelTimeClock({ label, value, onChange }) {
               onClick={() => setTime((minutes % 720) + (option.pm ? 720 : 0))}
               className="w-14 py-1.5 text-xs font-bold tracking-widest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4f56a]"
               style={{
-                backgroundColor: active ? "#eaa640" : "#6a3f2a",
-                color: active ? "#3a1d12" : "#e3c9a0",
+                backgroundColor: active ? "var(--color-accent)" : "#6a3f2a",
+                color: active ? "var(--color-ink)" : "#e3c9a0",
                 boxShadow: active
-                  ? `${outline()}, inset 4px 4px 0 0 #f8c765, inset -4px -4px 0 0 #c47a2c`
-                  : `${outline()}, inset 4px 4px 0 0 #8a5234, inset -4px -4px 0 0 #4a2c1e`,
+                  ? `${outline()}, inset 4px 4px 0 0 var(--color-accent-light), inset -4px -4px 0 0 var(--color-accent)`
+                  : `${outline()}, inset 4px 4px 0 0 var(--color-wood), inset -4px -4px 0 0 #4a2c1e`,
               }}
             >
               {option.label}
@@ -358,7 +358,7 @@ function PixelTimeClock({ label, value, onChange }) {
               onChange(event.target.value);
             }
           }}
-          className="w-full min-w-0 bg-[#e8c58d] px-1 py-2 text-center text-sm font-bold text-[#3a1d12] outline-none focus-visible:outline-2 focus-visible:outline-[#d4f56a]"
+          className="w-full min-w-0 bg-[#e8c58d] px-1 py-2 text-center text-sm font-bold text-[var(--color-ink)] outline-none focus-visible:outline-2 focus-visible:outline-[#d4f56a]"
           style={{
             fontFamily: FONT,
             boxShadow: `${outline()}, inset 4px 4px 0 0 #c9a77e, inset -4px -4px 0 0 #f8e0ae`,
@@ -407,14 +407,14 @@ export function WorkSchedule({ pomodoro }) {
 
   return (
     <div
-      className="flex flex-col gap-6 px-1 py-1 text-[#f6ead0]"
+      className="flex flex-col gap-6 px-1 py-1 text-[var(--color-paper-raised)]"
       style={{ fontFamily: FONT }}
     >
       {/* Dua jam berdampingan */}
       <div className="grid grid-cols-2 gap-2">
         {/* START */}
         <div className="flex min-w-0 flex-col items-center gap-2">
-          <p className="text-[10px] font-bold tracking-widest text-[#f8c765]">
+          <p className="text-[10px] font-bold tracking-widest text-[var(--color-accent-light)]">
             Mulai Kerja
           </p>
 
@@ -429,7 +429,7 @@ export function WorkSchedule({ pomodoro }) {
 
         {/* END */}
         <div className="flex min-w-0 flex-col items-center gap-2">
-          <p className="text-[10px] font-bold tracking-widest text-[#f8c765]">
+          <p className="text-[10px] font-bold tracking-widest text-[var(--color-accent-light)]">
             Selesai Kerja
           </p>
 
@@ -448,9 +448,9 @@ export function WorkSchedule({ pomodoro }) {
         type="button"
         onClick={handleSave}
         disabled={loading || saving || !config}
-        className="mx-1 bg-[#eaa640] px-4 py-3 text-lg font-bold uppercase tracking-widest text-[#3a1d12] hover:brightness-110 active:translate-y-1 disabled:opacity-50"
+        className="mx-1 bg-[var(--color-accent)] px-4 py-3 text-lg font-bold uppercase tracking-widest text-[var(--color-ink)] hover:brightness-110 active:translate-y-1 disabled:opacity-50"
         style={{
-          boxShadow: `${outline()}, inset 4px 4px 0 0 #f8c765, inset -4px -4px 0 0 #c47a2c`,
+          boxShadow: `${outline()}, inset 4px 4px 0 0 var(--color-accent-light), inset -4px -4px 0 0 var(--color-accent)`,
         }}
       >
         {loading
