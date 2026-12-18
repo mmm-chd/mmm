@@ -276,7 +276,7 @@ function PomodoroSlide({ state, now, corner, actions, active, circleRef, offline
 
   return (
     <div
-      className="flex h-full w-full items-center justify-center overflow-hidden p-[4px]"
+      className="flex h-full w-full items-center justify-center overflow-visible p-[4px]"
       style={{ containerType: "size" }}
     >
       <div

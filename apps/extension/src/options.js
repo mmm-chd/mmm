@@ -1,4 +1,7 @@
 import { login, logout, restoreSession } from "./auth.js";
+import "@fontsource/press-start-2p/400.css";
+import "./styles.css";
+import { initPondBackground } from "./pond-background.js";
 
 const loading = document.getElementById("loading");
 const signedOut = document.getElementById("signed-out");
@@ -12,6 +15,8 @@ const accountEmail = document.getElementById("account-email");
 const sessionExpiry = document.getElementById("session-expiry");
 const status = document.getElementById("status");
 
+const pondCanvas = document.getElementById("pond-canvas");
+const destroyPond = initPondBackground(pondCanvas);
 let currentAuth = null;
 
 function showStatus(message, isError = false) {

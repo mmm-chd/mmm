@@ -1,23 +1,37 @@
 import { useEffect, useRef } from "react";
-// Pixi's default shader/uniform sync uses eval, which page CSP can block.
-// This entry installs the eval-free polyfills instead.
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
+
 import {
-  ACCENT_PALETTES,
-  CAT_PALETTE,
-  FLOWER_CENTER,
-  FLOWER_COLORS,
   LEAF_COLORS,
   LEAF_HIGHLIGHTS,
-  VINE_PALETTE,
-  ringLayout,
-  silhouetteCells
+  FLOWER_COLORS,
+  FLOWER_CENTER,
+  CAT_PALETTE,
+  PIXEL,
+  snap,
+  foliageLayout,
+  silhouetteCells,
+  WIDE_LEAF_CELLS,
+  BLOSSOM_CELLS,
+  WIDE_LEAF_PALETTES,
+  BLOSSOM_PALETTE,
+  VINE_COLORS,
+  vineLayout,
 } from "./decoration-pixels.js";
 
 const DESIGN_SIZE = 100;
+const BLOOM_SIZE = 0.7;
 const SILHOUETTE_FILL = 0xf5f5ed;
 const SILHOUETTE_OUTLINE = 0x2f3b2c;
+
+const PILE_COLORS = {
+  1: 0x4f6b4a,
+  2: 0x607c5a,
+  3: 0x6e956b,
+  4: 0x9db094,
+  5: 0xb3c9a8,
+};
 
 function drawCells(graphic, cells, palette) {
   const groups = new Map();
@@ -31,15 +45,37 @@ function drawCells(graphic, cells, palette) {
   }
 
   for (const [color, points] of groups) {
-    for (const { x, y } of points) graphic.rect(x, y, 1, 1);
+    for (const { x, y } of points) {
+      graphic.rect(x, y, 1, 1);
+    }
+
     graphic.fill(color);
   }
 }
 
 function createPattern(cells, palette) {
   const graphic = new Graphics();
-
   drawCells(graphic, cells, palette);
+  return graphic;
+}
+
+function createPile(cells) {
+  const graphic = new Graphics();
+  const groups = new Map();
+
+  for (const cell of cells) {
+    const color = PILE_COLORS[cell.tone];
+    if (!groups.has(color)) groups.set(color, []);
+    groups.get(color).push(cell);
+  }
+
+  for (const [color, points] of groups) {
+    for (const { x, y } of points) {
+      // +0.02 supaya tidak ada celah tipis antar piksel.
+      graphic.rect(x, y, PIXEL + 0.02, PIXEL + 0.02);
+    }
+    graphic.fill(color);
+  }
 
   return graphic;
 }
@@ -48,90 +84,147 @@ function createSilhouette() {
   const { fill, outline, step } = silhouetteCells();
   const graphic = new Graphics();
 
-  for (const cell of fill) graphic.rect(cell.x, cell.y, step, step);
+  for (const cell of fill) {
+    graphic.rect(cell.x, cell.y, step, step);
+  }
   graphic.fill(SILHOUETTE_FILL);
 
-  for (const cell of outline) graphic.rect(cell.x, cell.y, step, step);
+  for (const cell of outline) {
+    graphic.rect(cell.x, cell.y, step, step);
+  }
   graphic.fill(SILHOUETTE_OUTLINE);
 
   return graphic;
 }
 
-function createRing() {
-  const ring = new Container();
-  const layout = ringLayout();
-  const leaves = [];
-  const vineGroup = createPattern(layout.vine.cells, VINE_PALETTE);
+function createFoliage() {
+  const layout = foliageLayout();
 
-  vineGroup.alpha = 0.75;
-  ring.addChild(vineGroup);
-
-  for (const leaf of layout.leaves) {
-    const graphic = createPattern(leaf.cells, {
-      1: LEAF_COLORS[leaf.colorIndex],
-      2: LEAF_HIGHLIGHTS[leaf.colorIndex]
-    });
-
-    graphic.rotation = leaf.angle;
-    graphic.alpha = leaf.alpha;
-    leaves.push({ graphic, baseAngle: leaf.angle });
-    ring.addChild(graphic);
-  }
-
-  const accents = [];
-  const accentGroup = new Container();
-
-  for (const accent of layout.accents) {
-    const graphic = createPattern(accent.cells, ACCENT_PALETTES[accent.type]);
-
-    graphic.rotation = accent.angle;
-    graphic.alpha = accent.alpha;
-    accents.push({ graphic, ...accent });
-    accentGroup.addChild(graphic);
-  }
-
-  ring.addChild(accentGroup);
-
+  const pile = createPile(layout.pile);
+  const backLeaves = new Container();
+  const middleLeaves = new Container();
+  const frontLeaves = new Container();
   const flowerGroup = new Container();
+
+  pile.position.set(50, 50);
+  backLeaves.position.set(50, 50);
+  middleLeaves.position.set(50, 50);
+  frontLeaves.position.set(50, 50);
+  flowerGroup.position.set(50, 50);
+
+  function addLeaves(container, leaves) {
+    for (const leaf of leaves) {
+      const graphic = createPattern(leaf.cells, {
+        1: LEAF_COLORS[leaf.colorIndex],
+        2: LEAF_HIGHLIGHTS[leaf.colorIndex],
+      });
+
+      graphic.scale.set(PIXEL);
+      graphic.position.set(snap(leaf.x), snap(leaf.y));
+      graphic.alpha = leaf.alpha ?? 1;
+
+      container.addChild(graphic);
+    }
+  }
+
+  addLeaves(backLeaves, layout.backLeaves);
+  addLeaves(middleLeaves, layout.middleLeaves);
+  addLeaves(frontLeaves, layout.frontLeaves);
 
   for (const flower of layout.flowers) {
     const graphic = createPattern(flower.cells, {
       1: FLOWER_COLORS[flower.colorIndex],
-      2: FLOWER_CENTER
+      2: FLOWER_CENTER,
     });
 
-    graphic.rotation = flower.angle;
+    graphic.scale.set(PIXEL);
+    graphic.position.set(snap(flower.x), snap(flower.y));
+
     flowerGroup.addChild(graphic);
   }
 
-  ring.addChild(flowerGroup);
-
-  const catLayout = layout.cat;
+  // Maskot: kucing tidur melingkar (1 sprite, satuan = 1 piksel).
   const catContainer = new Container();
 
-  catContainer.position.set(catLayout.x, catLayout.y);
+  catContainer.position.set(50 + layout.cat.x, 50 + layout.cat.y);
+  catContainer.scale.set(PIXEL);
 
-  const catGraphic = createPattern(catLayout.cells, CAT_PALETTE);
+  const catTail = createPattern(layout.cat.tail, CAT_PALETTE);
+  catTail.pivot.set(2, 1);       // titik putar di pangkal ekor
+  catTail.position.set(3, 11);   // menempel di belakang badan
 
-  catContainer.addChild(catGraphic);
-  ring.addChild(catContainer);
+  const catBody = createPattern(layout.cat.body, CAT_PALETTE);
+
+  // Ekor digambar dulu supaya pangkalnya tertutup badan.
+  catContainer.addChild(catTail, catBody);
 
   return {
-    ring,
-    leaves,
-    accents,
-    vineGroup,
+    pile,
+    backLeaves,
+    middleLeaves,
+    frontLeaves,
     flowerGroup,
     cat: {
       container: catContainer,
-      baseY: catLayout.y
-    }
+      tail: catTail,
+      baseY: catContainer.y,
+    },
   };
+}
+
+function createVines() {
+  const root = new Container();
+  const swayers = [];
+  const blooms = [];
+
+  for (const vine of vineLayout()) {
+    const group = new Container();
+    group.position.set(50 + vine.x, 50 + vine.y);
+    group.scale.set(PIXEL);
+
+    group.addChild(createPattern(vine.stalk, VINE_COLORS));
+    
+    for (const leaf of vine.leaves) {
+      
+      const g = createPattern(WIDE_LEAF_CELLS, WIDE_LEAF_PALETTES[leaf.colorIndex]);
+
+      g.pivot.set(0.5, 11); // pangkal tangkai daun
+      g.position.set(leaf.x, leaf.y);
+      g.scale.set(leaf.scale);
+      g.rotation = leaf.rotation;
+
+      group.addChild(g);
+      swayers.push({
+        g,
+        base: leaf.rotation,
+        phase: leaf.phase,
+        speed: leaf.speed,
+        amp: 0.14,
+      });
+    }
+
+    // Bunga digambar terakhir supaya ada di atas daun.
+    for (const flower of vine.flowers) {
+      const g = createPattern(BLOSSOM_CELLS, BLOSSOM_PALETTE);
+
+      g.pivot.set(0.5, 3.5); // mekar dari tengah
+      g.position.set(flower.x, flower.y);
+      g.scale.set(BLOOM_SIZE);
+
+      group.addChild(g);
+      blooms.push({ g, phase: flower.phase });
+    }
+
+    root.addChild(group);
+  }
+
+  root.label = "vines";
+
+  return { root, swayers, blooms };
 }
 
 export default function PomodoroDecoration({ active = true, onReady }) {
   const hostRef = useRef(null);
-
   useEffect(() => {
     const host = hostRef.current;
 
@@ -139,13 +232,10 @@ export default function PomodoroDecoration({ active = true, onReady }) {
 
     const scene = new Container();
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
     let app;
-    let ring;
     let cat;
-    let leaves = [];
-    let accents = [];
-    let vineGroup;
-    let flowerGroup;
+    let vines;
     let observer;
     let ready = false;
     let destroyed = false;
@@ -154,29 +244,8 @@ export default function PomodoroDecoration({ active = true, onReady }) {
     onReady?.(false);
 
     function renderOnce() {
-      if (app && ring && !destroyed) app.renderer.render(app.stage);
-    }
-
-    function handleMotion(event) {
-      reduceMotion = event.matches;
-
-      if (reduceMotion && ring) {
-        ring.rotation = 0;
-
-        for (const leaf of leaves) leaf.graphic.rotation = leaf.baseAngle;
-        for (const accent of accents) accent.graphic.alpha = accent.alpha;
-
-        if (cat?.container) cat.container.y = cat.baseY;
-      }
-
-      // Reduced motion shows the static decoration; no need to keep ticking.
-      if (app?.ticker) {
-        if (reduceMotion || document.visibilityState === "hidden") {
-          app.ticker.stop();
-          renderOnce();
-        } else {
-          app.ticker.start();
-        }
+      if (app && !destroyed) {
+        app.renderer.render(app.stage);
       }
     }
 
@@ -186,71 +255,85 @@ export default function PomodoroDecoration({ active = true, onReady }) {
       const targetWidth = host.clientWidth;
       const targetHeight = host.clientHeight;
 
-      // Pixi only tracks window resizes, so follow the host box ourselves.
       if (
         targetWidth > 0 &&
         targetHeight > 0 &&
-        (app.screen.width !== targetWidth ||
-          app.screen.height !== targetHeight)
+        (app.screen.width !== targetWidth || app.screen.height !== targetHeight)
       ) {
         app.renderer.resize(targetWidth, targetHeight);
       }
 
       const width = app.screen.width;
       const height = app.screen.height;
-      const scale = Math.min(width, height) / DESIGN_SIZE;
 
-      scene.scale.set(scale);
-      scene.position.set(
-        (width - DESIGN_SIZE * scale) / 2,
-        (height - DESIGN_SIZE * scale) / 2
+      // Ukuran lingkaran asli, bukan ukuran canvas dekorasi.
+      const circle = host.parentElement;
+      const diameter = Math.min(
+        circle?.clientWidth || width,
+        circle?.clientHeight || height,
       );
 
-      // LOD: small circles drop flowers, then thin the foliage.
-      const diameter = Math.min(width, height);
-      const compact = diameter < 200;
+      const scale = diameter / DESIGN_SIZE;
 
-      if (vineGroup) vineGroup.visible = diameter >= 200;
-      if (flowerGroup) flowerGroup.visible = diameter >= 260;
+      scene.scale.set(scale);
 
-      leaves.forEach((leaf, index) => {
-        leaf.graphic.visible = !compact || index % 3 === 0;
+      scene.position.set(
+        (width - DESIGN_SIZE * scale) / 2,
+        (height - DESIGN_SIZE * scale) / 2,
+      );
 
-        if (reduceMotion) leaf.graphic.rotation = leaf.baseAngle;
-      });
+      // Bunga disembunyikan pada popup kecil.
+      if (scene.getChildByLabel("flowers")) {
+        scene.getChildByLabel("flowers").visible = diameter >= 260;
+      }
 
-      accents.forEach((accent) => {
-        accent.graphic.visible = diameter >= accent.minDiameter;
-
-        if (reduceMotion) accent.graphic.alpha = accent.alpha;
-      });
-
-      // The ticker may be stopped (reduced motion), so paint the new layout.
       renderOnce();
+    }
+    function restVines() {
+      if (!vines) return;
+      for (const s of vines.swayers) s.g.rotation = s.base;
+      for (const b of vines.blooms) b.g.scale.set(BLOOM_SIZE);
     }
 
     function tick(ticker) {
-      if (!ring || reduceMotion) return;
+      if (!cat || reduceMotion) return;
 
       const time = ticker.lastTime / 1000;
+      cat.container.y = cat.baseY + (Math.sin(time * 1.1) > 0 ? 0 : PIXEL);
 
-      ring.rotation = Math.sin(time * 0.35) * 0.02;
+      if (vines) {
+      for (const s of vines.swayers) {
+        const step = Math.round(Math.sin(time * s.speed + s.phase) * 3) / 3;
+        s.g.rotation = s.base + step * s.amp;
+      }
 
-      // Phase offset keeps the leaves from swaying in unison.
-      leaves.forEach((leaf, index) => {
-        leaf.graphic.rotation =
-          leaf.baseAngle + Math.sin(time * 0.55 + index * 0.7) * 0.02;
-      });
+      for (const b of vines.blooms) {
+        const wave = (Math.sin(time * 0.35 + b.phase) + 1) / 2;
+        const smooth = wave * wave * (3 - 2 * wave);
+        b.g.scale.set((Math.round((0.2 + 0.8 * smooth) * 6) / 6) * BLOOM_SIZE);
+      }
+    }
+      
+      const tailStep = Math.round(Math.sin(time * 0.9) * 3) / 3;
+      cat.tail.rotation = tailStep * 0.3;
+    }
 
-      accents.forEach((accent) => {
-        if (accent.twinkle && accent.graphic.visible) {
-          accent.graphic.alpha =
-            accent.alpha * (0.75 + Math.sin(time * 1.8 + accent.phase) * 0.25);
+    function handleMotion(event) {
+      reduceMotion = event.matches;
+
+      if (reduceMotion && cat) {
+        cat.container.y = cat.baseY;
+        cat.tail.rotation = 0;
+        restVines();
+      }
+
+      if (app?.ticker) {
+        if (reduceMotion || document.visibilityState === "hidden") {
+          app.ticker.stop();
+          renderOnce();
+        } else {
+          app.ticker.start();
         }
-      });
-
-      if (cat?.container) {
-        cat.container.y = cat.baseY + Math.sin(time * 1.1) * 0.2;
       }
     }
 
@@ -265,7 +348,6 @@ export default function PomodoroDecoration({ active = true, onReady }) {
     }
 
     function handleContextLost(event) {
-      // Keep the page stable; Pixi restores the context or the canvas stays blank.
       event.preventDefault();
       app?.ticker?.stop();
     }
@@ -283,7 +365,7 @@ export default function PomodoroDecoration({ active = true, onReady }) {
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         roundPixels: true,
         resizeTo: host,
-        preference: ["webgl"]
+        preference: ["webgl"],
       });
 
       if (destroyed) {
@@ -294,24 +376,36 @@ export default function PomodoroDecoration({ active = true, onReady }) {
 
       app.canvas.style.pointerEvents = "none";
       app.canvas.addEventListener("webglcontextlost", handleContextLost);
+
       app.ticker.maxFPS = 30;
       host.appendChild(app.canvas);
 
-      const decoration = createRing();
-      ring = decoration.ring;
-      leaves = decoration.leaves;
-      accents = decoration.accents;
-      vineGroup = decoration.vineGroup;
-      flowerGroup = decoration.flowerGroup;
-      ring.position.set(50, 50);
-      cat = decoration.cat;
+      const decoration = createFoliage();
 
-      scene.addChild(createSilhouette(), ring);
+      cat = decoration.cat;
+      const silhouette = createSilhouette();
+
+      decoration.flowerGroup.label = "flowers";
+      vines = createVines();
+
+      scene.addChild(
+        decoration.backLeaves,
+        silhouette,
+        vines.root,
+        decoration.pile,
+        decoration.middleLeaves,
+        cat.container,
+        decoration.frontLeaves,
+        decoration.flowerGroup,
+      );
+
       app.stage.addChild(scene);
 
       layout();
+
       observer = new ResizeObserver(layout);
       observer.observe(host);
+
       app.ticker.add(tick);
       ready = true;
 
@@ -324,15 +418,15 @@ export default function PomodoroDecoration({ active = true, onReady }) {
     }
 
     setup().catch((error) => {
-      // Keep the CSS fallback visible when WebGL is unavailable.
       console.warn("Terrarium: decoration unavailable", error);
+
       onReady?.(false);
 
       if (app && !ready) {
         try {
           app.destroy({ removeView: true }, { children: true, context: true });
         } catch {
-          // initialization may have failed before the renderer was ready
+          // Renderer may not have initialized completely.
         }
 
         app = null;
@@ -341,23 +435,30 @@ export default function PomodoroDecoration({ active = true, onReady }) {
 
     return () => {
       destroyed = true;
+
       observer?.disconnect();
+
       motionQuery.removeEventListener("change", handleMotion);
+
       document.removeEventListener("visibilitychange", handleVisibility);
+
       onReady?.(false);
 
       if (app && ready) {
         app.canvas.removeEventListener("webglcontextlost", handleContextLost);
+
         app.ticker.remove(tick);
+
         app.destroy(
           { removeView: true },
           {
             children: true,
             texture: true,
             textureSource: true,
-            context: true
-          }
+            context: true,
+          },
         );
+
         app = null;
       }
     };
@@ -367,7 +468,7 @@ export default function PomodoroDecoration({ active = true, onReady }) {
     <div
       ref={hostRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 -z-10"
+      className="pointer-events-none absolute -inset-[25%] z-0"
     />
   );
 }

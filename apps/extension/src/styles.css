@@ -1,6 +1,7 @@
 
 @import "tailwindcss";
-
+@source "../public/options.html";
+@source "../public/popup.html";
 :host {
   display: block;
   width: 100%;

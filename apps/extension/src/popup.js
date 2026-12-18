@@ -1,5 +1,7 @@
 import { normalizeApiError } from "./api-error.js";
 import { clearAuth, loadAuth, login } from "./auth.js";
+import "@fontsource/press-start-2p/400.css";
+import "./styles.css";
 
 const form = document.getElementById("login-form");
 const email = document.getElementById("email");

@@ -12,6 +12,7 @@
     "typecheck": "node -e \"console.log('JavaScript app: no TypeScript check configured')\""
   },
   "dependencies": {
+    "@fontsource/press-start-2p": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "@techcom/shared": "workspace:*",
     "pixi.js": "^8.23.0",
