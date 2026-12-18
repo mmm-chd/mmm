@@ -46,7 +46,7 @@ export function DesktopOnlyGuard({ children }) {
           </h1>
 
           <p className="mb-6 text-sm leading-7 text-[#e8cba3]">
-            Terrarium is designed for a bigger screen.
+            Hesper is designed for a bigger screen.
             Please open this little world on your desktop
             or laptop to enjoy the full experience.
           </p>
@@ -56,7 +56,7 @@ export function DesktopOnlyGuard({ children }) {
               className="text-xs leading-6 text-[#f2b84b]"
               style={{ fontFamily: "var(--font-pixel, monospace)" }}
             >
-              YOUR TERRARIUM IS WAITING!
+              HESPER IS WAITING!
             </p>
           </div>
         </div>

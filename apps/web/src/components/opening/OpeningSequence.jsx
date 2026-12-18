@@ -90,11 +90,20 @@ export function OpeningSequence({ onComplete }) {
 
             <div className="relative z-10 flex flex-col items-center">
               <div className="welcome-title">
+                <img
+                  src="/icon.png"
+                  alt=""
+                  width={112}
+                  height={112}
+                  className="mx-auto mb-6 h-24 w-24 select-none sm:h-28 sm:w-28"
+                  style={{ imageRendering: "pixelated" }}
+                />
+
                 <h1 className="font-serif text-5xl tracking-[0.12em] text-[#e5eddf] sm:text-7xl">
-                  Terrarium
+                  Hesper
                 </h1>
 
-                <p className="mt-5 text-xs tracking-[0.25em] text-[#a8b99d] sm:text-sm">
+                <p className="mt-5 text-xs tracking-[0.25em] text-[#dce9d2] sm:text-sm">
                   YOUR LITTLE PLACE TO GROW
                 </p>
               </div>
@@ -107,7 +116,7 @@ export function OpeningSequence({ onComplete }) {
                 Your Place After Work
               </button>
 
-              <p className="mt-6 text-xs tracking-wider text-[#82947d]">
+              <p className="mt-6 text-xs tracking-wider text-[#bfd5a9]">
                 Take your time. You're home.
               </p>
             </div>
