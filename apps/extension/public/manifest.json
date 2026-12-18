@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Terrarium",
+  "name": "Hesper",
   "version": "0.1.0",
   "description": "Your Productivity Companion, Right Where You Work.",
   "permissions": [
@@ -30,7 +30,7 @@
     }
   ],
   "action": {
-    "default_title": "Toggle Terrarium",
+    "default_title": "Toggle Hesper",
     "default_popup": "popup.html"
   },
   "options_ui": {

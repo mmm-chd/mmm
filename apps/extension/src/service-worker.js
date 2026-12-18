@@ -881,7 +881,7 @@ async function showWorkdayWarning() {
   try {
     await chrome.notifications.create(NOTIFICATION_WARNING, {
       type: "basic",
-      iconUrl: "icon-128.png",
+      iconUrl: "icon.png",
       title: "Terrarium",
       message: "15 minutes left in the workday.",
       buttons: [{ title: "+30 min" }, { title: "Keep schedule" }],
@@ -899,7 +899,7 @@ async function showCompletionNotification() {
   try {
     await chrome.notifications.create(NOTIFICATION_COMPLETE, {
       type: "basic",
-      iconUrl: "icon-128.png",
+      iconUrl: "icon.png",
       title: "Terrarium",
       message: "All sets complete. Add sets or end the session.",
       buttons: [{ title: "+1 set" }, { title: "+3 sets" }],

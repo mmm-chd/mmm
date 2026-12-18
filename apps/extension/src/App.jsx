@@ -636,7 +636,6 @@ export default function App({ state, now, offline, actions }) {
     56,
     Math.max(44, Math.round(Math.min(viewport.width, viewport.height) * 0.12)),
   );
-  const logoUrl = chrome.runtime.getURL("icon-128.png");
 
   useLayoutEffect(() => {
     const root = rootRef.current;
