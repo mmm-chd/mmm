@@ -20,6 +20,8 @@ export function usePomodoro() {
   const [now, setNow] = useState(Date.now());
   const [serverOffset, setServerOffset] = useState(0);
   const lastReturnRefreshRef = useRef(0);
+  // shortcut: own-write echo suppression window; use revision filtering if multi-tab edits matter
+  const lastLocalWriteRef = useRef(0);
 
   const applySnapshot = useCallback((result, requestStartedAt) => {
     setServerOffset(
@@ -173,12 +175,15 @@ export function usePomodoro() {
     return subscribePomodoroRealtime({
       token,
       userId: user?.id,
-      onEvent: () =>
-        refresh().catch((err) => {
+      onEvent: () => {
+        if (Date.now() - lastLocalWriteRef.current < 3000) return undefined;
+
+        return refresh().catch((err) => {
           if (err.name !== "AbortError") {
             setError(err.message || "Gagal menyinkronkan timer.");
           }
-        }),
+        });
+      },
       onError: setError,
     });
   }, [token, user?.id, refresh]);
@@ -199,6 +204,7 @@ export function usePomodoro() {
 
     setSaving(true);
     setError("");
+    lastLocalWriteRef.current = Date.now();
 
     try {
       const requestStartedAt = Date.now();
@@ -231,6 +237,7 @@ export function usePomodoro() {
 
     setSaving(true);
     setError("");
+    lastLocalWriteRef.current = Date.now();
 
     try {
       const requestStartedAt = Date.now();

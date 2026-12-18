@@ -42,15 +42,10 @@ function createFake() {
       state.completions.push(row);
       return row;
     },
-    countCompletions: async (dailySessionId) =>
-      state.completions.filter((row) => row.dailySessionId === dailySessionId)
-        .length,
-    countActivityCompletions: async (dailySessionId, activityId) =>
-      state.completions.filter(
-        (row) =>
-          row.dailySessionId === dailySessionId &&
-          row.activityId === activityId
-      ).length,
+    listCompletionActivityIds: async (dailySessionId) =>
+      state.completions
+        .filter((row) => row.dailySessionId === dailySessionId)
+        .map((row) => row.activityId),
     ensureSession: async (userId, date) => {
       let session = state.sessions.find(
         (row) => row.userId === userId && row.date.getTime() === date.getTime()
