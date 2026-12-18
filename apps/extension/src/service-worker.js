@@ -38,6 +38,8 @@ const ALARM_PHASE = "terrarium:phase-end";
 const ALARM_WORKDAY = "terrarium:workday-end";
 const NOTIFICATION_WARNING = "terrarium-workday-warning";
 const NOTIFICATION_COMPLETE = "terrarium-cycle-complete";
+const WORKDAY_ENDED_KEY = "terrarium.workday-ended";
+const WORKDAY_ENDED = "TERRARIUM_WORKDAY_ENDED";
 
 let supabase = null;
 let channel = null;
@@ -102,6 +104,39 @@ async function broadcast(message) {
   );
 }
 
+async function checkWorkdayEnded(snapshot) {
+  const workdayEndsAt = snapshot?.runtime?.workdayEndsAt;
+  const serverTime = snapshot?.serverTime;
+
+  if (!workdayEndsAt || !serverTime) return;
+
+  const endTime = Date.parse(workdayEndsAt);
+  const currentTime = Date.parse(serverTime);
+
+  if (
+    !Number.isFinite(endTime) ||
+    !Number.isFinite(currentTime) ||
+    currentTime < endTime
+  ) {
+    return;
+  }
+
+  const workdayKey = `${snapshot.config?.timezone ?? "unknown"}:${workdayEndsAt}`;
+
+  const stored = await chrome.storage.local.get(WORKDAY_ENDED_KEY);
+
+  if (stored[WORKDAY_ENDED_KEY] === workdayKey) return;
+
+  await chrome.storage.local.set({
+    [WORKDAY_ENDED_KEY]: workdayKey
+  });
+
+  await broadcast({
+    type: WORKDAY_ENDED,
+    workdayEndsAt
+  });
+}
+
 async function publishSnapshot(snapshot, auth = true) {
   const incomingRevision = snapshot?.runtime?.revision;
   const currentRevision = lastSnapshot?.runtime?.revision;
@@ -116,7 +151,10 @@ async function publishSnapshot(snapshot, auth = true) {
 
   lastSnapshot = snapshot;
 
-  if (snapshot) await applyRemoteSnapshot(snapshot);
+  if (snapshot) {
+    await applyRemoteSnapshot(snapshot);
+    await checkWorkdayEnded(snapshot);
+  }
 
   await broadcast({ type: SNAPSHOT, snapshot, auth });
 }
@@ -903,6 +941,20 @@ async function handlePhaseAlarm() {
 }
 
 async function handleWorkdayAlarm() {
+  const auth = await loadAuth();
+
+  if (auth) {
+    try {
+      const result = await fetchSnapshot(auth);
+
+      if (result?.snapshot) {
+        await publishSnapshot(result.snapshot, true);
+      }
+    } catch (error) {
+      console.warn("Terrarium: unable to refresh workday snapshot", error);
+    }
+  }
+
   await syncPomodoro();
   await scheduleAlarms();
 }
