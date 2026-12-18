@@ -5,6 +5,7 @@ export const authService = {
     return apiRequest("/api/auth/register", {
       method: "POST",
       body: payload,
+      expectedStatuses: [409, 422],
     });
   },
 
@@ -12,6 +13,7 @@ export const authService = {
     return apiRequest("/api/auth/login", {
       method: "POST",
       body: payload,
+      expectedStatuses: [400, 401],
     });
   },
 
@@ -19,6 +21,7 @@ export const authService = {
     return apiRequest("/api/auth/forgot-password", {
       method: "POST",
       body: payload,
+      expectedStatuses: [400],
     });
   },
 
@@ -26,6 +29,7 @@ export const authService = {
     return apiRequest("/api/auth/reset-password", {
       method: "POST",
       body: payload,
+      expectedStatuses: [400, 401, 422],
     });
   },
 
