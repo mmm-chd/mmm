@@ -57,9 +57,12 @@ function createFakeRepository() {
       }
     },
     createAssignments: async (rows) => {
-      assignments.push(
-        ...rows.map((row) => ({ id: `assignment-${++id}`, ...row }))
-      );
+      const created = rows.map((row) => ({
+        id: `assignment-${++id}`,
+        ...row
+      }));
+      assignments.push(...created);
+      return created;
     },
     deleteAssignment: async (assignmentId) => {
       const index = assignments.findIndex((row) => row.id === assignmentId);
@@ -247,6 +250,55 @@ test("currentSession starts a new session after the 04:00 boundary", async () =>
   assert.equal(repository.sessions.length, 2);
 });
 
+test("currentSession serves a complete session without a transaction", async () => {
+  const repository = createFakeRepository();
+  await currentSession(USER, { now: EARLY, repository, preferences });
+
+  let transactions = 0;
+  const transaction = repository.transaction;
+  repository.transaction = (work) => {
+    transactions += 1;
+    return transaction(work);
+  };
+
+  const session = await currentSession(USER, {
+    now: EARLY + 60_000,
+    repository,
+    preferences
+  });
+
+  assert.equal(transactions, 0);
+  assert.equal(session.assignments.length, 4);
+});
+
+test("currentSession reuses the created assignments without a final read", async () => {
+  const repository = createFakeRepository();
+  const findSession = repository.findSessionWithAssignments;
+  const ensureSession = repository.ensureSession;
+  let finds = 0;
+  let ensures = 0;
+
+  repository.findSessionWithAssignments = async (...args) => {
+    finds += 1;
+    return findSession(...args);
+  };
+  repository.ensureSession = async (...args) => {
+    ensures += 1;
+    return ensureSession(...args);
+  };
+
+  const session = await currentSession(USER, {
+    now: EARLY,
+    repository,
+    preferences
+  });
+
+  assert.equal(finds, 2);
+  assert.equal(ensures, 1);
+  assert.equal(session.assignments.length, 4);
+  assert.ok(session.assignments.every((assignment) => assignment.id));
+});
+
 test("currentSession survives a concurrent create", async () => {
   const repository = createFakeRepository();
   const existing = await currentSession(USER, {
@@ -254,6 +306,17 @@ test("currentSession survives a concurrent create", async () => {
     repository,
     preferences
   });
+  const findSession = repository.findSessionWithAssignments;
+  let firstLookup = true;
+
+  repository.findSessionWithAssignments = async (userId, date) => {
+    if (firstLookup) {
+      firstLookup = false;
+      return null;
+    }
+
+    return findSession(userId, date);
+  };
 
   repository.ensureSession = async () => {
     const error = new Error("unique");
@@ -274,7 +337,9 @@ test("currentSession survives a concurrent create", async () => {
 test("currentSession retries one transient transaction failure", async () => {
   const repository = createFakeRepository();
   const transaction = repository.transaction;
+  const ensureSession = repository.ensureSession;
   let calls = 0;
+  let ensures = 0;
 
   repository.transaction = (work) => {
     calls += 1;
@@ -287,6 +352,10 @@ test("currentSession retries one transient transaction failure", async () => {
 
     return transaction(work);
   };
+  repository.ensureSession = async (...args) => {
+    ensures += 1;
+    return ensureSession(...args);
+  };
 
   const session = await currentSession(USER, {
     now: EARLY,
@@ -295,6 +364,7 @@ test("currentSession retries one transient transaction failure", async () => {
   });
 
   assert.equal(calls, 2);
+  assert.equal(ensures, 1);
   assert.equal(session.assignments.length, 4);
 });
 

@@ -21,6 +21,7 @@ export const onboardingService = {
       method: "PUT",
       token,
       body: { answers },
+      expectedStatuses: [400, 422],
     });
   },
 };

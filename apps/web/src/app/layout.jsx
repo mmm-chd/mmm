@@ -7,8 +7,9 @@ import { AppProviders } from "@/components/providers/AppProviders";
 const pixel = Pixelify_Sans({ subsets: ["latin"], variable: "--font-pixel" });
 
 export const metadata = {
-  title: "Terrarium",
+  title: "Hesper",
   description: "Tutup hari kerja pelan-pelan, satu tanaman sekali waktu.",
+  icons: { icon: "/icon.png" },
 };
 
 export default function RootLayout({ children }) {

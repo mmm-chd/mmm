@@ -5,16 +5,27 @@ export function transaction(work) {
 }
 
 export async function ensureTerrarium(userId, tx = getPrisma()) {
-  const config = await tx.terrariumConfig.upsert({
-    where: { userId },
-    update: {},
-    create: { userId }
-  });
-  const runtime = await tx.terrariumRuntime.upsert({
-    where: { userId },
-    update: {},
-    create: { userId }
-  });
+  let [config, runtime] = await Promise.all([
+    tx.terrariumConfig.findUnique({ where: { userId } }),
+    tx.terrariumRuntime.findUnique({ where: { userId } })
+  ]);
+
+  if (!config || !runtime) {
+    [config, runtime] = await Promise.all([
+      config ??
+        tx.terrariumConfig.upsert({
+          where: { userId },
+          update: {},
+          create: { userId }
+        }),
+      runtime ??
+        tx.terrariumRuntime.upsert({
+          where: { userId },
+          update: {},
+          create: { userId }
+        })
+    ]);
+  }
 
   return { config, runtime };
 }

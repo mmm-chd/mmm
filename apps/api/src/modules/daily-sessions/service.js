@@ -22,6 +22,10 @@ function dateKey(date) {
   return date.toISOString().slice(0, 10);
 }
 
+function sortAssignments(assignments) {
+  return [...assignments].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+}
+
 async function ensureSessionRow(userId, date, repository) {
   try {
     return await repository.ensureSession(userId, date);
@@ -69,7 +73,7 @@ export async function ensureAssignmentsInTransaction(
     if (!openAssignment) return session;
 
     await repository.deleteAssignment(openAssignment.id, tx);
-    await repository.createAssignments(
+    const [created] = await repository.createAssignments(
       [
         {
           dailySessionId: session.id,
@@ -80,7 +84,15 @@ export async function ensureAssignmentsInTransaction(
       tx
     );
 
-    return repository.findSessionWithAssignments(userId, date, tx);
+    return {
+      ...session,
+      assignments: sortAssignments([
+        ...session.assignments.filter(
+          (assignment) => assignment.id !== openAssignment.id
+        ),
+        { ...created, completion: null }
+      ])
+    };
   }
 
   // Regenerate incomplete assignments.
@@ -118,9 +130,27 @@ export async function ensureAssignmentsInTransaction(
     }
   }
 
-  if (rows.length > 0) await repository.createAssignments(rows, tx);
+  if (rows.length > 0) {
+    const created = await repository.createAssignments(rows, tx);
 
-  return repository.findSessionWithAssignments(userId, date, tx);
+    return {
+      ...session,
+      assignments: sortAssignments(
+        created.map((row) => ({ ...row, completion: null }))
+      )
+    };
+  }
+
+  return { ...session, assignments: [] };
+}
+
+function isCompleteSession(session) {
+  return (
+    session?.assignments.length === ASSIGNMENTS_PER_DAY &&
+    session.assignments.some(
+      (assignment) => assignment.activityId === FOG_ACTIVITY_ID
+    )
+  );
 }
 
 /** Today's session for the user, with its four assignments. */
@@ -133,12 +163,16 @@ export async function currentSession(
   } = {}
 ) {
   const date = logicalDate(now);
+  let session = await repository.findSessionWithAssignments(userId, date);
+
+  // Fast path: a complete session is read-only, no transaction or lock needed.
+  if (isCompleteSession(session)) return session;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      await ensureSessionRow(userId, date, repository);
+      if (!session) session = await ensureSessionRow(userId, date, repository);
 
-      const session = await repository.transaction((tx) =>
+      const resolved = await repository.transaction((tx) =>
         ensureAssignmentsInTransaction(userId, date, {
           tx,
           repository,
@@ -146,7 +180,9 @@ export async function currentSession(
         })
       );
 
-      if (session) return session;
+      if (resolved) return resolved;
+
+      session = null;
     } catch (error) {
       if (!isRetryableTransactionError(error) || attempt === 2) throw error;
     }

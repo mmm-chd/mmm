@@ -55,6 +55,7 @@ export function subscribePomodoroRealtime({
   let cancelled = false;
   let connecting = false;
   let reconnectStopped = false;
+  let subscribedOnce = false;
   let client = null;
   let channel = null;
   let refreshTimer = null;
@@ -123,7 +124,8 @@ export function subscribePomodoroRealtime({
 
         if (cancelled || !client) return;
 
-        client.realtime.setAuth(jwt);
+        await client.realtime.setAuth(jwt);
+        if (cancelled) return;
         scheduleTokenRefresh();
       } catch (error) {
         if (cancelled || error?.status === 401) return;
@@ -157,7 +159,9 @@ export function subscribePomodoroRealtime({
         if (cancelled) return;
       }
 
-      client.realtime.setAuth(jwt);
+      await client.realtime.setAuth(jwt);
+
+      if (cancelled) return;
 
       const current = client.channel(`terrarium:${userId ?? "user"}`);
       channel = current;
@@ -184,7 +188,11 @@ export function subscribePomodoroRealtime({
           reconnectAttempt = 0;
           reconnectStopped = false;
           scheduleTokenRefresh();
-          scheduleSnapshot();
+
+          // The initial snapshot is fetched by usePomodoro on mount; only
+          // refresh on reconnects where events may have been missed.
+          if (subscribedOnce) scheduleSnapshot();
+          subscribedOnce = true;
           return;
         }
 

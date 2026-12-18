@@ -42,15 +42,6 @@ function createFake() {
       state.completions.push(row);
       return row;
     },
-    countCompletions: async (dailySessionId) =>
-      state.completions.filter((row) => row.dailySessionId === dailySessionId)
-        .length,
-    countActivityCompletions: async (dailySessionId, activityId) =>
-      state.completions.filter(
-        (row) =>
-          row.dailySessionId === dailySessionId &&
-          row.activityId === activityId
-      ).length,
     ensureSession: async (userId, date) => {
       let session = state.sessions.find(
         (row) => row.userId === userId && row.date.getTime() === date.getTime()
@@ -68,10 +59,26 @@ function createFake() {
 
       return session;
     },
-    findSessionWithAssignments: async (userId, date) =>
-      state.sessions.find(
+    findSessionWithAssignments: async (userId, date) => {
+      const session = state.sessions.find(
         (row) => row.userId === userId && row.date.getTime() === date.getTime()
-      ) ?? null,
+      );
+
+      if (!session) return null;
+
+      return {
+        ...session,
+        assignments: session.assignments.map((assignment) => {
+          const completion = state.completions.find(
+            (row) =>
+              row.dailySessionId === session.id &&
+              row.activityId === assignment.activityId
+          );
+
+          return { ...assignment, completion: completion ?? null };
+        })
+      };
+    },
     lockSession: async () => {},
     deleteAssignments: async (dailySessionId) => {
       const session = state.sessions.find((row) => row.id === dailySessionId);
@@ -79,13 +86,20 @@ function createFake() {
       if (session) session.assignments = [];
     },
     createAssignments: async (rows) => {
-      for (const row of rows) {
+      const created = rows.map((row) => ({
+        id: `assignment-${++id}`,
+        ...row
+      }));
+
+      for (const row of created) {
         const session = state.sessions.find(
           (item) => item.id === row.dailySessionId
         );
 
         if (session) session.assignments.push(row);
       }
+
+      return created;
     },
     findPreference: async () => null,
     findActive: async (userId) =>
@@ -240,12 +254,13 @@ test("the daily cap equals the assignment count", async () => {
 
   const session = seedSession(fake);
 
-  for (let index = 0; index < session.assignments.length; index += 1) {
+  for (const [index, assignment] of session.assignments.entries()) {
     fake.state.completions.push({
       id: `seeded-${index}`,
       userId: USER,
       dailySessionId: session.id,
-      activityId: `other-${index}`,
+      activityId: assignment.activityId,
+      assignmentId: assignment.id,
       actionId: `seeded-action-${index}`,
       completedAt: new Date()
     });
@@ -254,7 +269,7 @@ test("the daily cap equals the assignment count", async () => {
   const result = await run(fake);
 
   assert.equal(result.status, 409);
-  assert.equal(result.error, "Daily activity limit reached.");
+  assert.equal(result.error, "Activity already completed today.");
   assert.equal(fake.state.completions.length, 4);
 });
 

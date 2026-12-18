@@ -13,17 +13,3 @@ export function findCompletion(userId, actionId, tx = getPrisma()) {
 export function createCompletion(data, tx = getPrisma()) {
   return tx.activityCompletion.create({ data });
 }
-
-export function countCompletions(dailySessionId, tx = getPrisma()) {
-  return tx.activityCompletion.count({ where: { dailySessionId } });
-}
-
-export function countActivityCompletions(
-  dailySessionId,
-  activityId,
-  tx = getPrisma()
-) {
-  return tx.activityCompletion.count({
-    where: { dailySessionId, activityId }
-  });
-}

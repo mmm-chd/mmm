@@ -93,20 +93,15 @@ export async function completeActivity(
         };
       }
 
-      if (
-        (await repository.countActivityCompletions(
-          daily.id,
-          activity.id,
-          tx
-        )) > 0
-      ) {
+      const completedActivityIds = daily.assignments
+        .filter((item) => item.completion)
+        .map((item) => item.activityId);
+
+      if (completedActivityIds.includes(activity.id)) {
         return { status: 409, error: "Activity already completed today." };
       }
 
-      if (
-        (await repository.countCompletions(daily.id, tx)) >=
-        daily.assignments.length
-      ) {
+      if (completedActivityIds.length >= daily.assignments.length) {
         return { status: 409, error: "Daily activity limit reached." };
       }
 
@@ -140,6 +135,7 @@ export async function completeActivity(
           const replaced = await replaceInTransaction(userId, {
             repository: terrariums,
             tx,
+            terrarium: advanced.terrarium,
             gachaConfig,
             random,
             now

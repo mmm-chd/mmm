@@ -20,6 +20,9 @@ export function usePomodoro() {
   const [now, setNow] = useState(Date.now());
   const [serverOffset, setServerOffset] = useState(0);
   const lastReturnRefreshRef = useRef(0);
+  // shortcut: own-write echo suppression window; use revision filtering if multi-tab edits matter
+  const lastLocalWriteRef = useRef(0);
+  const refreshInFlightRef = useRef(null);
 
   const applySnapshot = useCallback((result, requestStartedAt) => {
     setServerOffset(
@@ -32,22 +35,38 @@ export function usePomodoro() {
     setSnapshot(result);
   }, []);
 
-  const refresh = useCallback(async (signal) => {
-    if (!token) return null;
+  const refresh = useCallback(
+    (signal) => {
+      if (!token) return Promise.resolve(null);
 
-    const requestStartedAt = Date.now();
-    const result = await pomodoroService.getSnapshot({
-      token,
-      signal,
-    });
+      const current = refreshInFlightRef.current;
 
-    if (signal?.aborted) return result;
+      if (current?.token === token) return current.promise;
 
-    applySnapshot(result, requestStartedAt);
-    setError("");
+      const requestStartedAt = Date.now();
+      const entry = { token, promise: null };
 
-    return result;
-  }, [token, applySnapshot]);
+      entry.promise = pomodoroService
+        .getSnapshot({ token, signal })
+        .then((result) => {
+          if (!signal?.aborted) {
+            applySnapshot(result, requestStartedAt);
+            setError("");
+          }
+
+          return result;
+        })
+        .finally(() => {
+          if (refreshInFlightRef.current === entry) {
+            refreshInFlightRef.current = null;
+          }
+        });
+
+      refreshInFlightRef.current = entry;
+      return entry.promise;
+    },
+    [token, applySnapshot],
+  );
 
   // Ambil snapshot ketika token tersedia.
   useEffect(() => {
@@ -97,8 +116,12 @@ export function usePomodoro() {
     if (snapshot?.runtime?.state !== "working") return;
 
     const interval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+
       refresh().catch((err) => {
-        setError(err.message || "Gagal menyinkronkan timer.");
+        if (err.name !== "AbortError") {
+          setError(err.message || "Gagal menyinkronkan timer.");
+        }
       });
     }, 5000);
 
@@ -159,11 +182,26 @@ export function usePomodoro() {
 
     document.addEventListener("visibilitychange", refreshOnReturn);
     window.addEventListener("focus", refreshOnReturn);
+    window.addEventListener("online", refreshOnReturn);
 
     return () => {
       document.removeEventListener("visibilitychange", refreshOnReturn);
       window.removeEventListener("focus", refreshOnReturn);
+      window.removeEventListener("online", refreshOnReturn);
     };
+  }, [token, refresh]);
+
+  // Fallback ringan saat realtime terputus atau tidak mengirim event.
+  useEffect(() => {
+    if (!token) return undefined;
+
+    const interval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+
+      refresh().catch(() => {});
+    }, 30_000);
+
+    return () => clearInterval(interval);
   }, [token, refresh]);
 
   // Realtime hanya pemicu refresh; polling tetap menjadi fallback.
@@ -173,12 +211,15 @@ export function usePomodoro() {
     return subscribePomodoroRealtime({
       token,
       userId: user?.id,
-      onEvent: () =>
-        refresh().catch((err) => {
+      onEvent: () => {
+        if (Date.now() - lastLocalWriteRef.current < 3000) return undefined;
+
+        return refresh().catch((err) => {
           if (err.name !== "AbortError") {
             setError(err.message || "Gagal menyinkronkan timer.");
           }
-        }),
+        });
+      },
       onError: setError,
     });
   }, [token, user?.id, refresh]);
@@ -199,6 +240,7 @@ export function usePomodoro() {
 
     setSaving(true);
     setError("");
+    lastLocalWriteRef.current = Date.now();
 
     try {
       const requestStartedAt = Date.now();
@@ -212,11 +254,18 @@ export function usePomodoro() {
       applySnapshot(result, requestStartedAt);
       return result;
     } catch (err) {
+      let synced = false;
+
       if (err.status === 409) {
-        await refresh();
+        try {
+          await refresh();
+          synced = true;
+        } catch {
+          synced = false;
+        }
       }
 
-      setError(err.message || "Command Pomodoro gagal.");
+      if (!synced) setError(err.message || "Command Pomodoro gagal.");
       throw err;
     } finally {
       setSaving(false);
@@ -231,6 +280,7 @@ export function usePomodoro() {
 
     setSaving(true);
     setError("");
+    lastLocalWriteRef.current = Date.now();
 
     try {
       const requestStartedAt = Date.now();
@@ -243,11 +293,18 @@ export function usePomodoro() {
       applySnapshot(result, requestStartedAt);
       return result;
     } catch (err) {
+      let synced = false;
+
       if (err.status === 409) {
-        await refresh();
+        try {
+          await refresh();
+          synced = true;
+        } catch {
+          synced = false;
+        }
       }
 
-      setError(err.message || "Gagal mengubah konfigurasi.");
+      if (!synced) setError(err.message || "Gagal mengubah konfigurasi.");
       throw err;
     } finally {
       setSaving(false);

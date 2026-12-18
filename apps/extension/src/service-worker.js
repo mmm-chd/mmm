@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { WORK_STATE } from "@techcom/shared";
-import { API_BASE } from "./api-base.js";
+import { API_BASE, fetchWithTimeout } from "./api-base.js";
 import { ERROR_CODE, normalizeApiError } from "./api-error.js";
 import { completionKey, isCycleDone, localDateKey } from "./pomodoro.js";
 import { alarmSchedule, workdayEndForState } from "./alarms.js";
@@ -29,6 +29,7 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const FETCH_CONFIG = "TERRARIUM_FETCH_CONFIG";
 const COMMAND = "TERRARIUM_COMMAND";
 const SYNC = "TERRARIUM_SYNC";
+const REFRESH = "TERRARIUM_REFRESH";
 const OPEN = "TERRARIUM_OPEN";
 const SNAPSHOT = "TERRARIUM_SNAPSHOT";
 const STATE_KEY = "terrarium";
@@ -50,6 +51,11 @@ let syncRetryAttempt = 0;
 let syncGeneration = 0;
 let lastSnapshot = null;
 let flushing = null;
+let syncInFlight = null;
+let syncQueued = false;
+let refreshInFlight = null;
+// shortcut: own-write echo suppression window; use revision filtering if multi-tab edits matter
+let lastLocalWriteAt = 0;
 
 async function loadAuth() {
   const stored = await chrome.storage.local.get(AUTH_KEY);
@@ -97,6 +103,17 @@ async function broadcast(message) {
 }
 
 async function publishSnapshot(snapshot, auth = true) {
+  const incomingRevision = snapshot?.runtime?.revision;
+  const currentRevision = lastSnapshot?.runtime?.revision;
+
+  if (
+    Number.isInteger(incomingRevision) &&
+    Number.isInteger(currentRevision) &&
+    incomingRevision < currentRevision
+  ) {
+    return;
+  }
+
   lastSnapshot = snapshot;
 
   if (snapshot) await applyRemoteSnapshot(snapshot);
@@ -106,7 +123,7 @@ async function publishSnapshot(snapshot, auth = true) {
 
 async function fetchSnapshot(auth) {
   try {
-    const response = await fetch(`${API_BASE}/api/pomodoro/snapshot`, {
+    const response = await fetchWithTimeout(`${API_BASE}/api/pomodoro/snapshot`, {
       headers: { Authorization: `Bearer ${auth.token}` }
     });
     const data = await response.json().catch(() => null);
@@ -146,7 +163,7 @@ async function fetchSnapshot(auth) {
 
 async function fetchRealtimeToken(auth) {
   try {
-    const response = await fetch(`${API_BASE}/api/realtime/token`, {
+    const response = await fetchWithTimeout(`${API_BASE}/api/realtime/token`, {
       headers: { Authorization: `Bearer ${auth.token}` }
     });
     const data = await response.json().catch(() => null);
@@ -196,7 +213,7 @@ async function sendCommandRequest(auth, command) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE}/api/pomodoro/commands`, {
+    response = await fetchWithTimeout(`${API_BASE}/api/pomodoro/commands`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${auth.token}`,
@@ -455,7 +472,7 @@ function scheduleRefresh(auth, generation) {
       return;
     }
 
-    supabase?.realtime.setAuth(token);
+    await supabase?.realtime.setAuth(token);
     scheduleRefresh(auth, generation);
   }, delay);
 }
@@ -511,7 +528,7 @@ function scheduleSyncRetry(generation) {
 
   syncRetryTimer = setTimeout(() => {
     if (generation !== syncGeneration) return;
-    startSync();
+    startSync({ force: true });
   }, delay);
 }
 
@@ -550,18 +567,23 @@ async function connectRealtime(auth, generation) {
     channel = null;
   }
 
-  supabase.realtime.setAuth(token);
+  await supabase.realtime.setAuth(token);
   channel = supabase.channel(`terrarium:${auth.user?.id ?? "user"}`);
+
+  const handleChange = () => {
+    if (Date.now() - lastLocalWriteAt < 2000) return;
+    scheduleSnapshot(auth, generation);
+  };
 
   channel.on(
     "postgres_changes",
     { event: "*", schema: "public", table: "TerrariumConfig" },
-    () => scheduleSnapshot(auth, generation)
+    handleChange
   );
   channel.on(
     "postgres_changes",
     { event: "*", schema: "public", table: "TerrariumRuntime" },
-    () => scheduleSnapshot(auth, generation)
+    handleChange
   );
   channel.subscribe((status) => {
     if (generation !== syncGeneration) return;
@@ -581,7 +603,57 @@ async function connectRealtime(auth, generation) {
   });
 }
 
-async function startSync() {
+function startSync({ force = false } = {}) {
+  if (syncInFlight) {
+    if (force) syncQueued = true;
+    return syncInFlight.catch(() => {});
+  }
+
+  syncInFlight = (async () => {
+    do {
+      syncQueued = false;
+      await runStartSync();
+    } while (syncQueued);
+  })().finally(() => {
+    syncInFlight = null;
+  });
+
+  return syncInFlight;
+}
+
+async function refreshSnapshot(auth) {
+  if (refreshInFlight) return refreshInFlight;
+
+  const generation = syncGeneration;
+
+  refreshInFlight = (async () => {
+    const { auth: stillAuth, snapshot, error } = await fetchSnapshot(auth);
+
+    if (generation !== syncGeneration) return { ok: false };
+
+    if (!stillAuth) {
+      await broadcast({ type: SNAPSHOT, snapshot: null, auth: false });
+      return { ok: false, auth: false };
+    }
+
+    if (!snapshot) {
+      if (error?.retryable) scheduleSyncRetry(generation);
+      return { ok: false, auth: true, error: error ?? null };
+    }
+
+    await publishSnapshot(snapshot, true);
+    await flushPending(auth, generation);
+    return { ok: true, snapshot };
+  })();
+
+  try {
+    return await refreshInFlight;
+  } finally {
+    refreshInFlight = null;
+  }
+}
+
+async function runStartSync() {
   const generation = ++syncGeneration;
 
   clearTimeout(syncRetryTimer);
@@ -623,7 +695,9 @@ async function startSync() {
 
   syncRetryAttempt = 0;
   await publishSnapshot(snapshot, true);
-  await connectRealtime(auth, generation);
+  connectRealtime(auth, generation).catch(() => {
+    scheduleReconnect(auth, generation);
+  });
   await flushPending(auth, generation);
 }
 
@@ -642,6 +716,9 @@ async function fetchConfig() {
 }
 
 async function handleCommand(command) {
+  if (syncInFlight) await syncInFlight.catch(() => {});
+  if (refreshInFlight) await refreshInFlight.catch(() => {});
+
   const auth = await loadAuth();
 
   if (!auth) {
@@ -653,17 +730,16 @@ async function handleCommand(command) {
   }
 
   if (!lastSnapshot) {
-    const { snapshot } = await fetchSnapshot(auth);
+    await refreshSnapshot(auth);
 
-    if (!snapshot) {
+    if (!lastSnapshot) {
       return { ok: false, error: "Unable to load terrarium." };
     }
-
-    lastSnapshot = snapshot;
   }
 
   const actionId = crypto.randomUUID();
   const expectedRevision = lastSnapshot.runtime.revision;
+  lastLocalWriteAt = Date.now();
   const result = await sendCommandRequest(auth, {
     actionId,
     expectedRevision,
@@ -924,12 +1000,23 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
     return true;
   }
+
+  if (message?.type === REFRESH) {
+    loadAuth()
+      .then((auth) =>
+        auth ? refreshSnapshot(auth) : { ok: false, auth: false }
+      )
+      .then(sendResponse)
+      .catch(() => sendResponse({ ok: false }));
+
+    return true;
+  }
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
 
-  if (changes[AUTH_KEY]) startSync();
+  if (changes[AUTH_KEY]) startSync({ force: true });
 
   if (changes[STATE_KEY]) {
     scheduleAlarms().catch((error) => {

@@ -1,7 +1,7 @@
 import { ACTIVITY_KIND } from "@/domain/types";
 
 export const COPY = Object.freeze({
-  appName: "Terrarium",
+  appName: "Hesper",
   tagline: "Tutup hari kerja pelan-pelan, satu tanaman sekali waktu.",
   loading: "Memuat terrarium…",
   demoBadge: "Mode demo: data contoh, tidak disimpan",

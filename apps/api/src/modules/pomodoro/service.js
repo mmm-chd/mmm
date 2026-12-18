@@ -25,7 +25,12 @@ export async function getSnapshot(userId, now = Date.now()) {
   return createSnapshot({ config, runtime, now });
 }
 
-export async function updateConfig(userId, body, now = Date.now()) {
+export async function updateConfig(
+  userId,
+  body,
+  now = Date.now(),
+  { repository: repo = repository } = {}
+) {
   const expectedRevision = normalizeExpectedRevision(body?.expectedRevision);
 
   if (expectedRevision === undefined || expectedRevision === null) {
@@ -42,9 +47,9 @@ export async function updateConfig(userId, body, now = Date.now()) {
     return { error: parsed.error };
   }
 
-  return repository.transaction(async (tx) => {
+  return repo.transaction(async (tx) => {
     const { config: currentConfig, runtime: currentRuntime } =
-      await repository.ensureTerrarium(userId, tx);
+      await repo.ensureTerrarium(userId, tx);
     const timezone = normalizeTimezone(body?.timezone, currentConfig.timezone);
 
     if (timezone === null) {
@@ -64,7 +69,7 @@ export async function updateConfig(userId, body, now = Date.now()) {
       };
     }
 
-    const updated = await repository.updateConfig(
+    const updated = await repo.updateConfig(
       userId,
       expectedRevision,
       {
@@ -77,8 +82,8 @@ export async function updateConfig(userId, body, now = Date.now()) {
 
     if (updated.count === 0) {
       const [latestConfig, latestRuntime] = await Promise.all([
-        repository.findConfig(userId, tx),
-        repository.findRuntime(userId, tx)
+        repo.findConfig(userId, tx),
+        repo.findRuntime(userId, tx)
       ]);
 
       return {
@@ -91,15 +96,17 @@ export async function updateConfig(userId, body, now = Date.now()) {
       };
     }
 
-    const [savedConfig, latestRuntime] = await Promise.all([
-      repository.findConfig(userId, tx),
-      repository.findRuntime(userId, tx)
-    ]);
+    const savedConfig = {
+      ...currentConfig,
+      ...parsed.config,
+      timezone,
+      revision: currentConfig.revision + 1
+    };
 
     return {
       snapshot: createSnapshot({
         config: savedConfig,
-        runtime: latestRuntime,
+        runtime: currentRuntime,
         now
       })
     };
@@ -130,8 +137,10 @@ export async function sendCommand(
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await repo.transaction(async (tx) => {
-        const existing = await repo.findAction(userId, command.actionId, tx);
-        const { config, runtime } = await repo.ensureTerrarium(userId, tx);
+        const [existing, { config, runtime }] = await Promise.all([
+          repo.findAction(userId, command.actionId, tx),
+          repo.ensureTerrarium(userId, tx)
+        ]);
         const { derived, snapshot } = deriveTerrarium({ config, runtime, now });
 
         if (existing) {
@@ -182,7 +191,10 @@ export async function sendCommand(
           tx
         );
 
-        const savedRuntime = await repo.findRuntime(userId, tx);
+        const savedRuntime = {
+          ...toStoredRuntime(applied.runtime),
+          revision: command.expectedRevision + 1
+        };
 
         return {
           snapshot: createSnapshot({ config, runtime: savedRuntime, now })

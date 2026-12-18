@@ -54,11 +54,7 @@ export function toPublicTerrarium(terrarium) {
   return terrarium ? publicTerrarium(terrarium) : null;
 }
 
-/** Active Terrarium with its resolved definitions and element stages. */
-export async function getCurrent(userId, options = {}) {
-  const { repository = prismaRepository } = options;
-  const terrarium = await repository.findActive(userId);
-
+function currentView(terrarium) {
   if (!terrarium) return null;
 
   const definitions = resolveDefinitions({
@@ -86,13 +82,17 @@ export async function getCurrent(userId, options = {}) {
   };
 }
 
+/** Active Terrarium with its resolved definitions and element stages. */
+export async function getCurrent(userId, options = {}) {
+  const { repository = prismaRepository } = options;
+  return currentView(await repository.findActive(userId));
+}
+
 /** Client-facing shape of the active Terrarium, creating it if needed. */
 export async function openCurrent(userId, options = {}) {
   const { repository = prismaRepository, ...rest } = options;
 
-  await ensureActive(userId, { repository, ...rest });
-
-  return getCurrent(userId, { repository });
+  return currentView(await ensureActive(userId, { repository, ...rest }));
 }
 
 /** Admin-only: delete every Terrarium of a biome. The route checks the role. */
@@ -329,8 +329,14 @@ export async function advance(userId, options = {}) {
 
 /** Archive a formed Terrarium and create the next one inside a transaction. */
 export async function replaceInTransaction(userId, options = {}) {
-  const { repository = prismaRepository, tx, now = Date.now } = options;
-  const terrarium = await repository.findActive(userId, tx);
+  const {
+    repository = prismaRepository,
+    tx,
+    terrarium: activeTerrarium,
+    now = Date.now
+  } = options;
+  const terrarium =
+    activeTerrarium ?? (await repository.findActive(userId, tx));
 
   if (!terrarium) {
     return { status: 404, error: "No active Terrarium." };
