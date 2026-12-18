@@ -1,6 +1,8 @@
+@import "tokens.css";
+
 :root {
-  color: #354936;
-  background: #f5f5ed;
+  color: var(--color-ink);
+  background: var(--color-paper);
   font-family: Arial, sans-serif;
 }
 
@@ -18,16 +20,16 @@ body {
 }
 
 header p {
-  color: #68765f;
+  color: var(--color-secondary);
   line-height: 1.5;
 }
 
 .card {
   margin-top: 24px;
   padding: 24px;
-  border: 1px solid #e6e8db;
+  border: 1px solid var(--color-secondary);
   border-radius: 16px;
-  background: #fffef9;
+  background: var(--color-paper-raised);
 }
 
 h1,
@@ -50,23 +52,23 @@ label {
 input {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #d8dfd2;
+  border: 1px solid var(--color-secondary);
   border-radius: 10px;
   color: inherit;
   font: inherit;
 }
 
 input:focus {
-  border-color: #6c8964;
-  outline: 2px solid #dbe5d6;
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-focus);
 }
 
 button {
   justify-self: start;
   padding: 10px 16px;
-  border: 1px solid #607c5a;
+  border: 1px solid var(--color-primary);
   border-radius: 10px;
-  background: #607c5a;
+  background: var(--color-primary);
   color: white;
   font: inherit;
   font-weight: 600;
@@ -75,7 +77,7 @@ button {
 
 button.secondary {
   background: transparent;
-  color: #526c50;
+  color: var(--color-primary-hover);
 }
 
 button:disabled {
@@ -85,10 +87,10 @@ button:disabled {
 
 .status {
   min-height: 24px;
-  color: #68765f;
+  color: var(--color-secondary);
   line-height: 1.5;
 }
 
 .status.error {
-  color: #a45b4f;
+  color: var(--color-danger);
 }

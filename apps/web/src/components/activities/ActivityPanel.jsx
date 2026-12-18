@@ -1,17 +1,17 @@
 "use client";
 
 // Palet batang kayu + sulur daun.
-const OUTLINE = "#2a1a14";
-const BARK = "#7a4a2f";
-const BARK_LIGHT = "#a86c43";
-const BARK_DARK = "#4f2e20";
-const SOIL = "#3f291f";
-const SOIL_DARK = "#2c1b15";
-const SIGN = "#eaa640";
-const SIGN_LIGHT = "#f8c765";
-const SIGN_DARK = "#c47a2c";
+const OUTLINE = "var(--color-ink)";
+const BARK = "var(--color-wood)";
+const BARK_LIGHT = "var(--color-wood-light)";
+const BARK_DARK = "var(--color-wood-dark)";
+const SOIL = "var(--color-soil)";
+const SOIL_DARK = "var(--color-soil)";
+const SIGN = "var(--color-accent)";
+const SIGN_LIGHT = "var(--color-accent-light)";
+const SIGN_DARK = "var(--color-accent)";
 const SIGN_RED = "#a8432b";
-const INK = "#3a1d12";
+const INK = "var(--color-ink)";
 const VINE = "#2f5a2a";
 
 // Garis tepi pixel dengan sudut "terpotong".
@@ -128,7 +128,7 @@ const STYLES = `
   .pixel-toggle:focus-visible { outline: 4px solid #d4f56a; outline-offset: 6px; }
 
   .pixel-tab { transition: background-color 120ms steps(2, end); }
-  .pixel-tab-off:hover { background-color: #84502f; color: #f8c765; }
+  .pixel-tab-off:hover { background-color: #84502f; color: var(--color-accent-light); }
   .pixel-tab:focus-visible { outline: 4px solid #d4f56a; outline-offset: 2px; z-index: 30; }
 
   .pixel-scroll { scrollbar-width: thin; scrollbar-color: ${SIGN} ${SOIL_DARK}; }
@@ -254,12 +254,12 @@ function PixelBoardIcon() {
   return (
     <svg width="28" height="32" viewBox="0 0 16 18"
       shapeRendering="crispEdges" aria-hidden="true">
-      <path d="M3 1h10v16H3z" fill="#3a1d12" />
-      <path d="M5 3h6v12H5z" fill="#f8c765" />
+      <path d="M3 1h10v16H3z" fill="var(--color-ink)" />
+      <path d="M5 3h6v12H5z" fill="var(--color-accent-light)" />
       <path d="M6 5h2v2H6zm3 0h2v2H9z
                M6 9h2v2H6zm3 0h2v2H9z
-               M6 13h2v1H6z" fill="#3a1d12" />
-      <path d="M7 0h2v2H7z" fill="#ffe0a8" />
+               M6 13h2v1H6z" fill="var(--color-ink)" />
+      <path d="M7 0h2v2H7z" fill="var(--color-accent-light)" />
     </svg>
   );
 }
@@ -288,7 +288,7 @@ function WoodTitle({ children }) {
     <h2
       className="relative z-20 mx-3 mt-6 mb-1 h-12 uppercase"
       style={{
-        backgroundColor: "#8a5234",
+        backgroundColor: "var(--color-wood)",
         boxShadow: `${outline("#2b160f")}, inset 4px 4px 0 0 #b9784a, inset -4px 0 0 0 #6a3b26, inset 0 -10px 0 0 #54301f`,
         fontFamily: "var(--font-pixel, ui-monospace, monospace)",
       }}
@@ -320,7 +320,7 @@ function WoodTitle({ children }) {
           className="relative block bg-clip-text text-transparent"
           style={{
             backgroundImage:
-              "linear-gradient(180deg, #ffe0a8 0 30%, #eebd7c 30% 68%, #c98a52 68% 100%)",
+              "linear-gradient(180deg, var(--color-accent-light) 0 30%, #eebd7c 30% 68%, #c98a52 68% 100%)",
           }}
         >
           {children}
@@ -357,10 +357,10 @@ export function PixelTabs({ tabs, value, onChange, label = "Kategori" }) {
             style={{
               fontFamily: "var(--font-pixel, ui-monospace, monospace)",
               backgroundColor: active ? SOIL : "#6a3f2a",
-              color: active ? "#f8c765" : "#e3c9a0",
+              color: active ? "var(--color-accent-light)" : "#e3c9a0",
               boxShadow: active
                 ? `${TAB_LINES}, inset 4px 4px 0 0 #5c3d2e`
-                : `${outline(OUTLINE)}, inset 4px 4px 0 0 #8a5234, inset -4px -4px 0 0 #4a2c1e`,
+                : `${outline(OUTLINE)}, inset 4px 4px 0 0 var(--color-wood), inset -4px -4px 0 0 #4a2c1e`,
             }}
           >
             {tab.label}
@@ -429,7 +429,7 @@ export function ActivityPanel({
       {/* Batang kayu */}
       <aside
         className={`relative flex h-[80vh] w-[480px] max-w-[calc(100vw-44px)]
-          flex-col gap-4 p-4 text-[#f6ead0] ${
+          flex-col gap-4 p-4 text-[var(--color-paper-raised)] ${
             isLeft ? "order-1" : "order-2"
           }`}
         style={{

@@ -50,7 +50,7 @@ export function JarSelection({
   const shapes = Object.values(JAR_SHAPES);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#c9c2a8] px-6 py-12 text-[#405044]">
+    <main className="flex min-h-screen items-center justify-center bg-[#c9c2a8] px-6 py-12 text-[var(--color-ink)]">
       <section className="w-full max-w-3xl">
         <div className="mb-8 text-center">
           <p className="mb-3 text-xs font-bold tracking-[0.3em] text-[#78816a]">
@@ -78,12 +78,12 @@ export function JarSelection({
                 aria-pressed={isSelected}
                 className={`relative rounded-xl border-2 p-5 text-left transition-colors ${
                   isSelected
-                    ? "border-[#536d4d] bg-[#e7e3cd]"
+                    ? "border-[var(--color-primary)] bg-[#e7e3cd]"
                     : "border-[#a9a58e] bg-[#d5d0b9] hover:border-[#78816a]"
                 }`}
               >
                 {isSelected && (
-                  <span className="absolute right-4 top-4 text-xs font-bold tracking-wider text-[#536d4d]">
+                  <span className="absolute right-4 top-4 text-xs font-bold tracking-wider text-[var(--color-primary)]">
                     SELECTED
                   </span>
                 )}
@@ -109,7 +109,7 @@ export function JarSelection({
             type="button"
             disabled={isSaving}
             onClick={() => onConfirm?.(selectedShape)}
-            className="min-w-52 rounded-lg border-2 border-[#405044] bg-[#536d4d] px-8 py-3 text-sm font-bold tracking-wide text-[#f4f0dc] transition hover:bg-[#405c3d] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-w-52 rounded-lg border-2 border-[var(--color-ink)] bg-[var(--color-primary)] px-8 py-3 text-sm font-bold tracking-wide text-[var(--color-paper-raised)] transition hover:bg-[#405c3d] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSaving ? "CREATING..." : "CREATE TERRARIUM"}
           </button>

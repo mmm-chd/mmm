@@ -108,7 +108,7 @@ export function AppFlow() {
   if (stage === "error") {
     return (
       <main className="fixed inset-0 flex items-center justify-center bg-[#080e0a] px-6 text-[#e5eddf]">
-        <section className="w-full max-w-md rounded-2xl border border-[#a2bd8b]/20 bg-[#142017] p-8 text-center">
+        <section className="w-full max-w-md rounded-2xl border border-[var(--color-primary-on-dark)]/20 bg-[var(--color-night)] p-8 text-center">
           <h1 className="mb-3 font-serif text-3xl">
             Your little world is taking a moment
           </h1>
@@ -119,14 +119,14 @@ export function AppFlow() {
             <button
               type="button"
               onClick={() => setRetryCount((count) => count + 1)}
-              className="w-full rounded-lg bg-[#a2bd8b] py-3 font-medium text-[#142017] transition hover:bg-[#bfd5a9]"
+              className="w-full rounded-lg bg-[var(--color-primary-on-dark)] py-3 font-medium text-[var(--color-night)] transition hover:bg-[var(--color-primary-on-dark-hover)]"
             >
               Try again
             </button>
             <button
               type="button"
               onClick={logout}
-              className="w-full rounded-lg border border-[#a2bd8b]/30 py-3 text-sm text-[#a8b99d] transition hover:text-white"
+              className="w-full rounded-lg border border-[var(--color-primary-on-dark)]/30 py-3 text-sm text-[#a8b99d] transition hover:text-white"
             >
               Log out
             </button>
