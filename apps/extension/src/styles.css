@@ -1,6 +1,7 @@
 
 @import "tailwindcss";
-
+@source "../public/options.html";
+@source "../public/popup.html";
 :host {
   /* Product palette. Keep in sync with apps/web/src/app/globals.css and
      apps/extension/public/tokens.css. */
@@ -80,3 +81,15 @@
     scroll-behavior: auto !important;
   }
 }
+.font-pixel {
+  font-family: "Pixelify Sans", monospace;
+  -webkit-font-smoothing: none;
+}
+
+.pixel-scroll::-webkit-scrollbar { width: 10px; }
+.pixel-scroll::-webkit-scrollbar-track { background: #2b1a12; }
+.pixel-scroll::-webkit-scrollbar-thumb {
+  background: #e8a63e;
+  border: 2px solid #2b1a12;
+}
+.pixel-scroll { scrollbar-color: #e8a63e #2b1a12; }

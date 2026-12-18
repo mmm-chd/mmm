@@ -1,68 +1,231 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Terrarium account</title>
+    <title>Hesper Account</title>
     <link rel="stylesheet" href="options.css" />
   </head>
-  <body>
-    <main class="page">
-      <header>
-        <h1>Terrarium account</h1>
-        <p>Sign in to use the Pomodoro configuration from your website account.</p>
-      </header>
 
-      <section id="loading" class="card" aria-live="polite">
-        Checking your session...
-      </section>
+  <body class="min-h-screen bg-[#14232c] p-5 sm:p-8 [font-family:'Press_Start_2P',monospace] text-[#3b2923]">
 
-      <section id="signed-out" class="card" hidden>
-        <h2>Sign in</h2>
-        <form id="login-form">
-          <label>
-            Email
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              required
-              maxlength="254"
-            />
-          </label>
-          <label>
-            Password
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autocomplete="current-password"
-              required
-              minlength="8"
-              maxlength="72"
-            />
-          </label>
-          <button id="login-button" type="submit">Sign in</button>
-        </form>
-      </section>
+    <!-- Pond background -->
+    <div id="pond-background" class="fixed inset-0 z-0 overflow-hidden">
+      <canvas
+        id="pond-canvas"
+        class="absolute inset-0 h-full w-full"
+        style="image-rendering: pixelated"
+        aria-hidden="true"
+      ></canvas>
+    </div>
 
-      <section id="signed-in" class="card" hidden>
-        <h2>Signed in</h2>
-        <p>
-          Account:
-          <strong id="account-email"></strong>
+    <main class="relative z-10 mx-auto flex min-h-[90vh] w-full max-w-xl flex-col justify-center gap-6">
+
+      <!-- Window -->
+      <div class="border-[4px] border-[#38251f] bg-[#8c5740] p-[5px] shadow-[8px_8px_0_#101b20]">
+
+        <!-- Window title bar -->
+        <header class="border-[3px] border-[#4a2d25] bg-[#bd8260]">
+
+          <div class="flex items-center justify-between border-b-[3px] border-[#59372b] bg-[#d19a72] px-4 py-3">
+
+            <div class="flex items-center gap-3">
+              <div class="flex h-10 w-10 items-center justify-center border-[3px] border-[#59372b] bg-[#e3c18b] shadow-[inset_0_-4px_0_#b78a60]">
+                <img
+                  src="icon-128.png"
+                  alt=""
+                  width="27"
+                  height="27"
+                  class="[image-rendering:pixelated]"
+                />
+              </div>
+
+              <div>
+                <p class="text-[9px] leading-5 text-[#57372a]">
+                  HESPER
+                </p>
+                <p class="text-[7px] leading-4 text-[#76503c]">
+                  ACCOUNT MENU
+                </p>
+              </div>
+            </div>
+
+            <div class="flex gap-1.5">
+              <span class="flex h-6 w-6 items-center justify-center border-[2px] border-[#59372b] bg-[#e4c69a] text-[10px]">_</span>
+              <span class="flex h-6 w-6 items-center justify-center border-[2px] border-[#59372b] bg-[#e4c69a] text-[10px]">□</span>
+              <span class="flex h-6 w-6 items-center justify-center border-[2px] border-[#59372b] bg-[#c66c57] text-[10px] text-white">×</span>
+            </div>
+
+          </div>
+
+          <!-- Window content -->
+          <div class="bg-[#c58b68] p-4 sm:p-6">
+
+            <!-- Heading -->
+            <div class="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <p class="mb-3 text-[8px] text-[#79513c]">
+                  ✦ PLAYER SETTINGS
+                </p>
+                <h1 class="text-[13px] leading-7 text-[#432b24]">
+                  ACCOUNT
+                </h1>
+              </div>
+
+              <div class="border-[3px] border-[#59372b] bg-[#e7bd7d] px-3 py-2 text-center shadow-[3px_3px_0_#754b37]">
+                <p class="text-[7px] text-[#79513c]">STATUS</p>
+                <p class="mt-2 text-[8px] text-[#527447]">ONLINE</p>
+              </div>
+            </div>
+
+            <p class="mb-5 text-[8px] leading-6 text-[#674635]">
+              Connect your account to sync your workspace and Pomodoro configuration.
+            </p>
+
+            <!-- Loading -->
+            <section
+              id="loading"
+              class="border-[4px] border-[#493027] bg-[#e4d2a8] p-5 shadow-[inset_0_0_0_3px_#b9956e,4px_4px_0_#754b37]"
+              aria-live="polite"
+            >
+              <div class="mb-4 flex items-center gap-3">
+                <span class="h-4 w-4 animate-pulse border-[2px] border-[#493027] bg-[#8caa62]"></span>
+                <span class="text-[9px]">SYSTEM CHECK</span>
+              </div>
+              <p class="text-[8px] leading-6 text-[#80694d]">
+                Checking your session...
+              </p>
+            </section>
+
+            <!-- Signed out -->
+            <section
+              id="signed-out"
+              class="border-[4px] border-[#493027] bg-[#e4d2a8] p-[5px] shadow-[4px_4px_0_#754b37]"
+              hidden
+            >
+
+              <div class="border-[2px] border-[#79513c] bg-[#bd8865] px-4 py-3">
+                <h2 class="text-[9px] text-[#fff0ca]">
+                  ACCOUNT LOGIN
+                </h2>
+              </div>
+
+              <div class="p-4 sm:p-5">
+
+                <p class="mb-5 text-[8px] leading-6 text-[#80694d]">
+                  Enter your details to connect your workspace.
+                </p>
+
+                <form id="login-form" class="flex flex-col gap-5">
+
+                  <label class="flex flex-col gap-3 text-[8px] leading-5">
+                    EMAIL ADDRESS
+
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      autocomplete="email"
+                      required
+                      maxlength="254"
+                      placeholder="YOUR EMAIL"
+                      class="w-full border-[3px] border-[#654333] bg-[#f0e5c6] px-3 py-4 text-[8px] text-[#493027] shadow-[inset_3px_3px_0_#cbb58c] outline-none placeholder:text-[#b09b7a] focus:border-[#77905b]"
+                    />
+                  </label>
+
+                  <label class="flex flex-col gap-3 text-[8px] leading-5">
+                    PASSWORD
+
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      required
+                      minlength="8"
+                      maxlength="72"
+                      placeholder="YOUR PASSWORD"
+                      class="w-full border-[3px] border-[#654333] bg-[#f0e5c6] px-3 py-4 text-[8px] text-[#493027] shadow-[inset_3px_3px_0_#cbb58c] outline-none placeholder:text-[#b09b7a] focus:border-[#77905b]"
+                    />
+                  </label>
+
+                  <button
+                    id="login-button"
+                    type="submit"
+                    class="mt-2 cursor-pointer border-[3px] border-[#67452b] bg-[#e7b84f] px-4 py-4 text-[9px] text-[#533622] shadow-[4px_4px_0_#67452b] transition-transform hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0_#67452b] active:translate-x-1 active:translate-y-1 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    [ SIGN IN ]
+                  </button>
+
+                </form>
+              </div>
+            </section>
+
+            <!-- Signed in -->
+            <section
+              id="signed-in"
+              class="border-[4px] border-[#493027] bg-[#e4d2a8] p-[5px] shadow-[4px_4px_0_#754b37]"
+              hidden
+            >
+
+              <div class="border-[2px] border-[#79513c] bg-[#bd8865] px-4 py-3">
+                <h2 class="text-[9px] text-[#fff0ca]">
+                  ACCOUNT CONNECTED
+                </h2>
+              </div>
+
+              <div class="flex flex-col gap-4 p-4">
+
+                <div class="border-[3px] border-[#8b694a] bg-[#f0e5c6] p-4 shadow-[inset_3px_3px_0_#d3c29d]">
+                  <p class="text-[7px] text-[#967958]">ACCOUNT</p>
+                  <strong
+                    id="account-email"
+                    class="mt-3 block break-all text-[9px] leading-6"
+                  ></strong>
+                </div>
+
+                <div class="border-[3px] border-[#8b694a] bg-[#f0e5c6] p-4 shadow-[inset_3px_3px_0_#d3c29d]">
+                  <p class="text-[7px] text-[#967958]">SESSION EXPIRES</p>
+                  <span
+                    id="session-expiry"
+                    class="mt-3 block text-[8px] leading-6"
+                  ></span>
+                </div>
+
+                <button
+                  id="logout-button"
+                  type="button"
+                  class="cursor-pointer border-[3px] border-[#704238] bg-[#c87561] px-4 py-4 text-[9px] text-[#fff0d5] shadow-[4px_4px_0_#704238] transition-transform hover:translate-x-1 hover:translate-y-1 hover:shadow-[2px_2px_0_#704238] disabled:opacity-50"
+                >
+                  [ SIGN OUT ]
+                </button>
+
+              </div>
+            </section>
+
+            <!-- Status -->
+            <p
+              id="status"
+              class="mt-4 min-h-5 text-[8px] leading-6 text-[#51392b]"
+              role="status"
+              aria-live="polite"
+            ></p>
+
+          </div>
+        </header>
+      </div>
+
+      <!-- Footer -->
+      <footer class="mx-auto border-[3px] border-[#d2b17c] bg-[#76503b] px-5 py-4 text-center shadow-[4px_4px_0_#17262b]">
+        <p class="text-[8px] leading-5 text-[#f0d6a4]">
+          ✦ SMALL STEPS, STEADY GROWTH ✦
         </p>
-        <p>
-          Session expires:
-          <span id="session-expiry"></span>
+        <p class="mt-3 text-[7px] text-[#d3ae83]">
+          HESPER · ACCOUNT SETTINGS
         </p>
-        <button id="logout-button" type="button" class="secondary">
-          Sign out
-        </button>
-      </section>
+      </footer>
 
-      <p id="status" class="status" role="status" aria-live="polite"></p>
     </main>
 
     <script type="module" src="options.js"></script>
