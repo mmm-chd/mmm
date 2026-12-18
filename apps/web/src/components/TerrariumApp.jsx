@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { ActivityPanel, PixelTabs } from "@/components/activities/ActivityPanel";
+import { SceneDevPanel } from "@/components/dev/SceneDevPanel";
 import { AppShell } from "@/components/layout/AppShell";
 import { useTerrariumWorld } from "@/hooks/useTerrariumWorld";
 import { TerrariumScene } from "@/components/scene/TerrariumScene";
@@ -35,6 +36,18 @@ export function TerrariumApp() {
   // Room navigation
   const [showCollection, setShowCollection] = useState(false);
 
+  // Development scene overrides
+  const [debug, setDebug] = useState(false);
+  const [sceneOverrides, setSceneOverrides] = useState({});
+
+  useEffect(() => {
+    const enabled =
+      process.env.NODE_ENV !== "production" &&
+      new URLSearchParams(window.location.search).get("debug") === "1";
+
+    setDebug(enabled);
+  }, []);
+
   const toggle = () => setOpen((value) => !value);
 
   const canDo = (activityId) =>
@@ -44,6 +57,14 @@ export function TerrariumApp() {
 
   const handleCompleteActivity = (activityId) => {
     world.completeActivity(activityId);
+  };
+
+  const handleGlassCleared = () => {
+    if (world.completingActivityId) return;
+    if (!world.assignedActivityIds.includes("clean-fog")) return;
+    if (world.doneIds.includes("clean-fog")) return;
+
+    world.completeActivity("clean-fog");
   };
 
   const toggleCollection = () => {
@@ -94,6 +115,7 @@ export function TerrariumApp() {
   }
 
   const view = world.view;
+  const sceneView = debug ? { ...view, ...sceneOverrides } : view;
 
   return (
     <AppShell>
@@ -117,20 +139,21 @@ export function TerrariumApp() {
         >
           {/* Terrarium scene */}
           <TerrariumScene
-            plants={view.plants}
-            foundationStep={view.foundationStep}
-            foliageStep={view.foliageStep}
-            grassStep={view.grassStep}
-            fireflyStep={view.fireflyStep}
-            treeStep={view.treeStep}
+            plants={sceneView.plants}
+            foundationStep={sceneView.foundationStep}
+            foliageStep={sceneView.foliageStep}
+            grassStep={sceneView.grassStep}
+            fireflyStep={sceneView.fireflyStep}
+            treeStep={sceneView.treeStep}
             jarShape="wide"
-            bambooStep={view.bambooStep}
-            lanternStep={view.lanternStep}
-            logStep={view.logStep}
-            houseStep={view.houseStep}
-            leafStep={view.leafStep}
-            flowerStep={view.flowerStep}
-            glassStep={view.glassStep}
+            bambooStep={sceneView.bambooStep}
+            lanternStep={sceneView.lanternStep}
+            logStep={sceneView.logStep}
+            houseStep={sceneView.houseStep}
+            leafStep={sceneView.leafStep}
+            flowerStep={sceneView.flowerStep}
+            glassStep={sceneView.glassStep}
+            onGlassCleared={handleGlassCleared}
           />
         </div>
 
@@ -268,6 +291,19 @@ export function TerrariumApp() {
             </button>
           </ActivityPanel>
         </>
+      )}
+
+      {debug && (
+        <SceneDevPanel
+          view={view}
+          overrides={sceneOverrides}
+          assignedActivityIds={world.assignedActivityIds}
+          doneIds={world.doneIds}
+          onChange={(key, value) =>
+            setSceneOverrides((current) => ({ ...current, [key]: value }))
+          }
+          onReset={() => setSceneOverrides({})}
+        />
       )}
     </AppShell>
   );

@@ -861,7 +861,7 @@
       "DailyActivity": {
         "type": "object",
         "description": "Aktivitas yang di-assign ke sesi harian.",
-        "required": ["activityId", "position"],
+        "required": ["activityId", "position", "completed"],
         "properties": {
           "activityId": {
             "type": "string",
@@ -871,6 +871,10 @@
             "type": "integer",
             "minimum": 0,
             "description": "Urutan tampil."
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "True bila aktivitas sudah diselesaikan hari ini."
           }
         }
       },
