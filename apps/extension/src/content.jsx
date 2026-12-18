@@ -15,18 +15,19 @@ import {
   startSession,
   syncPomodoro,
   toggleTask,
-  updateTask
+  updateTask,
 } from "./state";
 import { Application, Container, Graphics } from "pixi.js";
 import {
   requestTerrariumRefresh,
   requestTerrariumSync,
-  sendTerrariumCommand
+  sendTerrariumCommand,
 } from "./terrarium-api.js";
 import { workdayEnd } from "./pomodoro.js";
 import cssText from "./styles.css?inline";
 
 const HOST_ID = "terrarium-extension-root";
+const HESPER_URL = "https://hesper-space.vercel.app/";
 
 function nextMode(current) {
   return current === "expanded" ? "minimized" : "expanded";
@@ -64,12 +65,14 @@ function Overlay() {
   }, [state]);
 
   useEffect(() => {
-    // Errors wait for an explicit dismiss; transient info clears itself.
-    if (!notice || notice.error) return undefined;
+    // Workday ended dialog stays visible until explicitly dismissed.
+    if (!notice || notice.error || notice.workdayEnded) {
+      return undefined;
+    }
 
     const timer = setTimeout(
       () => setNotice(null),
-      notice.persistent ? 60_000 : 4000
+      notice.persistent ? 60_000 : 4000,
     );
 
     return () => clearTimeout(timer);
@@ -99,13 +102,13 @@ function Overlay() {
         showNotice({
           title: "Sync needs attention",
           detail: "The server sent an invalid configuration.",
-          error: true
+          error: true,
         });
       } else if (result === "unavailable") {
         showNotice({
           title: "No internet connection",
           detail: "Using the last saved settings.",
-          error: true
+          error: true,
         });
       }
     });
@@ -122,9 +125,7 @@ function Overlay() {
       if (document.visibilityState !== "visible") return;
 
       setNow(Date.now());
-      syncPomodoro(
-        Date.now() + (stateRef.current?.clockOffsetMs ?? 0)
-      );
+      syncPomodoro(Date.now() + (stateRef.current?.clockOffsetMs ?? 0));
       // visibility/online is the fallback when the service worker is asleep
       requestTerrariumRefresh();
     }
@@ -174,7 +175,7 @@ function Overlay() {
           if (!auth) return;
 
           loadState().then((current) =>
-            setView({ mode: nextMode(current.view.mode) })
+            setView({ mode: nextMode(current.view.mode) }),
           );
         });
         return;
@@ -195,14 +196,29 @@ function Overlay() {
           showNotice({
             title: "No internet connection",
             persistent: true,
-            error: true
+            error: true,
           });
         }
 
         if (message.snapshot) {
           setOffline(false);
-          setNotice(null);
+
+          setNotice((current) => (current?.workdayEnded ? current : null));
+
           setNow(Date.now());
+        }
+
+        if (message.type === "TERRARIUM_WORKDAY_ENDED") {
+          setNotice({
+            title: "WORKDAY COMPLETE!",
+            detail:
+              "Your workday has ended. Time to enjoy your own little world.",
+            error: false,
+            persistent: true,
+            workdayEnded: true,
+          });
+
+          return;
         }
 
         return;
@@ -212,7 +228,7 @@ function Overlay() {
         showNotice({
           title: message.title || "Terrarium",
           detail: message.detail,
-          error: false
+          error: false,
         });
       }
     }
@@ -228,7 +244,7 @@ function Overlay() {
     const endAt = workdayEnd(
       clockNow,
       state.pomodoro.endTime,
-      state.config.timezone
+      state.config.timezone,
     );
     const phaseDue =
       state.pomodoro.endsAt !== null && clockNow >= state.pomodoro.endsAt;
@@ -255,7 +271,7 @@ function Overlay() {
       setOffline(true);
       showNotice({
         title: "No internet connection",
-        persistent: true
+        persistent: true,
       });
       return local();
     }
@@ -265,7 +281,7 @@ function Overlay() {
       showNotice({
         title: "No internet connection",
         detail: "Action queued and sent when you are back online.",
-        error: true
+        error: true,
       });
       return local();
     }
@@ -279,7 +295,7 @@ function Overlay() {
       showNotice({
         title: "Session expired",
         detail: "Sign in again from the extension popup.",
-        error: true
+        error: true,
       });
       return result;
     }
@@ -288,7 +304,7 @@ function Overlay() {
       showNotice({
         title: "Action failed",
         detail: result.error || "Unable to complete the action.",
-        error: true
+        error: true,
       });
       return result;
     }
@@ -317,16 +333,15 @@ function Overlay() {
           addTask,
           updateTask,
           deleteTask,
-          toggleTask
+          toggleTask,
         }}
       />
-      {notice ? <NoticeDialog notice={notice} onDismiss={dismissNotice} /> : null}
+      {notice ? (
+        <NoticeDialog notice={notice} onDismiss={dismissNotice} />
+      ) : null}
     </>
   );
 }
-
-
-
 
 function NoticeDialog({ notice, onDismiss }) {
   const canvasHostRef = useRef(null);
@@ -371,12 +386,9 @@ function NoticeDialog({ notice, onDismiss }) {
       app.stage.addChild(graphics);
 
       const rect = (x, y, w, h, color) => {
-        graphics.rect(
-          Math.round(x),
-          Math.round(y),
-          Math.round(w),
-          Math.round(h)
-        ).fill(color);
+        graphics
+          .rect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+          .fill(color);
       };
 
       function draw() {
@@ -493,7 +505,6 @@ function NoticeDialog({ notice, onDismiss }) {
 
         {/* HTML content */}
         <div className="relative z-10 px-[30px] pb-[25px] pt-[25px]">
-
           {/* Header */}
           <div className="mb-[30px] flex min-h-[24px] items-center gap-3 pl-[3px]">
             <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center border-[2px] border-[#f4c875] bg-[#e69a3d] text-[14px] font-bold text-[#633719]">
@@ -518,22 +529,44 @@ function NoticeDialog({ notice, onDismiss }) {
               HESPER SYSTEM
             </span>
 
-            <button
-              type="button"
-              autoFocus
-              onClick={onDismiss}
-              className="cursor-pointer border-[3px] border-[#63391f] bg-[#f3c65c] px-4 py-3 text-[8px] text-[#58371e] shadow-[3px_3px_0_#63391f] [font-family:'Press_Start_2P',monospace] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0_#63391f] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
-            >
-              CLOSE
-            </button>
+            {notice.workdayEnded ? (
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={onDismiss}
+                  className="cursor-pointer border-[3px] border-[#63391f] bg-[#e8c690] px-3 py-3 text-[8px] text-[#58371e] shadow-[3px_3px_0_#63391f] [font-family:'Press_Start_2P',monospace] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0_#63391f]"
+                >
+                  CLOSE
+                </button>
+
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => {
+                    window.open(HESPER_URL, "_blank", "noopener,noreferrer");
+                    onDismiss();
+                  }}
+                  className="cursor-pointer border-[3px] border-[#63391f] bg-[#f3c65c] px-3 py-3 text-[8px] text-[#58371e] shadow-[3px_3px_0_#63391f] [font-family:'Press_Start_2P',monospace] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0_#63391f]"
+                >
+                  OPEN HESPER
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                autoFocus
+                onClick={onDismiss}
+                className="cursor-pointer border-[3px] border-[#63391f] bg-[#f3c65c] px-4 py-3 text-[8px] text-[#58371e] shadow-[3px_3px_0_#63391f] [font-family:'Press_Start_2P',monospace] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0_#63391f]"
+              >
+                CLOSE
+              </button>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 }
-
-
 
 function mount() {
   if (!document.documentElement) return null;

@@ -77,8 +77,8 @@ function PixelSetting({
 export function PomodoroSettings({ pomodoro }) {
   const { config, loading, saving, error, updateConfig } = pomodoro;
 
-  const [workDuration, setWorkDuration] = useState(25);
-  const [restDuration, setRestDuration] = useState(5);
+  const [workDuration, setWorkDuration] = useState(1);
+  const [restDuration, setRestDuration] = useState(1);
   const [totalSets, setTotalSets] = useState(4);
   const [saved, setSaved] = useState(false);
 
@@ -133,8 +133,8 @@ export function PomodoroSettings({ pomodoro }) {
         value={workDuration}
         unit="MINUTES"
         color="var(--color-accent-light)"
-        onDecrease={() => update(setWorkDuration, workDuration - 5, 15, 90)}
-        onIncrease={() => update(setWorkDuration, workDuration + 5, 15, 90)}
+        onDecrease={() => update(setWorkDuration, workDuration - 1, 1, 90)}
+        onIncrease={() => update(setWorkDuration, workDuration + 1, 1, 90)}
       />
 
       {/* Rest */}
@@ -144,8 +144,8 @@ export function PomodoroSettings({ pomodoro }) {
         value={restDuration}
         unit="MINUTES"
         color="#a9d879"
-        onDecrease={() => update(setRestDuration, restDuration - 5, 5, 30)}
-        onIncrease={() => update(setRestDuration, restDuration + 5, 5, 30)}
+        onDecrease={() => update(setWorkDuration, workDuration - 1, 1, 30)}
+        onIncrease={() => update(setWorkDuration, workDuration + 1, 1, 30)}
       />
 
       {/* Sets */}
