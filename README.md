@@ -35,7 +35,7 @@ Hero visual: simpan pratinjau produk ke docs/assets/banners/hero.png
 
 Pekerjaan kantor fisik masih dominan, tetapi remote dan hybrid work kini menjadi bagian tetap dari cara orang bekerja. Fleksibilitas itu datang dengan biaya: batas fisik yang dulu memisahkan kerja dan kehidupan pribadi ikut hilang. Tidak ada perjalanan pulang, tidak ada ritual penutup hari, dan tidak ada jadwal kantor yang menandai kapan kerja selesai. Jam kerja melebur ke waktu pribadi — **work-life blur**.
 
-Dampaknya terlihat pada kesejahteraan. Laporan global Gallup 2026 mencatat hanya 33% pekerja full remote yang _thriving_, sementara 67% _struggling_ atau _suffering_ ([sumber](https://www.hrstacks.com/remote-work-statistics/)).
+Dampaknya terlihat pada kesejahteraan. Laporan Gallup _State of the Global Workplace 2026_ mencatat hanya **33% pekerja full remote yang thriving**, dibanding 45% pekerja hybrid. Artinya sekitar dua pertiga pekerja full remote tidak thriving, dengan komposisi _struggling_ dan _suffering_ ([Gallup](https://www.gallup.com/workplace/697904/state-of-the-global-workplace-2026.aspx), [ringkasan data](https://www.hrstacks.com/remote-work-statistics/)).
 
 ### Apa itu Hesper?
 
