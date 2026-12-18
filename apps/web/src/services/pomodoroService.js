@@ -36,7 +36,7 @@ export const pomodoroService = {
       method: "PUT",
       token,
       signal,
-      expectedStatuses: [409],
+      expectedStatuses: [409, 422],
       body: {
         workMinutes,
         breakMinutes,

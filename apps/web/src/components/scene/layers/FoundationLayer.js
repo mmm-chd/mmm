@@ -295,6 +295,9 @@ function clearFoundation(foundation) {
     foundation._animationFrame = null;
   }
 
+  foundation._animationGeneration =
+    (foundation._animationGeneration ?? 0) + 1;
+
   foundation.removeChildren().forEach((child) => {
     child.destroy({ children: true });
   });
@@ -334,9 +337,12 @@ function addAnimatedLayer(foundation, drawLayer, config, step) {
 }
 
 function animateLayersSequentially(foundation, animatedLayers) {
+  const generation = foundation._animationGeneration ?? 0;
   let currentIndex = 0;
 
   function animateNextLayer() {
+    if (generation !== foundation._animationGeneration) return;
+
     if (currentIndex >= animatedLayers.length) {
       foundation._animationFrame = null;
       return;
@@ -346,6 +352,13 @@ function animateLayersSequentially(foundation, animatedLayers) {
     const startedAt = performance.now();
 
     function frame(now) {
+      if (
+        generation !== foundation._animationGeneration ||
+        !current.mask
+      ) {
+        return;
+      }
+
       const progress = Math.min(
         1,
         (now - startedAt) / ANIMATION_DURATION
@@ -376,6 +389,7 @@ function animateLayersSequentially(foundation, animatedLayers) {
       current.layer.mask = null;
       foundation.removeChild(current.mask);
       current.mask.destroy();
+      current.mask = null;
 
       currentIndex++;
       animateNextLayer();

@@ -1,4 +1,7 @@
-import { getActivity } from "../../domain/activity/catalog.js";
+import {
+  FOG_ACTIVITY_ID,
+  getActivity
+} from "../../domain/activity/catalog.js";
 import { logicalDate } from "../../domain/time/logical-date.js";
 import * as prismaRepository from "./repository.js";
 import * as prismaSessions from "../daily-sessions/repository.js";
@@ -91,13 +94,6 @@ export async function completeActivity(
       }
 
       if (
-        (await repository.countCompletions(daily.id, tx)) >=
-        daily.assignments.length
-      ) {
-        return { status: 409, error: "Daily activity limit reached." };
-      }
-
-      if (
         (await repository.countActivityCompletions(
           daily.id,
           activity.id,
@@ -107,40 +103,59 @@ export async function completeActivity(
         return { status: 409, error: "Activity already completed today." };
       }
 
-      const advanced = await advanceInTransaction(userId, {
-        repository: terrariums,
-        tx,
-        now
-      });
-
-      if (advanced.status) return advanced;
-
-      if (advanced.changed === false) {
-        return { status: 409, error: "Terrarium is fully formed." };
+      if (
+        (await repository.countCompletions(daily.id, tx)) >=
+        daily.assignments.length
+      ) {
+        return { status: 409, error: "Daily activity limit reached." };
       }
 
-      let terrarium = advanced.terrarium;
+      let terrarium;
+      let completed = false;
       let archivedTerrariumId;
 
-      if (advanced.completed) {
-        const replaced = await replaceInTransaction(userId, {
+      if (activity.id === FOG_ACTIVITY_ID) {
+        terrarium = await terrariums.findActive(userId, tx);
+
+        if (!terrarium) {
+          return { status: 404, error: "No active Terrarium." };
+        }
+      } else {
+        const advanced = await advanceInTransaction(userId, {
           repository: terrariums,
           tx,
-          gachaConfig,
-          random,
           now
         });
 
-        if (replaced.status) {
-          // Roll the whole transaction back instead of committing a half state.
-          const failure = new Error(replaced.error);
+        if (advanced.status) return advanced;
 
-          failure.status = replaced.status;
-          throw failure;
+        if (advanced.changed === false) {
+          return { status: 409, error: "Terrarium is fully formed." };
         }
 
-        terrarium = replaced.terrarium;
-        archivedTerrariumId = replaced.archived.id;
+        terrarium = advanced.terrarium;
+        completed = advanced.completed;
+
+        if (advanced.completed) {
+          const replaced = await replaceInTransaction(userId, {
+            repository: terrariums,
+            tx,
+            gachaConfig,
+            random,
+            now
+          });
+
+          if (replaced.status) {
+            // Roll the whole transaction back instead of committing a half state.
+            const failure = new Error(replaced.error);
+
+            failure.status = replaced.status;
+            throw failure;
+          }
+
+          terrarium = replaced.terrarium;
+          archivedTerrariumId = replaced.archived.id;
+        }
       }
 
       const completion = await repository.createCompletion(
@@ -157,7 +172,7 @@ export async function completeActivity(
       return {
         completion,
         terrarium: toPublicTerrarium(terrarium),
-        completed: advanced.completed,
+        completed,
         ...(archivedTerrariumId ? { archivedTerrariumId } : {})
       };
     });

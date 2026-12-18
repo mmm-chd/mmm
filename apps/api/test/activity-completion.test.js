@@ -159,7 +159,7 @@ function seedTerrariumAtStep(fake, steps) {
 
 function seedSession(
   fake,
-  activityIds = ["walk", "read", "doodle", "journal"]
+  activityIds = ["walk", "read", "doodle", "clean-fog"]
 ) {
   const session = {
     id: "session-1",
@@ -245,7 +245,7 @@ test("the daily cap equals the assignment count", async () => {
       id: `seeded-${index}`,
       userId: USER,
       dailySessionId: session.id,
-      activityId: session.assignments[index].activityId,
+      activityId: `other-${index}`,
       actionId: `seeded-action-${index}`,
       completedAt: new Date()
     });
@@ -258,11 +258,50 @@ test("the daily cap equals the assignment count", async () => {
   assert.equal(fake.state.completions.length, 4);
 });
 
+test("a repeated assignment reports already completed before the cap", async () => {
+  const fake = createFake();
+
+  seedTerrarium(fake);
+  seedSession(fake);
+
+  for (const activityId of ["walk", "read", "doodle", "clean-fog"]) {
+    fake.state.completions.push({
+      id: `done-${activityId}`,
+      userId: USER,
+      dailySessionId: "session-1",
+      activityId,
+      actionId: `done-action-${activityId}`,
+      completedAt: new Date()
+    });
+  }
+
+  const result = await run(fake);
+
+  assert.equal(result.status, 409);
+  assert.equal(result.error, "Activity already completed today.");
+});
+
+test("the fog activity does not advance the Terrarium", async () => {
+  const fake = createFake();
+
+  seedTerrarium(fake);
+  seedSession(fake, ["clean-fog", "walk", "read", "doodle"]);
+
+  const result = await run(fake, {
+    activityId: "clean-fog",
+    actionId: "fog-action-1"
+  });
+
+  assert.equal(result.completion.activityId, "clean-fog");
+  assert.equal(result.terrarium.formationStep, 0);
+  assert.equal(fake.state.completions.length, 1);
+});
+
 test("an activity that is not assigned is rejected", async () => {
   const fake = createFake();
 
   seedTerrarium(fake);
-  seedSession(fake, ["read", "doodle", "journal", "music"]);
+  seedSession(fake, ["read", "doodle", "clean-fog", "music"]);
 
   const result = await run(fake);
 
