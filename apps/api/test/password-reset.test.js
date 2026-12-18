@@ -160,6 +160,34 @@ test("forgotPassword stores one hashed token, replaces old tokens, and emails li
   assert.notEqual(state.tokens[0].tokenHash, token);
 });
 
+test("forgotPassword can defer email delivery until after responding", async () => {
+  const { repository, state } = createFakeRepository();
+  let task = null;
+  let sent = 0;
+  const result = await forgotPassword(
+    { email: USER.email },
+    {
+      repository,
+      defer: (work) => {
+        task = work;
+      },
+      mailer: {
+        sendPasswordResetEmail: async () => {
+          sent += 1;
+        }
+      }
+    }
+  );
+
+  assert.equal(result.status, 202);
+  assert.equal(state.tokens.length, 1);
+  assert.equal(typeof task, "function");
+  assert.equal(sent, 0);
+
+  await task();
+  assert.equal(sent, 1);
+});
+
 test("forgotPassword still returns 202 when email delivery fails", async () => {
   const { repository, state } = createFakeRepository();
   const originalError = console.error;

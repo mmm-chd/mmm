@@ -70,6 +70,52 @@ describe("apiRequest", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
+  it("does not log rate-limited responses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        mockResponse(
+          { error: "Too many requests." },
+          { ok: false, status: 429 },
+        ),
+      ),
+    );
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    await expect(
+      apiRequest("/api/auth/login", { method: "POST", body: {} }),
+    ).rejects.toMatchObject({ status: 429 });
+
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("still logs unexpected server failures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        mockResponse(
+          { error: "Unable to load onboarding preferences." },
+          { ok: false, status: 500 },
+        ),
+      ),
+    );
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    await expect(
+      apiRequest("/api/onboarding/preferences"),
+    ).rejects.toMatchObject({ status: 500 });
+
+    expect(errorSpy).toHaveBeenCalledWith("API request failed.", {
+      path: "/api/onboarding/preferences",
+      method: "GET",
+      status: 500,
+    });
+  });
+
   it("times out hanging requests", async () => {
     vi.useFakeTimers();
     vi.stubGlobal(

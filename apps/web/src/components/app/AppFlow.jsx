@@ -7,6 +7,7 @@ import { AuthScreen } from "@/components/auth/AuthScreen";
 import { OnboardingSurvey } from "@/components/onboarding/OnBoardingSurvey";
 import { OpeningSequence } from "@/components/opening/OpeningSequence";
 import { TerrariumApp } from "@/components/TerrariumApp";
+import { resolveOnboardingEntry } from "@/components/app/onboarding-entry";
 import { onboardingService } from "@/lib/api/onboardingService";
 
 export function AppFlow() {
@@ -35,7 +36,7 @@ export function AppFlow() {
       setLoadError("");
 
       try {
-        const [questionsResponse, preferences] = await Promise.all([
+        const [questionsResult, preferencesResult] = await Promise.allSettled([
           onboardingService.getQuestions({ signal: controller.signal }),
           onboardingService.getPreferences(token, {
             signal: controller.signal,
@@ -44,16 +45,22 @@ export function AppFlow() {
 
         if (!active) return;
 
-        const items = Array.isArray(questionsResponse?.items)
-          ? questionsResponse.items
-          : [];
+        const entry = resolveOnboardingEntry(
+          questionsResult,
+          preferencesResult,
+        );
 
-        if (!preferences?.completed && items.length === 0) {
-          throw new Error("Onboarding questions are unavailable.");
+        if (entry.aborted) return;
+
+        setQuestions(entry.questions);
+
+        if (entry.stage === "error") {
+          setLoadError(entry.error || "Unable to load your little world.");
+          setStage("error");
+          return;
         }
 
-        setQuestions(items);
-        setStage(preferences?.completed ? "opening" : "onboarding");
+        setStage(entry.stage);
       } catch (err) {
         if (!active || err.name === "AbortError") return;
 

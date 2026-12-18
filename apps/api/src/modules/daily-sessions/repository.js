@@ -16,19 +16,11 @@ export function findSessionWithAssignments(userId, date, tx = getPrisma()) {
   });
 }
 
-export async function ensureSession(userId, date, tx = getPrisma()) {
-  const existing = await tx.dailySession.findUnique({
-    where: { userId_date: { userId, date } },
-    include: { assignments: { orderBy: { position: "asc" } } }
-  });
-
-  if (existing) return existing;
-
+export function ensureSession(userId, date, tx = getPrisma()) {
   return tx.dailySession.upsert({
     where: { userId_date: { userId, date } },
     update: {},
-    create: { userId, date },
-    include: { assignments: { orderBy: { position: "asc" } } }
+    create: { userId, date }
   });
 }
 
@@ -46,5 +38,5 @@ export function deleteAssignment(assignmentId, tx = getPrisma()) {
 }
 
 export function createAssignments(data, tx = getPrisma()) {
-  return tx.activityAssignment.createMany({ data });
+  return tx.activityAssignment.createManyAndReturn({ data });
 }

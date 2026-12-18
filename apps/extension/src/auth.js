@@ -1,4 +1,4 @@
-import { API_BASE } from "./api-base.js";
+import { API_BASE, fetchWithTimeout } from "./api-base.js";
 
 export const AUTH_KEY = "terrarium.auth";
 export { API_BASE };
@@ -81,7 +81,7 @@ async function request(path, options = {}) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetchWithTimeout(`${API_BASE}${path}`, {
       ...options,
       headers: {
         ...options.headers,

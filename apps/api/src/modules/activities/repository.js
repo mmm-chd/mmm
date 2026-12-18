@@ -13,12 +13,3 @@ export function findCompletion(userId, actionId, tx = getPrisma()) {
 export function createCompletion(data, tx = getPrisma()) {
   return tx.activityCompletion.create({ data });
 }
-
-export function listCompletionActivityIds(dailySessionId, tx = getPrisma()) {
-  return tx.activityCompletion
-    .findMany({
-      where: { dailySessionId },
-      select: { activityId: true }
-    })
-    .then((rows) => rows.map((row) => row.activityId));
-}

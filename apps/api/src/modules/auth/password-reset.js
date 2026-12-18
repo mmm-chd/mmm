@@ -40,6 +40,7 @@ export async function forgotPassword(input, options = {}) {
   const {
     repository = prismaRepository,
     mailer = { sendPasswordResetEmail },
+    defer = (work) => work(),
     now = Date.now,
     webOrigin = process.env.WEB_ORIGIN
   } = options;
@@ -80,14 +81,22 @@ export async function forgotPassword(input, options = {}) {
     return accepted();
   }
 
+  const sendEmail = async () => {
+    try {
+      await mailer.sendPasswordResetEmail({
+        to: user.email,
+        resetUrl: passwordResetUrl(token, webOrigin),
+        expiresInMinutes: RESET_TOKEN_TTL_MINUTES
+      });
+    } catch (error) {
+      logError("Unable to send password reset email.", error);
+    }
+  };
+
   try {
-    await mailer.sendPasswordResetEmail({
-      to: user.email,
-      resetUrl: passwordResetUrl(token, webOrigin),
-      expiresInMinutes: RESET_TOKEN_TTL_MINUTES
-    });
+    await defer(sendEmail);
   } catch (error) {
-    logError("Unable to send password reset email.", error);
+    logError("Unable to schedule password reset email.", error);
   }
 
   return accepted();
@@ -113,9 +122,27 @@ export async function resetPassword(input, options = {}) {
 
   try {
     const nowMs = now();
+    const tokenHash = hashPasswordResetToken(token);
+    // Keep the slow password hash outside the transaction, after a cheap
+    // validity check so invalid tokens still do not trigger hashing.
+    const candidate = await repository.findPasswordResetTokenByHash(tokenHash);
+
+    if (
+      !candidate ||
+      candidate.usedAt ||
+      candidate.expiresAt.getTime() <= nowMs
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Invalid or expired reset token."
+      };
+    }
+
+    const passwordHash = await hashPassword(password);
     const outcome = await repository.transaction(async (tx) => {
       const record = await repository.findPasswordResetTokenByHash(
-        hashPasswordResetToken(token),
+        tokenHash,
         tx
       );
 
@@ -134,8 +161,6 @@ export async function resetPassword(input, options = {}) {
       );
 
       if (claimed.count !== 1) return { valid: false };
-
-      const passwordHash = await hashPassword(password);
 
       await repository.updateUserPassword(record.userId, passwordHash, tx);
       await repository.deleteSessionsByUserId(record.userId, tx);

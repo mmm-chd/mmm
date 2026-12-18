@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { fogStepFor, mapTerrariumView } from "@/domain/terrarium-view";
+import {
+  fogStepFor,
+  mapTerrariumView,
+  supportErrorMessage,
+} from "@/domain/terrarium-view";
 
 describe("mapTerrariumView", () => {
   it("maps API element stages to scene props and plants", () => {
@@ -66,5 +70,35 @@ describe("mapTerrariumView", () => {
       grassStep: 0,
       plants: [],
     });
+  });
+});
+
+describe("supportErrorMessage", () => {
+  it("keeps API failure details and ignores duplicate messages", () => {
+    expect(
+      supportErrorMessage([
+        { status: "fulfilled", value: {} },
+        {
+          status: "rejected",
+          reason: new Error("Unable to load collection."),
+        },
+        {
+          status: "rejected",
+          reason: new Error("Unable to load collection."),
+        },
+        { status: "rejected", reason: new Error("Request timed out.") },
+      ]),
+    ).toBe(
+      "Some collection data could not be loaded: Unable to load collection.; Request timed out.",
+    );
+  });
+
+  it("uses the fallback message when no detail is available", () => {
+    expect(
+      supportErrorMessage([{ status: "rejected", reason: null }]),
+    ).toBe("Some collection data could not be loaded.");
+    expect(
+      supportErrorMessage([{ status: "fulfilled", value: {} }]),
+    ).toBe("");
   });
 });

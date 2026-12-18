@@ -102,6 +102,27 @@ test("sendCommand builds the snapshot without re-reading runtime", async () => {
   assert.equal(result.snapshot.runtime.revision, 2);
 });
 
+test("sendCommand replays an existing action without writing", async () => {
+  const repository = createRepository();
+  let updates = 0;
+  let creates = 0;
+
+  repository.findAction = async () => ({ id: "existing-action" });
+  repository.updateRuntime = async () => {
+    updates += 1;
+    return { count: 1 };
+  };
+  repository.createAction = async () => {
+    creates += 1;
+  };
+
+  const result = await sendCommand("user-1", COMMAND, NOW, { repository });
+
+  assert.equal(updates, 0);
+  assert.equal(creates, 0);
+  assert.equal(result.snapshot.runtime.state, "idle");
+});
+
 test("updateConfig builds the snapshot without re-reading config or runtime", async () => {
   let reads = 0;
   let updatedData = null;
@@ -197,5 +218,31 @@ test("ensureTerrarium creates only the missing row", async () => {
   const result = await ensureTerrarium("user-1", tx);
 
   assert.deepEqual(writes, ["runtime"]);
+  assert.equal(result.runtime.state, "idle");
+});
+
+test("ensureTerrarium creates both rows when neither exists", async () => {
+  const writes = [];
+  const tx = {
+    terrariumConfig: {
+      findUnique: async () => null,
+      upsert: async () => {
+        writes.push("config");
+        return { ...CONFIG };
+      }
+    },
+    terrariumRuntime: {
+      findUnique: async () => null,
+      upsert: async () => {
+        writes.push("runtime");
+        return { ...IDLE };
+      }
+    }
+  };
+
+  const result = await ensureTerrarium("user-1", tx);
+
+  assert.deepEqual(writes.sort(), ["config", "runtime"]);
+  assert.equal(result.config.revision, 1);
   assert.equal(result.runtime.state, "idle");
 });
