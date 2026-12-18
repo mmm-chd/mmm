@@ -161,11 +161,26 @@ export function usePomodoro() {
 
     document.addEventListener("visibilitychange", refreshOnReturn);
     window.addEventListener("focus", refreshOnReturn);
+    window.addEventListener("online", refreshOnReturn);
 
     return () => {
       document.removeEventListener("visibilitychange", refreshOnReturn);
       window.removeEventListener("focus", refreshOnReturn);
+      window.removeEventListener("online", refreshOnReturn);
     };
+  }, [token, refresh]);
+
+  // Fallback ringan saat realtime terputus atau tidak mengirim event.
+  useEffect(() => {
+    if (!token) return undefined;
+
+    const interval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+
+      refresh().catch(() => {});
+    }, 30_000);
+
+    return () => clearInterval(interval);
   }, [token, refresh]);
 
   // Realtime hanya pemicu refresh; polling tetap menjadi fallback.
@@ -218,11 +233,18 @@ export function usePomodoro() {
       applySnapshot(result, requestStartedAt);
       return result;
     } catch (err) {
+      let synced = false;
+
       if (err.status === 409) {
-        await refresh();
+        try {
+          await refresh();
+          synced = true;
+        } catch {
+          synced = false;
+        }
       }
 
-      setError(err.message || "Command Pomodoro gagal.");
+      if (!synced) setError(err.message || "Command Pomodoro gagal.");
       throw err;
     } finally {
       setSaving(false);
@@ -250,11 +272,18 @@ export function usePomodoro() {
       applySnapshot(result, requestStartedAt);
       return result;
     } catch (err) {
+      let synced = false;
+
       if (err.status === 409) {
-        await refresh();
+        try {
+          await refresh();
+          synced = true;
+        } catch {
+          synced = false;
+        }
       }
 
-      setError(err.message || "Gagal mengubah konfigurasi.");
+      if (!synced) setError(err.message || "Gagal mengubah konfigurasi.");
       throw err;
     } finally {
       setSaving(false);
