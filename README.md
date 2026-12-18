@@ -107,6 +107,11 @@ Extension saat ini berjalan sebagai content script overlay Manifest V3 di semua 
 
 ## Memulai
 
+### Akun
+| Email                   | Value                                                     |
+| :---------------------------- | :----------------------------------------------------------- |
+| testing@example.com | test12345 |
+
 ### Prasyarat
 
 | Kebutuhan                     | Versi                                                        |
