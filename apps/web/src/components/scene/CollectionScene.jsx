@@ -7,13 +7,43 @@ import { BIOMES } from "@/config/biomes";
 
 const WORLD_WIDTH = 1280;
 const WORLD_HEIGHT = 720;
+
 const EMPTY_ARCHIVE = Object.freeze([]);
 const EMPTY_BIOMES = Object.freeze([]);
 
 const JAR_PALETTE = {
-  forest: { plant: 0x5c9134, soil: 0x6b4a2f },
-  desert: { plant: 0x9ca55d, soil: 0xc9a66b },
-  tropical: { plant: 0x2f8f6f, soil: 0x52372c },
+  forest: {
+    plant: 0x5c9134,
+    soil: 0x6b4a2f,
+    highlight: 0xa5c56a,
+    dark: 0x385b2e,
+  },
+  desert: {
+    plant: 0x9ca55d,
+    soil: 0xc9a66b,
+    highlight: 0xd9c58b,
+    dark: 0x687344,
+  },
+  tropical: {
+    plant: 0x2f8f6f,
+    soil: 0x52372c,
+    highlight: 0x70c49a,
+    dark: 0x205a49,
+  },
+};
+
+const LOCKED_PALETTE = {
+  plant: 0x354333,
+  soil: 0x454039,
+  highlight: 0x53604a,
+  dark: 0x283329,
+};
+
+const SHELF = {
+  x: 330,
+  y: 115,
+  width: 620,
+  height: 430,
 };
 
 function formatArchiveDate(value) {
@@ -29,12 +59,15 @@ function formatArchiveDate(value) {
   });
 }
 
-const SHELF = {
-  x: 330,
-  y: 115,
-  width: 620,
-  height: 430,
-};
+function getBiomeId(item) {
+  return item?.biomeId ?? item?.biome_id ?? item?.id ?? null;
+}
+
+function getCollectionItems(collection) {
+  if (Array.isArray(collection)) return collection;
+  if (Array.isArray(collection?.items)) return collection.items;
+  return [];
+}
 
 function rect(parent, x, y, width, height, color, alpha = 1) {
   const graphic = new Graphics();
@@ -84,16 +117,26 @@ function createWall(scene) {
    WOODEN SHELF
 ========================================================= */
 
-function drawShelfBoard(scene, x, y, width, height) {
-  rect(scene, x + 8, y + height, width, 8, 0x3c291e);
-  rect(scene, x, y, width, height, 0x855a37);
-  rect(scene, x, y, width, 5, 0xc08a53);
-  rect(scene, x, y + 5, width, height - 5, 0x9a6a40);
-  rect(scene, x, y + height - 5, width, 5, 0x65432d);
+function drawShelfBoard(parent, x, y, width, height) {
+  rect(parent, x + 5, y + 5, width, height, 0x34251c, 0.25);
 
-  rect(scene, x + 28, y + 12, 65, 2, 0x754c30, 0.7);
-  rect(scene, x + 170, y + 17, 42, 2, 0x754c30, 0.6);
-  rect(scene, x + width - 120, y + 11, 75, 2, 0x754c30, 0.6);
+  rect(parent, x, y, width, height, 0x583a28);
+  rect(parent, x, y, width, 5, 0xc08a53);
+  rect(parent, x, y + 5, width, 4, 0x98643c);
+
+  rect(parent, x + 5, y + height - 5, width - 10, 5, 0x422b20);
+
+  for (let i = 0; i < 5; i++) {
+    rect(
+      parent,
+      x + 35 + i * 105,
+      y + 12,
+      55,
+      2,
+      0x8b5e3b,
+      0.55,
+    );
+  }
 }
 
 function createWoodenShelf(scene) {
@@ -103,19 +146,10 @@ function createWoodenShelf(scene) {
   const { x, y, width, height } = SHELF;
 
   rect(shelf, x + 24, y + 25, width, height, 0x344331, 0.18);
-
   rect(shelf, x + 20, y + 20, width - 40, height - 20, 0x69452f);
 
   for (let i = 0; i < 7; i++) {
-    rect(
-      shelf,
-      x + 32 + i * 80,
-      y + 30,
-      3,
-      height - 35,
-      0x513827,
-      0.45
-    );
+    rect(shelf, x + 32 + i * 80, y + 30, 3, height - 35, 0x513827, 0.45);
   }
 
   rect(shelf, x, y, 28, height, 0x70492f);
@@ -128,11 +162,7 @@ function createWoodenShelf(scene) {
   rect(shelf, x - 18, y - 12, width + 36, 6, 0xc08a53);
   rect(shelf, x - 10, y - 6, width + 20, 5, 0x9b6940);
 
-  const shelfPositions = [
-    y + 125,
-    y + 265,
-    y + 405,
-  ];
+  const shelfPositions = [y + 125, y + 265, y + 405];
 
   shelfPositions.forEach((shelfY) => {
     drawShelfBoard(shelf, x + 8, shelfY, width - 16, 18);
@@ -154,6 +184,237 @@ function createWoodenShelf(scene) {
   rect(shelf, x + width - 18, y + 34, 8, 8, 0xd2a16a);
 
   return shelf;
+}
+
+/* =========================================================
+   BIOME MINIATURES
+========================================================= */
+
+function drawForestMiniature(scene, slot, palette, unlocked, top, width, height) {
+  const cx = slot.centerX;
+  const groundY = top + height - 20;
+
+  // Main tree
+  rect(scene, cx - 3, groundY - 37, 6, 22, palette.dark);
+  rect(scene, cx - 13, groundY - 45, 26, 13, palette.plant);
+  rect(scene, cx - 18, groundY - 36, 36, 9, palette.plant);
+  rect(scene, cx - 9, groundY - 53, 18, 9, palette.highlight);
+
+  // Smaller foliage
+  rect(scene, cx - 23, groundY - 26, 12, 8, palette.dark);
+  rect(scene, cx + 11, groundY - 28, 13, 9, palette.plant);
+
+  if (unlocked) {
+    rect(scene, cx - 17, groundY - 35, 7, 4, palette.highlight);
+    rect(scene, cx + 8, groundY - 45, 6, 4, palette.highlight);
+  }
+}
+
+function drawDesertMiniature(scene, slot, palette, unlocked, top, width, height) {
+  const cx = slot.centerX;
+  const groundY = top + height - 20;
+
+  // Cactus
+  rect(scene, cx - 3, groundY - 42, 7, 28, palette.plant);
+  rect(scene, cx - 12, groundY - 33, 9, 6, palette.plant);
+  rect(scene, cx - 12, groundY - 39, 6, 12, palette.plant);
+  rect(scene, cx + 4, groundY - 29, 10, 6, palette.plant);
+  rect(scene, cx + 8, groundY - 36, 6, 13, palette.plant);
+
+  if (unlocked) {
+    rect(scene, cx - 1, groundY - 42, 3, 15, palette.highlight);
+  }
+
+  // Sand mound
+  rect(scene, cx - 23, groundY - 12, 46, 7, palette.soil);
+  rect(scene, cx - 13, groundY - 17, 26, 5, palette.soil);
+}
+
+function drawTropicalMiniature(scene, slot, palette, unlocked, top, width, height) {
+  const cx = slot.centerX;
+  const groundY = top + height - 20;
+
+  // Main tropical stem
+  rect(scene, cx - 2, groundY - 34, 5, 22, palette.dark);
+
+  // Wide leaves
+  rect(scene, cx - 22, groundY - 39, 22, 7, palette.plant);
+  rect(scene, cx - 19, groundY - 45, 13, 7, palette.plant);
+
+  rect(scene, cx + 1, groundY - 42, 22, 7, palette.plant);
+  rect(scene, cx + 8, groundY - 48, 13, 7, palette.plant);
+
+  rect(scene, cx - 9, groundY - 54, 18, 8, palette.plant);
+
+  if (unlocked) {
+    rect(scene, cx - 15, groundY - 38, 8, 3, palette.highlight);
+    rect(scene, cx + 10, groundY - 41, 8, 3, palette.highlight);
+  }
+}
+
+function drawUnknownMiniature(scene, slot, palette, top, width, height) {
+  const cx = slot.centerX;
+  const groundY = top + height - 20;
+
+  // Mysterious central silhouette
+  rect(scene, cx - 3, groundY - 43, 6, 28, palette.dark);
+
+  rect(scene, cx - 15, groundY - 42, 30, 12, palette.plant);
+  rect(scene, cx - 20, groundY - 32, 40, 10, palette.plant);
+
+  rect(scene, cx - 10, groundY - 51, 20, 10, palette.plant);
+  rect(scene, cx - 7, groundY - 56, 14, 5, palette.dark);
+
+  // Side shapes
+  rect(scene, cx - 24, groundY - 20, 12, 8, palette.dark);
+  rect(scene, cx + 12, groundY - 23, 12, 11, palette.dark);
+
+  // Small mystery detail
+  rect(scene, cx - 2, groundY - 37, 4, 4, palette.highlight);
+}
+
+function drawBiomeMiniature(scene, biome, slot, palette, unlocked, top, width, height) {
+  const id = biome.id;
+
+  if (id === "desert") {
+    drawDesertMiniature(scene, slot, palette, unlocked, top, width, height);
+    return;
+  }
+
+  if (id === "tropical") {
+    drawTropicalMiniature(scene, slot, palette, unlocked, top, width, height);
+    return;
+  }
+
+  if (id === "forest") {
+    drawForestMiniature(scene, slot, palette, unlocked, top, width, height);
+    return;
+  }
+
+  drawUnknownMiniature(scene, slot, palette, top, width, height);
+}
+
+/* =========================================================
+   DRAW BIOME JARS
+========================================================= */
+
+function drawShelfJars(scene, biomes, collection, slots) {
+  const biomeList = Array.isArray(biomes) ? biomes : [];
+  const collectionItems = getCollectionItems(collection);
+
+  const ownedBiomes = new Map(
+    collectionItems.map((item) => [getBiomeId(item), item]),
+  );
+
+  biomeList.slice(0, slots.length).forEach((biome, index) => {
+    const slot = slots[index];
+    const owned = ownedBiomes.get(biome.id);
+    const unlocked = Boolean(owned);
+
+    const palette = unlocked
+      ? (JAR_PALETTE[biome.id] ?? JAR_PALETTE.forest)
+      : LOCKED_PALETTE;
+
+    const jarWidth = Math.max(36, Math.min(64, slot.width - 28));
+    const jarHeight = Math.max(44, Math.min(72, slot.height - 32));
+
+    const left = slot.centerX - jarWidth / 2;
+    const top = slot.y + 18 + (slot.height - 32 - jarHeight) / 2;
+
+    // Jar shadow
+    rect(
+      scene,
+      left - 4,
+      top + jarHeight,
+      jarWidth + 8,
+      5,
+      0x34251c,
+      0.3,
+    );
+
+    // Jar lid
+    rect(scene, left - 4, top, jarWidth + 8, 8, 0x8a6b47);
+    rect(scene, left - 2, top + 2, jarWidth + 4, 3, 0xb18a5d);
+
+    // Glass body
+    rect(
+      scene,
+      left,
+      top + 8,
+      jarWidth,
+      jarHeight - 8,
+      0xcfe8d8,
+      unlocked ? 0.48 : 0.3,
+    );
+
+    // Soil
+    rect(
+      scene,
+      left + 4,
+      top + jarHeight - 18,
+      jarWidth - 8,
+      12,
+      palette.soil,
+      unlocked ? 0.9 : 0.8,
+    );
+
+    // Small soil highlight
+    rect(
+      scene,
+      left + 7,
+      top + jarHeight - 17,
+      jarWidth - 14,
+      2,
+      unlocked ? 0x9b7550 : 0x5b5548,
+      0.8,
+    );
+
+    // Biome vegetation
+    drawBiomeMiniature(
+      scene,
+      biome,
+      slot,
+      palette,
+      unlocked,
+      top,
+      jarWidth,
+      jarHeight,
+    );
+
+    // Locked biome mystery shade
+    if (!unlocked) {
+      rect(
+        scene,
+        left + 3,
+        top + 10,
+        jarWidth - 6,
+        jarHeight - 13,
+        0x17231b,
+        0.16,
+      );
+    }
+
+    // Glass highlight
+    rect(
+      scene,
+      left + 4,
+      top + 12,
+      3,
+      jarHeight * 0.55,
+      0xffffff,
+      unlocked ? 0.2 : 0.1,
+    );
+
+    rect(
+      scene,
+      left + jarWidth - 7,
+      top + 15,
+      2,
+      jarHeight * 0.35,
+      0xffffff,
+      0.1,
+    );
+  });
 }
 
 /* =========================================================
@@ -192,12 +453,7 @@ function createShelfSlots(scene, onSlotClick) {
 
       const hitbox = new Graphics();
 
-      hitbox.rect(
-        slot.x,
-        slot.y,
-        slot.width,
-        slot.height
-      ).fill({
+      hitbox.rect(slot.x, slot.y, slot.width, slot.height).fill({
         color: 0xffffff,
         alpha: 0.001,
       });
@@ -350,44 +606,10 @@ function createRoomDetails(scene) {
 }
 
 /* =========================================================
-   ARCHIVED JARS
-========================================================= */
-
-function drawShelfJars(scene, archive, slots) {
-  const items = Array.isArray(archive) ? archive : [];
-
-  items.slice(0, slots.length).forEach((item, index) => {
-    const slot = slots[index];
-    const palette = JAR_PALETTE[item.biomeId] ?? JAR_PALETTE.forest;
-    const jarWidth = Math.max(36, Math.min(64, slot.width - 28));
-    const jarHeight = Math.max(44, Math.min(72, slot.height - 32));
-    const left = slot.centerX - jarWidth / 2;
-    const top = slot.y + 18 + (slot.height - 32 - jarHeight) / 2;
-
-    rect(scene, left - 4, top + jarHeight, jarWidth + 8, 5, 0x34251c, 0.25);
-    rect(scene, left - 4, top, jarWidth + 8, 8, 0x8a6b47);
-    rect(scene, left, top + 8, jarWidth, jarHeight - 8, 0xcfe8d8, 0.55);
-    rect(scene, left + 4, top + jarHeight - 18, jarWidth - 8, 12, palette.soil, 0.9);
-
-    const plantWidth = Math.max(10, Math.round(jarWidth * 0.35));
-    rect(
-      scene,
-      slot.centerX - plantWidth / 2,
-      top + 18,
-      plantWidth,
-      jarHeight - 36,
-      palette.plant,
-      0.9,
-    );
-    rect(scene, left + 4, top + 12, 3, jarHeight * 0.55, 0xffffff, 0.2);
-  });
-}
-
-/* =========================================================
    COMPLETE ROOM
 ========================================================= */
 
-function createCollectionRoom(onSlotClick, archive) {
+function createCollectionRoom(onSlotClick, biomes, collection) {
   const scene = new Container();
 
   createWall(scene);
@@ -399,7 +621,8 @@ function createCollectionRoom(onSlotClick, archive) {
   createRug(scene);
 
   const slots = createShelfSlots(scene, onSlotClick);
-  drawShelfJars(scene, archive, slots);
+
+  drawShelfJars(scene, biomes, collection, slots);
 
   return scene;
 }
@@ -415,6 +638,10 @@ export function CollectionScene({
 }) {
   const containerRef = useRef(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
+
+  const biomeList = Array.isArray(biomes) ? biomes : [];
+  const archiveList = Array.isArray(archive) ? archive : [];
+  const collectionItems = getCollectionItems(collection);
 
   useEffect(() => {
     const host = containerRef.current;
@@ -434,7 +661,6 @@ export function CollectionScene({
     };
 
     const app = new Application();
-
     const viewport = new Container();
     const camera = new Container();
 
@@ -458,11 +684,10 @@ export function CollectionScene({
     };
 
     const handleCameraReset = () => {
-      // Kembalikan ke posisi awal yang benar-benar tersimpan.
       animateCamera(
         initialCamera.scale,
         initialCamera.x,
-        initialCamera.y
+        initialCamera.y,
       );
     };
 
@@ -473,11 +698,9 @@ export function CollectionScene({
 
       const zoom = 2.35;
 
-      // Titik tengah layar.
       const centerX = app.renderer.width / 2;
       const centerY = app.renderer.height / 2;
 
-      // Hitung posisi target berdasarkan viewport.
       const targetX =
         (centerX - viewport.position.x) / viewport.scale.x -
         slot.centerX * zoom;
@@ -512,7 +735,7 @@ export function CollectionScene({
 
     window.addEventListener(
       "collection-camera-reset",
-      handleCameraReset
+      handleCameraReset,
     );
 
     /* -----------------------------------------
@@ -548,7 +771,12 @@ export function CollectionScene({
         app.stage.addChild(viewport);
         viewport.addChild(camera);
 
-        const room = createCollectionRoom(handleSlotClick, archive);
+        const room = createCollectionRoom(
+          handleSlotClick,
+          biomeList,
+          collection,
+        );
+
         camera.addChild(room);
 
         /* -------------------------------------
@@ -562,10 +790,9 @@ export function CollectionScene({
 
           const progress = Math.min(
             animation.elapsed / animation.duration,
-            1
+            1,
           );
 
-          // Ease-in-out cubic.
           const eased =
             progress < 0.5
               ? 4 * progress * progress * progress
@@ -590,7 +817,7 @@ export function CollectionScene({
             camera.scale.set(animation.targetScale);
             camera.position.set(
               animation.targetX,
-              animation.targetY
+              animation.targetY,
             );
 
             animation = null;
@@ -613,30 +840,27 @@ export function CollectionScene({
 
           const baseScale = Math.min(
             width / WORLD_WIDTH,
-            height / WORLD_HEIGHT
+            height / WORLD_HEIGHT,
           );
 
           viewport.scale.set(baseScale);
 
           viewport.position.set(
             Math.floor((width - WORLD_WIDTH * baseScale) / 2),
-            Math.floor((height - WORLD_HEIGHT * baseScale) / 2)
+            Math.floor((height - WORLD_HEIGHT * baseScale) / 2),
           );
 
-          // Simpan posisi kamera awal setelah viewport dihitung.
           initialCamera = {
             scale: 1,
             x: 0,
             y: 0,
           };
 
-          // Saat layar berubah ukuran, batalkan animasi
-          // dan pulihkan tampilan rak jika tidak sedang zoom.
           if (!animation) {
             camera.scale.set(initialCamera.scale);
             camera.position.set(
               initialCamera.x,
-              initialCamera.y
+              initialCamera.y,
             );
           }
         };
@@ -649,7 +873,7 @@ export function CollectionScene({
         if (!destroyed) {
           console.error(
             "Failed to initialize CollectionScene:",
-            error
+            error,
           );
         }
 
@@ -671,12 +895,12 @@ export function CollectionScene({
 
       window.removeEventListener(
         "collection-camera-reset",
-        handleCameraReset
+        handleCameraReset,
       );
 
       destroyApp();
     };
-  }, [archive]);
+  }, [archive, biomeList, collection]);
 
   /* -----------------------------------------
      BACK TO SHELF
@@ -686,31 +910,38 @@ export function CollectionScene({
     setSelectedSlot(null);
 
     window.dispatchEvent(
-      new Event("collection-camera-reset")
+      new Event("collection-camera-reset"),
     );
   };
 
-  const biomeLabels = new Map(
-    (Array.isArray(biomes) ? biomes : []).map((biome) => [
-      biome.id,
-      biome.label,
-    ]),
-  );
-  const selectedItem =
-    selectedSlot !== null ? archive[selectedSlot - 1] ?? null : null;
-  const selectedBiomeLabel = selectedItem
-    ? biomeLabels.get(selectedItem.biomeId) ??
-      BIOMES[selectedItem.biomeId]?.label ??
-      selectedItem.biomeId
-    : "";
-  const selectedCollectionItem = selectedItem
-    ? (collection?.items ?? []).find(
-        (item) => item.biomeId === selectedItem.biomeId,
+  const selectedBiome =
+    selectedSlot !== null
+      ? biomeList[selectedSlot - 1] ?? null
+      : null;
+
+  const selectedCollectionItem = selectedBiome
+    ? collectionItems.find(
+        (item) => getBiomeId(item) === selectedBiome.id,
       )
     : null;
-  const collectionCount = Array.isArray(collection?.items)
-    ? collection.items.length
-    : 0;
+
+  const selectedArchiveItem = selectedBiome
+    ? archiveList.find(
+        (item) => getBiomeId(item) === selectedBiome.id,
+      )
+    : null;
+
+  const isUnlocked = Boolean(selectedCollectionItem);
+
+  const selectedBiomeLabel = selectedBiome
+    ? (
+        selectedBiome.label ??
+        BIOMES[selectedBiome.id]?.label ??
+        selectedBiome.id
+      )
+    : "";
+
+  const collectionCount = collectionItems.length;
 
   return (
     <div
@@ -718,8 +949,7 @@ export function CollectionScene({
       className="absolute inset-0 h-full w-full overflow-hidden"
     >
       {selectedSlot !== null ? (
-        <div className="absolute inset-0 z-20 pointer-events-none p-6">
-
+        <div className="pointer-events-none absolute inset-0 z-20 p-6">
           {/* INFO SLOT */}
           <div className="absolute left-6 top-6 border-2 border-[#60432f] bg-[#e4d3a7] px-5 py-3 shadow-[4px_4px_0_#60432f]">
             <div className="flex flex-col gap-1">
@@ -731,17 +961,37 @@ export function CollectionScene({
                 SLOT {String(selectedSlot).padStart(2, "0")}
               </span>
 
-              {selectedItem ? (
+              {selectedBiome ? (
                 <>
                   <span className="font-mono text-sm font-bold text-[var(--color-wood-dark)]">
                     {selectedBiomeLabel}
                   </span>
-                  <span className="font-mono text-xs text-[var(--color-wood-light)]">
-                    COMPLETED {formatArchiveDate(selectedItem.completedAt)}
-                  </span>
-                  {selectedCollectionItem && (
+
+                  {isUnlocked ? (
+                    <>
+                      <span className="font-mono text-xs text-[var(--color-wood-light)]">
+                        UNLOCKED
+                      </span>
+
+                      {selectedArchiveItem && (
+                        <span className="font-mono text-xs text-[var(--color-wood-light)]">
+                          COMPLETED{" "}
+                          {formatArchiveDate(
+                            selectedArchiveItem.completedAt ??
+                            selectedArchiveItem.completed_at,
+                          )}
+                        </span>
+                      )}
+
+                      {selectedCollectionItem.obtainedCount != null && (
+                        <span className="font-mono text-xs text-[var(--color-wood-light)]">
+                          OBTAINED {selectedCollectionItem.obtainedCount}x
+                        </span>
+                      )}
+                    </>
+                  ) : (
                     <span className="font-mono text-xs text-[var(--color-wood-light)]">
-                      OBTAINED {selectedCollectionItem.obtainedCount}x
+                      ??? · NOT DISCOVERED
                     </span>
                   )}
                 </>
@@ -753,7 +1003,7 @@ export function CollectionScene({
             </div>
           </div>
 
-          {/* BACK BUTTON - TOP RIGHT */}
+          {/* BACK BUTTON */}
           <button
             type="button"
             onClick={handleBack}
@@ -768,11 +1018,14 @@ export function CollectionScene({
             <span className="font-mono text-xs text-[var(--color-wood-light)]">
               COLLECTION
             </span>
+
             <span className="font-mono text-sm font-bold text-[var(--color-wood-dark)]">
-              BIOMES {collectionCount}/{biomes.length}
+              BIOMES {collectionCount}/{biomeList.length}
             </span>
+
             <span className="font-mono text-xs text-[var(--color-wood-light)]">
-              ARCHIVED {archive.length} · PULLS {collection?.pity?.totalPulls ?? 0}
+              ARCHIVED {archiveList.length} · PULLS{" "}
+              {collection?.pity?.totalPulls ?? 0}
             </span>
           </div>
         </div>
