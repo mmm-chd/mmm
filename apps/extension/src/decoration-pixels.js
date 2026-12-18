@@ -9,6 +9,24 @@ export const GRASS = ["1.1.1", "11111", ".111.", "..1.."];
 export const MUSHROOM = [".111.", "11111", ".121.", "..2..", "..2..", "..2.."];
 export const PEBBLE = [".121.", "11111", ".111."];
 export const SPARKLE = [".1.", "121", ".1."];
+// Ring layout sprite (kept for ringLayout); the foliage cat uses CAT_BODY/CAT_TAIL.
+export const CAT = [
+  "...##....##...",
+  "..####..####..",
+  "..#n##..##n#..",
+  "..##########..",
+  "..##e####e##..",
+  "..##########..",
+  "..####nn####..",
+  "...########...",
+  "...########...",
+  ".#.########...",
+  "###########...",
+  "##.########...",
+  "#..########...",
+  "#..##.##.##...",
+  "##.###..###..."
+];
 
 const r = (start, s) => ".".repeat(start) + s;
 
@@ -57,6 +75,8 @@ export const CAT_PALETTE = {
   o: 0x7a4527, // outline
   k: 0x4a2a17, // mata tertutup
   p: 0xe39a9a, // hidung dan telinga dalam
+  e: 0x9cc44a,
+  n: 0xd8a7a0
 };
 
 // Sprite dengan pojok kiri atas di (0, 0), tanpa auto-center.

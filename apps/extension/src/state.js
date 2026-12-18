@@ -167,7 +167,10 @@ function normalizeVersion3(source, now = Date.now()) {
     pomodoro: normalizePomodoro(source.pomodoro, config),
     workday: normalizeWorkday(source.workday, now, config.timezone),
     notices: normalizeNotices(source.notices),
-    todo: normalizeTodo(source.todo)
+    todo: normalizeTodo(source.todo),
+    clockOffsetMs: Number.isFinite(Number(source.clockOffsetMs))
+      ? Number(source.clockOffsetMs)
+      : 0
   };
 }
 
@@ -177,8 +180,13 @@ export function snapshotToState(snapshot, state, now = Date.now()) {
   if (!runtime || typeof runtime !== "object") return null;
 
   const config = sanitizeConfig(snapshot?.config);
+  const serverTime = Date.parse(snapshot?.serverTime);
+  const clockOffsetMs = Number.isFinite(serverTime)
+    ? serverTime - now
+    : state.clockOffsetMs ?? 0;
+  const adjustedNow = now + clockOffsetMs;
   const workdayEndsAt = timestampOrNull(runtime.workdayEndsAt);
-  const endAt = workdayEndAt(now, config.endTime, config.timezone);
+  const endAt = workdayEndAt(adjustedNow, config.endTime, config.timezone);
   const extraMinutes =
     workdayEndsAt !== null && endAt !== null
       ? Math.max(0, Math.min(720, Math.round((workdayEndsAt - endAt) / 60000)))
@@ -217,8 +225,9 @@ export function snapshotToState(snapshot, state, now = Date.now()) {
       },
       config
     ),
-    workday: { date: localDateKey(now, config.timezone), extraMinutes },
-    notices: state.notices
+    workday: { date: localDateKey(adjustedNow, config.timezone), extraMinutes },
+    notices: state.notices,
+    clockOffsetMs
   };
 }
 
@@ -263,7 +272,8 @@ function migrateLegacy(source, now) {
     pomodoro,
     workday: normalizeWorkday(null, now, config.timezone),
     notices: normalizeNotices(null),
-    todo: normalizeTodo(source.todo)
+    todo: normalizeTodo(source.todo),
+    clockOffsetMs: 0
   };
 }
 

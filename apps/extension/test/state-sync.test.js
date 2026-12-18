@@ -43,6 +43,7 @@ test("snapshotToState maps the API runtime into extension state", () => {
   const next = snapshotToState(snapshot(), state, NOW);
 
   assert.equal(next.config.workMinutes, 25);
+  assert.equal(next.clockOffsetMs, 0);
   assert.equal(next.work.state, "working");
   assert.equal(next.work.sessionId, "session-1");
   assert.equal(next.pomodoro.phase, "work");
@@ -87,6 +88,16 @@ test("snapshotToState clears an inactive phase and keeps local lists", () => {
   assert.equal(next.work.state, "ended");
   assert.equal(next.pomodoro.phase, null);
   assert.deepEqual(next.todo, state.todo);
+});
+
+test("snapshotToState stores the server clock offset", () => {
+  const state = migrateState(null, NOW);
+  const next = snapshotToState(snapshot(), state, NOW + 5000);
+
+  assert.equal(next.clockOffsetMs, -5000);
+
+  const persisted = migrateState(next, NOW);
+  assert.equal(persisted.clockOffsetMs, -5000);
 });
 
 test("snapshotToState ignores a snapshot without runtime", () => {
