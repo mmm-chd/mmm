@@ -22,6 +22,7 @@ export function usePomodoro() {
   const lastReturnRefreshRef = useRef(0);
   // shortcut: own-write echo suppression window; use revision filtering if multi-tab edits matter
   const lastLocalWriteRef = useRef(0);
+  const refreshInFlightRef = useRef(null);
 
   const applySnapshot = useCallback((result, requestStartedAt) => {
     setServerOffset(
@@ -34,22 +35,38 @@ export function usePomodoro() {
     setSnapshot(result);
   }, []);
 
-  const refresh = useCallback(async (signal) => {
-    if (!token) return null;
+  const refresh = useCallback(
+    (signal) => {
+      if (!token) return Promise.resolve(null);
 
-    const requestStartedAt = Date.now();
-    const result = await pomodoroService.getSnapshot({
-      token,
-      signal,
-    });
+      const current = refreshInFlightRef.current;
 
-    if (signal?.aborted) return result;
+      if (current?.token === token) return current.promise;
 
-    applySnapshot(result, requestStartedAt);
-    setError("");
+      const requestStartedAt = Date.now();
+      const entry = { token, promise: null };
 
-    return result;
-  }, [token, applySnapshot]);
+      entry.promise = pomodoroService
+        .getSnapshot({ token, signal })
+        .then((result) => {
+          if (!signal?.aborted) {
+            applySnapshot(result, requestStartedAt);
+            setError("");
+          }
+
+          return result;
+        })
+        .finally(() => {
+          if (refreshInFlightRef.current === entry) {
+            refreshInFlightRef.current = null;
+          }
+        });
+
+      refreshInFlightRef.current = entry;
+      return entry.promise;
+    },
+    [token, applySnapshot],
+  );
 
   // Ambil snapshot ketika token tersedia.
   useEffect(() => {
@@ -99,8 +116,12 @@ export function usePomodoro() {
     if (snapshot?.runtime?.state !== "working") return;
 
     const interval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+
       refresh().catch((err) => {
-        setError(err.message || "Gagal menyinkronkan timer.");
+        if (err.name !== "AbortError") {
+          setError(err.message || "Gagal menyinkronkan timer.");
+        }
       });
     }, 5000);
 

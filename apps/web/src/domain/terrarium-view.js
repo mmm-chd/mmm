@@ -50,6 +50,27 @@ export function fogStepFor(assignedActivityIds = [], doneIds = []) {
   return doneIds.includes(FOG_ACTIVITY_ID) ? 2 : 1;
 }
 
+/** Keep API failure details for partially loaded collection data. */
+export function supportErrorMessage(results = []) {
+  const rejected = results.filter((result) => result?.status === "rejected");
+
+  if (rejected.length === 0) return "";
+
+  const messages = [
+    ...new Set(
+      rejected
+        .map((result) => result.reason?.message)
+        .filter((message) => typeof message === "string" && message.trim()),
+    ),
+  ];
+
+  if (messages.length === 0) {
+    return "Some collection data could not be loaded.";
+  }
+
+  return `Some collection data could not be loaded: ${messages.join("; ")}`;
+}
+
 /**
  * Map the API Terrarium payload to the props used by TerrariumScene.
  * Missing elements fall back to stage 0 so old definitions still render.

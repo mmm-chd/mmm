@@ -36,7 +36,7 @@ export const pomodoroService = {
       method: "PUT",
       token,
       signal,
-      expectedStatuses: [409, 422],
+      expectedStatuses: [400, 409, 422],
       body: {
         workMinutes,
         breakMinutes,
@@ -61,7 +61,7 @@ export const pomodoroService = {
       method: "POST",
       token,
       signal,
-      expectedStatuses: [409],
+      expectedStatuses: [400, 409, 422],
       body: {
         actionId: crypto.randomUUID(),
         expectedRevision,

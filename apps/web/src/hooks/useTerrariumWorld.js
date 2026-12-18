@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { fogStepFor, mapTerrariumView } from "@/domain/terrarium-view";
+import {
+  fogStepFor,
+  mapTerrariumView,
+  supportErrorMessage,
+} from "@/domain/terrarium-view";
 import { activityService } from "@/lib/api/activityService";
 import { biomeService } from "@/lib/api/biomeService";
 import { terrariumService } from "@/lib/api/terrariumService";
@@ -97,17 +101,13 @@ export function useTerrariumWorld() {
           setCollection(collectionResult.value);
         }
 
-        const supportFailed = [
+        const supportResults = [
           archiveResult,
           biomesResult,
           collectionResult,
-        ].some((result) => result.status === "rejected");
+        ];
 
-        setSupportError(
-          supportFailed
-            ? "Some collection data could not be loaded."
-            : "",
-        );
+        setSupportError(supportErrorMessage(supportResults));
 
         if (sessionResult.status === "fulfilled") {
           const loadedSession = sessionResult.value;
@@ -167,11 +167,7 @@ export function useTerrariumWorld() {
         setCollection(results[2].value);
       }
 
-      setSupportError(
-        results.slice(1).some((result) => result.status === "rejected")
-          ? "Some collection data could not be loaded."
-          : "",
-      );
+      setSupportError(supportErrorMessage(results.slice(1)));
     }
 
     if (results[0].status === "rejected") {

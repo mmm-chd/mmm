@@ -137,8 +137,10 @@ export async function sendCommand(
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await repo.transaction(async (tx) => {
-        const existing = await repo.findAction(userId, command.actionId, tx);
-        const { config, runtime } = await repo.ensureTerrarium(userId, tx);
+        const [existing, { config, runtime }] = await Promise.all([
+          repo.findAction(userId, command.actionId, tx),
+          repo.ensureTerrarium(userId, tx)
+        ]);
         const { derived, snapshot } = deriveTerrarium({ config, runtime, now });
 
         if (existing) {

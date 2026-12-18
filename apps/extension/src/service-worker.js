@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { WORK_STATE } from "@techcom/shared";
-import { API_BASE } from "./api-base.js";
+import { API_BASE, fetchWithTimeout } from "./api-base.js";
 import { ERROR_CODE, normalizeApiError } from "./api-error.js";
 import { completionKey, isCycleDone, localDateKey } from "./pomodoro.js";
 import { alarmSchedule, workdayEndForState } from "./alarms.js";
@@ -123,7 +123,7 @@ async function publishSnapshot(snapshot, auth = true) {
 
 async function fetchSnapshot(auth) {
   try {
-    const response = await fetch(`${API_BASE}/api/pomodoro/snapshot`, {
+    const response = await fetchWithTimeout(`${API_BASE}/api/pomodoro/snapshot`, {
       headers: { Authorization: `Bearer ${auth.token}` }
     });
     const data = await response.json().catch(() => null);
@@ -163,7 +163,7 @@ async function fetchSnapshot(auth) {
 
 async function fetchRealtimeToken(auth) {
   try {
-    const response = await fetch(`${API_BASE}/api/realtime/token`, {
+    const response = await fetchWithTimeout(`${API_BASE}/api/realtime/token`, {
       headers: { Authorization: `Bearer ${auth.token}` }
     });
     const data = await response.json().catch(() => null);
@@ -213,7 +213,7 @@ async function sendCommandRequest(auth, command) {
   let response;
 
   try {
-    response = await fetch(`${API_BASE}/api/pomodoro/commands`, {
+    response = await fetchWithTimeout(`${API_BASE}/api/pomodoro/commands`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${auth.token}`,
