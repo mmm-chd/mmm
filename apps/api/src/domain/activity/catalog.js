@@ -13,6 +13,8 @@ export const ACTIVITY_KINDS = Object.freeze([
   "creative"
 ]);
 
+export const FOG_ACTIVITY_ID = "clean-fog";
+
 export const ACTIVITY_TAGS = Object.freeze([
   "mindfulness",
   "relaxation",
@@ -56,6 +58,7 @@ export const ACTIVITIES = Object.freeze([
   { id: "quiet-time", label: "Menikmati waktu tenang", kind: "calm", tags: ["quiet", "mindfulness"], active: true },
   { id: "watch-sunset", label: "Menikmati matahari terbenam", kind: "calm", tags: ["quiet", "relaxation"], active: true },
   { id: "rest-eyes", label: "Mengistirahatkan mata", kind: "calm", tags: ["relaxation", "self-care"], active: true },
+  { id: FOG_ACTIVITY_ID, label: "Membersihkan uap terrarium", kind: "calm", tags: ["self-care", "mindfulness"], active: true },
 
   { id: "doodle", label: "Menggambar bebas", kind: "creative", tags: ["playful"], active: true },
   { id: "cook", label: "Memasak sesuatu", kind: "creative", tags: ["self-care", "playful"], active: true },

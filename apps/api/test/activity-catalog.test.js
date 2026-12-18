@@ -11,8 +11,8 @@ import {
 } from "../src/domain/activity/catalog.js";
 
 test("the catalog keeps every activity from the current Website list", () => {
-  assert.equal(ACTIVITIES.length, 32);
-  assert.equal(new Set(ACTIVITIES.map((activity) => activity.id)).size, 32);
+  assert.equal(ACTIVITIES.length, 33);
+  assert.equal(new Set(ACTIVITIES.map((activity) => activity.id)).size, 33);
 
   for (const activity of ACTIVITIES) {
     assert.match(activity.id, /^[a-z]+(-[a-z]+)*$/);
@@ -21,9 +21,9 @@ test("the catalog keeps every activity from the current Website list", () => {
   }
 });
 
-test("every kind has eight activities", () => {
+test("every kind has its base activities plus the fog activity", () => {
   for (const kind of ACTIVITY_KINDS) {
-    assert.equal(activitiesByKind(kind).length, 8);
+    assert.equal(activitiesByKind(kind).length, kind === "calm" ? 9 : 8);
   }
 
   assert.equal(isActivityKind("unknown"), false);
@@ -55,8 +55,8 @@ test("activity tags come from the shared vocabulary", () => {
 });
 
 test("listActivities filters by kind and rejects unknown kinds", () => {
-  assert.equal(listActivities().length, 32);
-  assert.equal(listActivities("calm").length, 8);
+  assert.equal(listActivities().length, 33);
+  assert.equal(listActivities("calm").length, 9);
   assert.equal(listActivities("nope"), null);
-  assert.equal(listActivities(null).length, 32);
+  assert.equal(listActivities(null).length, 33);
 });

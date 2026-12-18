@@ -1,3 +1,5 @@
+const FOG_ACTIVITY_ID = "clean-fog";
+
 const FOUNDATION_ELEMENT_IDS = [
   "foundation_gravel",
   "foundation_soil",
@@ -39,6 +41,13 @@ function mapPlants(elements = []) {
   }
 
   return plants;
+}
+
+/** Fog is wipeable while assigned, then fades once the activity is done. */
+export function fogStepFor(assignedActivityIds = [], doneIds = []) {
+  if (!assignedActivityIds.includes(FOG_ACTIVITY_ID)) return 0;
+
+  return doneIds.includes(FOG_ACTIVITY_ID) ? 2 : 1;
 }
 
 /**

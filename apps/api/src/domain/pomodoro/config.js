@@ -37,7 +37,7 @@ function integer(value, min, max) {
 
 export function parseConfigPayload(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return invalidConfig(400);
+    return invalidConfig(400, "Invalid configuration payload.");
   }
 
   for (const field of [
@@ -47,7 +47,9 @@ export function parseConfigPayload(raw) {
     "startTime",
     "endTime"
   ]) {
-    if (raw[field] === undefined) return invalidConfig(400);
+    if (raw[field] === undefined) {
+      return invalidConfig(400, "All Pomodoro settings are required.");
+    }
   }
 
   if (
@@ -57,7 +59,7 @@ export function parseConfigPayload(raw) {
     typeof raw.startTime !== "string" ||
     typeof raw.endTime !== "string"
   ) {
-    return invalidConfig(400);
+    return invalidConfig(400, "Pomodoro settings have invalid types.");
   }
 
   const workMinutes = integer(raw.workMinutes, 1, 180);
@@ -66,15 +68,16 @@ export function parseConfigPayload(raw) {
   const startMinutes = parseTime(raw.startTime);
   const endMinutes = parseTime(raw.endTime);
 
-  if (
-    workMinutes === null ||
-    breakMinutes === null ||
-    workSets === null ||
-    startMinutes === null ||
-    endMinutes === null ||
-    endMinutes <= startMinutes
-  ) {
-    return invalidConfig(422);
+  if (workMinutes === null || breakMinutes === null || workSets === null) {
+    return invalidConfig(422, "Pomodoro settings are out of range.");
+  }
+
+  if (startMinutes === null || endMinutes === null) {
+    return invalidConfig(422, "Start and end time must use HH:MM.");
+  }
+
+  if (endMinutes <= startMinutes) {
+    return invalidConfig(422, "End time must be after start time.");
   }
 
   return {
@@ -90,8 +93,8 @@ export function parseConfigPayload(raw) {
   };
 }
 
-function invalidConfig(status) {
-  return { config: null, error: { status, message: "Invalid configuration." } };
+function invalidConfig(status, message = "Invalid configuration.") {
+  return { config: null, error: { status, message } };
 }
 
 export function normalizeConfig(raw) {

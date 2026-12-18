@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { mapTerrariumView } from "@/domain/terrarium-view";
+import { fogStepFor, mapTerrariumView } from "@/domain/terrarium-view";
 import { activityService } from "@/lib/api/activityService";
 import { biomeService } from "@/lib/api/biomeService";
 import { terrariumService } from "@/lib/api/terrariumService";
@@ -22,8 +22,6 @@ export function useTerrariumWorld() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
-  // shortcut: the session endpoint has no completion flags, so done state is
-  // only kept for this mount; upgrade when the API returns completions.
   const [doneIds, setDoneIds] = useState([]);
   const [completingActivityId, setCompletingActivityId] = useState(null);
   const [actionError, setActionError] = useState("");
@@ -112,7 +110,14 @@ export function useTerrariumWorld() {
         );
 
         if (sessionResult.status === "fulfilled") {
-          setSession(sessionResult.value);
+          const loadedSession = sessionResult.value;
+
+          setSession(loadedSession);
+          setDoneIds(
+            (loadedSession.activities ?? [])
+              .filter((assignment) => assignment.completed)
+              .map((assignment) => assignment.activityId),
+          );
           setSessionError("");
         } else {
           setSessionError(
@@ -219,7 +224,15 @@ export function useTerrariumWorld() {
       .map((assignment) => assignment.activityId);
   }, [session]);
 
-  const view = useMemo(() => mapTerrariumView(current), [current]);
+  const fogStep = useMemo(
+    () => fogStepFor(assignedActivityIds, doneIds),
+    [assignedActivityIds, doneIds],
+  );
+
+  const view = useMemo(
+    () => ({ ...mapTerrariumView(current), glassStep: fogStep }),
+    [current, fogStep],
+  );
 
   return {
     loading,

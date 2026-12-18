@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapTerrariumView } from "@/domain/terrarium-view";
+import { fogStepFor, mapTerrariumView } from "@/domain/terrarium-view";
 
 describe("mapTerrariumView", () => {
   it("maps API element stages to scene props and plants", () => {
@@ -47,6 +47,12 @@ describe("mapTerrariumView", () => {
       { id: "plant_fern", species: "fern", slot: 0, stage: 3 },
       { id: "plant_flower", species: "flower", slot: 1, stage: 1 },
     ]);
+  });
+
+  it("maps the fog activity to wipe and fade phases", () => {
+    expect(fogStepFor(["walk"], [])).toBe(0);
+    expect(fogStepFor(["clean-fog"], [])).toBe(1);
+    expect(fogStepFor(["clean-fog"], ["clean-fog"])).toBe(2);
   });
 
   it("handles empty or missing data safely", () => {

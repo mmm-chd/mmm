@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Application, Container, Graphics } from "pixi.js";
 
 import { createGlassFogLayer } from "./layers/GlassFogLayer";
@@ -83,6 +83,7 @@ function createScene(config, props = {}, ticker) {
     leafStep = 0,
     flowerStep = 0,
     glassStep = 0,
+    onGlassCleared = null,
   } = props;
   const scene = new Container();
 
@@ -94,7 +95,9 @@ function createScene(config, props = {}, ticker) {
   const areaWidth = right - left;
   const areaHeight = surfaceY - top;
 
-  const glassFog = createGlassFogLayer(config);
+  const glassFog = createGlassFogLayer(config, {
+    onCleared: onGlassCleared,
+  });
 
   // Foundation
   const foundation = createFoundationLayer(
@@ -294,6 +297,7 @@ export function TerrariumScene({
   leafStep=0,
   flowerStep=0,
   glassStep=0,
+  onGlassCleared,
   jarSeed = 20261208,
 }) {
   const hostRef = useRef(null);
@@ -307,6 +311,13 @@ export function TerrariumScene({
 
   // Simpan props terbaru agar proses rebuild selalu memakai nilai terbaru
   const propsRef = useRef({});
+  const glassCallbackRef = useRef(onGlassCleared);
+
+  glassCallbackRef.current = onGlassCleared;
+
+  const handleGlassCleared = useCallback(() => {
+    glassCallbackRef.current?.();
+  }, []);
 
   propsRef.current = {
     plants,
@@ -321,6 +332,7 @@ export function TerrariumScene({
     leafStep,
     flowerStep,
     glassStep,
+    onGlassCleared: handleGlassCleared,
     jarShape,
     jarSeed,
   };

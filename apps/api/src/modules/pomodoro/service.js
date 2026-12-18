@@ -9,10 +9,14 @@ import {
   parseConfigPayload
 } from "../../domain/pomodoro/config.js";
 import { applyCommand, parseCommand } from "../../domain/pomodoro/commands.js";
+import {
+  isRetryableTransactionError,
+  waitBeforeTransactionRetry
+} from "../../lib/retry.js";
 import * as repository from "./repository.js";
 
-function invalidConfiguration(status = 400) {
-  return { error: { status, message: "Invalid configuration." } };
+function invalidConfiguration(status = 400, message = "Invalid configuration.") {
+  return { error: { status, message } };
 }
 
 export async function getSnapshot(userId, now = Date.now()) {
@@ -25,11 +29,11 @@ export async function updateConfig(userId, body, now = Date.now()) {
   const expectedRevision = normalizeExpectedRevision(body?.expectedRevision);
 
   if (expectedRevision === undefined || expectedRevision === null) {
-    return invalidConfiguration(400);
+    return invalidConfiguration(400, "Expected revision is required.");
   }
 
   if (body?.timezone !== undefined && typeof body.timezone !== "string") {
-    return invalidConfiguration(400);
+    return invalidConfiguration(400, "Timezone must be text.");
   }
 
   const parsed = parseConfigPayload(body);
@@ -44,7 +48,7 @@ export async function updateConfig(userId, body, now = Date.now()) {
     const timezone = normalizeTimezone(body?.timezone, currentConfig.timezone);
 
     if (timezone === null) {
-      return invalidConfiguration(422);
+      return invalidConfiguration(422, "Timezone is invalid.");
     }
 
     const snapshot = createSnapshot({
@@ -102,90 +106,102 @@ export async function updateConfig(userId, body, now = Date.now()) {
   });
 }
 
-async function loadSnapshot(userId, now) {
+async function loadSnapshot(userId, now, repo = repository) {
   const [config, runtime] = await Promise.all([
-    repository.findConfig(userId),
-    repository.findRuntime(userId)
+    repo.findConfig(userId),
+    repo.findRuntime(userId)
   ]);
 
   return createSnapshot({ config, runtime, now });
 }
 
-export async function sendCommand(userId, body, now = Date.now()) {
+export async function sendCommand(
+  userId,
+  body,
+  now = Date.now(),
+  { repository: repo = repository } = {}
+) {
   const { command, error } = parseCommand(body);
 
   if (error) {
     return { error };
   }
 
-  try {
-    return await repository.transaction(async (tx) => {
-      const existing = await repository.findAction(userId, command.actionId, tx);
-      const { config, runtime } = await repository.ensureTerrarium(userId, tx);
-      const { derived, snapshot } = deriveTerrarium({ config, runtime, now });
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await repo.transaction(async (tx) => {
+        const existing = await repo.findAction(userId, command.actionId, tx);
+        const { config, runtime } = await repo.ensureTerrarium(userId, tx);
+        const { derived, snapshot } = deriveTerrarium({ config, runtime, now });
 
-      if (existing) {
-        return { snapshot };
-      }
+        if (existing) {
+          return { snapshot };
+        }
 
-      if (derived.revision !== command.expectedRevision) {
-        return { conflict: "Revision conflict.", snapshot };
-      }
+        if (derived.revision !== command.expectedRevision) {
+          return { conflict: "Revision conflict.", snapshot };
+        }
 
-      const applied = applyCommand({
-        config,
-        runtime: derived,
-        command,
-        now
-      });
+        const applied = applyCommand({
+          config,
+          runtime: derived,
+          command,
+          now
+        });
 
-      if (applied.conflict) {
-        return { conflict: applied.conflict, snapshot };
-      }
+        if (applied.conflict) {
+          return { conflict: applied.conflict, snapshot };
+        }
 
-      const updated = await repository.updateRuntime(
-        userId,
-        command.expectedRevision,
-        {
-          ...toStoredRuntime(applied.runtime),
-          revision: { increment: 1 }
-        },
-        tx
-      );
+        const updated = await repo.updateRuntime(
+          userId,
+          command.expectedRevision,
+          {
+            ...toStoredRuntime(applied.runtime),
+            revision: { increment: 1 }
+          },
+          tx
+        );
 
-      if (updated.count === 0) {
-        const latest = await repository.ensureTerrarium(userId, tx);
+        if (updated.count === 0) {
+          const latest = await repo.ensureTerrarium(userId, tx);
+
+          return {
+            conflict: "Revision conflict.",
+            snapshot: createSnapshot({ ...latest, now })
+          };
+        }
+
+        await repo.createAction(
+          {
+            userId,
+            actionId: command.actionId,
+            type: command.type,
+            payload: command.payload
+          },
+          tx
+        );
+
+        const savedRuntime = await repo.findRuntime(userId, tx);
 
         return {
-          conflict: "Revision conflict.",
-          snapshot: createSnapshot({ ...latest, now })
+          snapshot: createSnapshot({ config, runtime: savedRuntime, now })
         };
+      });
+    } catch (error) {
+      if (
+        error?.code === "P2002" &&
+        String(error.meta?.target).includes("actionId")
+      ) {
+        return { snapshot: await loadSnapshot(userId, now, repo) };
       }
 
-      await repository.createAction(
-        {
-          userId,
-          actionId: command.actionId,
-          type: command.type,
-          payload: command.payload
-        },
-        tx
-      );
+      if (isRetryableTransactionError(error) && attempt < 2) {
+        await waitBeforeTransactionRetry(attempt);
+        continue;
+      }
 
-      const savedRuntime = await repository.findRuntime(userId, tx);
-
-      return {
-        snapshot: createSnapshot({ config, runtime: savedRuntime, now })
-      };
-    });
-  } catch (error) {
-    if (
-      error?.code === "P2002" &&
-      String(error.meta?.target).includes("actionId")
-    ) {
-      return { snapshot: await loadSnapshot(userId, now) };
+      throw error;
     }
-
-    throw error;
   }
 }

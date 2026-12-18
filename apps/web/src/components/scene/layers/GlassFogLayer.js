@@ -28,7 +28,7 @@ export function createGlassFogLayer(config, options = {}) {
 export function updateGlassFogLayer(
   layer,
   config,
-  { seed = 20261214 } = {}
+  { seed = 20261214, onCleared } = {}
 ) {
   if (layer._fadeTicker && layer._fadeAnimation) {
     layer._fadeTicker.remove(layer._fadeAnimation);
@@ -125,6 +125,7 @@ export function updateGlassFogLayer(
   interaction.hitArea = new Rectangle(0, 0, width, height);
 
   let isWiping = false;
+  let wipeCompleted = false;
 
   function wipeAt(x, y) {
     for (const patch of fogPatches) {
@@ -164,6 +165,15 @@ export function updateGlassFogLayer(
         graphic.alpha - 0.2 * strength
       );
     }
+
+    const remaining =
+      fogPatches.some(({ graphic }) => graphic.alpha > 0.01) ||
+      droplets.some(({ graphic }) => graphic.alpha > 0.01);
+
+    if (!remaining && !wipeCompleted) {
+      wipeCompleted = true;
+      layer._onCleared?.();
+    }
   }
 
   interaction.on("pointerdown", (event) => {
@@ -201,9 +211,23 @@ export function updateGlassFogLayer(
   layer._fadeTicker = null;
   layer._fadeAnimation = null;
   layer._glassPhase = 0;
+  layer._onCleared = onCleared;
+
+  function restoreFog() {
+    wipeCompleted = false;
+
+    fogPatches.forEach(({ graphic, baseAlpha }) => {
+      graphic.alpha = baseAlpha;
+    });
+
+    droplets.forEach(({ graphic, baseAlpha }) => {
+      graphic.alpha = baseAlpha;
+    });
+  }
 
   // 5. PHASE CONTROLLER
   layer.setPhase = (phase, ticker) => {
+    const previousPhase = layer._glassPhase;
     const nextPhase = clamp(phase, 0, 2);
 
     if (nextPhase === layer._glassPhase) return;
@@ -223,20 +247,14 @@ export function updateGlassFogLayer(
     if (nextPhase === 0) {
       layer.visible = true;
       interaction.eventMode = "none";
-
-      fogPatches.forEach(({ graphic, baseAlpha }) => {
-        graphic.alpha = baseAlpha;
-      });
-
-      droplets.forEach(({ graphic, baseAlpha }) => {
-        graphic.alpha = baseAlpha;
-      });
-
+      restoreFog();
       return;
     }
 
     // PHASE 1: Bisa dibersihkan dengan cursor.
     if (nextPhase === 1) {
+      if (previousPhase === 2) restoreFog();
+
       layer.visible = true;
       interaction.eventMode = "static";
       interaction.cursor = "grab";
