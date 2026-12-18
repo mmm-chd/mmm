@@ -6,6 +6,17 @@ import { GACHA_CONFIG } from "../../../modules/biomes/config.js";
 
 export const runtime = "nodejs";
 
+const UNAVAILABLE_CODES = new Set([
+  "P1001",
+  "P1002",
+  "P1017",
+  "P2021",
+  "P2022",
+  "P2024",
+  "P2028",
+  "P2034"
+]);
+
 // Idempotent bootstrap: creates the first Terrarium through gacha if needed.
 export async function POST(request) {
   try {
@@ -26,6 +37,15 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error("Unable to open terrarium.", error);
+
+    if (UNAVAILABLE_CODES.has(error?.code)) {
+      return jsonError("Terrarium service is temporarily unavailable.", 503);
+    }
+
+    if (error?.code === "P2002") {
+      return jsonError("Terrarium already exists.", 409);
+    }
+
     return jsonError("Unable to open terrarium.", 500);
   }
 }
