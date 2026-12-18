@@ -16,7 +16,14 @@ export function findSessionWithAssignments(userId, date, tx = getPrisma()) {
   });
 }
 
-export function ensureSession(userId, date, tx = getPrisma()) {
+export async function ensureSession(userId, date, tx = getPrisma()) {
+  const existing = await tx.dailySession.findUnique({
+    where: { userId_date: { userId, date } },
+    include: { assignments: { orderBy: { position: "asc" } } }
+  });
+
+  if (existing) return existing;
+
   return tx.dailySession.upsert({
     where: { userId_date: { userId, date } },
     update: {},

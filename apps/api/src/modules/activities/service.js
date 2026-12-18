@@ -93,20 +93,14 @@ export async function completeActivity(
         };
       }
 
-      if (
-        (await repository.countActivityCompletions(
-          daily.id,
-          activity.id,
-          tx
-        )) > 0
-      ) {
+      const completedActivityIds =
+        await repository.listCompletionActivityIds(daily.id, tx);
+
+      if (completedActivityIds.includes(activity.id)) {
         return { status: 409, error: "Activity already completed today." };
       }
 
-      if (
-        (await repository.countCompletions(daily.id, tx)) >=
-        daily.assignments.length
-      ) {
+      if (completedActivityIds.length >= daily.assignments.length) {
         return { status: 409, error: "Daily activity limit reached." };
       }
 
