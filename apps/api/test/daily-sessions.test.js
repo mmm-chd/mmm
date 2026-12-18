@@ -247,6 +247,27 @@ test("currentSession starts a new session after the 04:00 boundary", async () =>
   assert.equal(repository.sessions.length, 2);
 });
 
+test("currentSession serves a complete session without a transaction", async () => {
+  const repository = createFakeRepository();
+  await currentSession(USER, { now: EARLY, repository, preferences });
+
+  let transactions = 0;
+  const transaction = repository.transaction;
+  repository.transaction = (work) => {
+    transactions += 1;
+    return transaction(work);
+  };
+
+  const session = await currentSession(USER, {
+    now: EARLY + 60_000,
+    repository,
+    preferences
+  });
+
+  assert.equal(transactions, 0);
+  assert.equal(session.assignments.length, 4);
+});
+
 test("currentSession survives a concurrent create", async () => {
   const repository = createFakeRepository();
   const existing = await currentSession(USER, {
@@ -254,6 +275,17 @@ test("currentSession survives a concurrent create", async () => {
     repository,
     preferences
   });
+  const findSession = repository.findSessionWithAssignments;
+  let firstLookup = true;
+
+  repository.findSessionWithAssignments = async (userId, date) => {
+    if (firstLookup) {
+      firstLookup = false;
+      return null;
+    }
+
+    return findSession(userId, date);
+  };
 
   repository.ensureSession = async () => {
     const error = new Error("unique");

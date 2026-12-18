@@ -143,32 +143,36 @@ export function useTerrariumWorld() {
     };
   }, [token, retryCount, loadCurrent]);
 
-  const refreshWorld = useCallback(async () => {
+  const refreshWorld = useCallback(async ({ completed = false } = {}) => {
     if (!token) return;
 
-    const results = await Promise.allSettled([
-      loadCurrent(),
-      terrariumService.getArchive(token),
-      biomeService.getCollection(token),
-    ]);
+    const results = completed
+      ? await Promise.allSettled([
+          loadCurrent(),
+          terrariumService.getArchive(token),
+          biomeService.getCollection(token),
+        ])
+      : await Promise.allSettled([loadCurrent()]);
 
     if (results[0].status === "fulfilled") {
       setCurrent(results[0].value);
     }
 
-    if (results[1].status === "fulfilled") {
-      setArchive(results[1].value.items);
-    }
+    if (completed) {
+      if (results[1].status === "fulfilled") {
+        setArchive(results[1].value.items);
+      }
 
-    if (results[2].status === "fulfilled") {
-      setCollection(results[2].value);
-    }
+      if (results[2].status === "fulfilled") {
+        setCollection(results[2].value);
+      }
 
-    setSupportError(
-      results.slice(1).some((result) => result.status === "rejected")
-        ? "Some collection data could not be loaded."
-        : "",
-    );
+      setSupportError(
+        results.slice(1).some((result) => result.status === "rejected")
+          ? "Some collection data could not be loaded."
+          : "",
+      );
+    }
 
     if (results[0].status === "rejected") {
       setActionError(
@@ -185,7 +189,7 @@ export function useTerrariumWorld() {
       setActionError("");
 
       try {
-        await activityService.completeActivity({
+        const result = await activityService.completeActivity({
           token,
           activityId,
           idempotencyKey: makeId(),
@@ -194,7 +198,7 @@ export function useTerrariumWorld() {
         setDoneIds((ids) =>
           ids.includes(activityId) ? ids : [...ids, activityId],
         );
-        await refreshWorld();
+        await refreshWorld({ completed: result?.completed === true });
       } catch (err) {
         if (
           err?.status === 409 &&

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ensureTerrarium } from "../src/modules/pomodoro/repository.js";
 import { sendCommand } from "../src/modules/pomodoro/service.js";
 
 const NOW = Date.parse("2026-01-15T09:00:00.000Z");
@@ -83,4 +84,52 @@ test("sendCommand retries one transient transaction failure", async () => {
   assert.equal(repository.transactions, 2);
   assert.equal(repository.lastUpdate.state, "working");
   assert.equal(result.snapshot.runtime.state, "working");
+});
+
+test("ensureTerrarium reads both rows without writing when they exist", async () => {
+  let writes = 0;
+  const tx = {
+    terrariumConfig: {
+      findUnique: async () => ({ ...CONFIG }),
+      upsert: async () => {
+        writes += 1;
+      }
+    },
+    terrariumRuntime: {
+      findUnique: async () => ({ ...IDLE }),
+      upsert: async () => {
+        writes += 1;
+      }
+    }
+  };
+
+  const result = await ensureTerrarium("user-1", tx);
+
+  assert.equal(writes, 0);
+  assert.equal(result.config.revision, 1);
+  assert.equal(result.runtime.state, "idle");
+});
+
+test("ensureTerrarium creates only the missing row", async () => {
+  const writes = [];
+  const tx = {
+    terrariumConfig: {
+      findUnique: async () => ({ ...CONFIG }),
+      upsert: async () => {
+        writes.push("config");
+      }
+    },
+    terrariumRuntime: {
+      findUnique: async () => null,
+      upsert: async () => {
+        writes.push("runtime");
+        return { ...IDLE };
+      }
+    }
+  };
+
+  const result = await ensureTerrarium("user-1", tx);
+
+  assert.deepEqual(writes, ["runtime"]);
+  assert.equal(result.runtime.state, "idle");
 });

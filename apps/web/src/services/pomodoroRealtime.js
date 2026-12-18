@@ -55,6 +55,7 @@ export function subscribePomodoroRealtime({
   let cancelled = false;
   let connecting = false;
   let reconnectStopped = false;
+  let subscribedOnce = false;
   let client = null;
   let channel = null;
   let refreshTimer = null;
@@ -184,7 +185,11 @@ export function subscribePomodoroRealtime({
           reconnectAttempt = 0;
           reconnectStopped = false;
           scheduleTokenRefresh();
-          scheduleSnapshot();
+
+          // The initial snapshot is fetched by usePomodoro on mount; only
+          // refresh on reconnects where events may have been missed.
+          if (subscribedOnce) scheduleSnapshot();
+          subscribedOnce = true;
           return;
         }
 
